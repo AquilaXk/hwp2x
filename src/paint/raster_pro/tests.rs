@@ -462,6 +462,14 @@ fn decode_bmp_all_depths_rle_bitfields_and_top_down() {
     assert_eq!(img_rle4.pixel(0, 0), Some([200, 100, 50, 255]));
     assert_eq!(img_rle4.pixel(1, 0), Some([10, 20, 30, 255]));
     assert_eq!(img_rle4.pixel(2, 0), Some([200, 100, 50, 255]));
+
+    // 7) 8-bpp uncompressed indexed BMP (3x1 top-down, row padded to 4 bytes)
+    let px8 = [0u8, 1, 99, 0]; // index 99 falls back to opaque black
+    let bmp8 = build_bmp_header(3, -1, 8, 0, &pal8, &[], &px8);
+    let img8 = decode_bmp(&bmp8).unwrap();
+    assert_eq!(img8.pixel(0, 0), Some([10, 20, 30, 255]));
+    assert_eq!(img8.pixel(1, 0), Some([200, 100, 50, 255]));
+    assert_eq!(img8.pixel(2, 0), Some([0, 0, 0, 255]));
 }
 
 /// Minimal GIF LZW encoder for test fixture generation.
