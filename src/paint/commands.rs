@@ -1375,7 +1375,7 @@ impl BorderLineStyle {
 
     /// Resolve a Hancom border edge into concrete stroke primitives (handling single dashes,
     /// double/triple split strokes, sinusoidal wave paths, and 3D highlight/shadow bevel bands).
-    pub fn resolve_stroke_plan(
+    pub(crate) fn resolve_stroke_plan(
         self,
         x1: f64,
         y1: f64,
