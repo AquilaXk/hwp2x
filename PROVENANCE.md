@@ -5,10 +5,10 @@
 `hwp2x` is an independent pure-Rust document engine licensed under the [Apache License, Version 2.0](LICENSE) (`Copyright 2026 AquilaXk`).
 
 - **Pure-Rust, Zero Native C/C++ Bindings**: All parsing, serialization, layout, pagination, rasterization, and PDF/SVG/HTML5/EPUB rendering run in memory-safe Rust (`#![forbid(unsafe_code)]` on the native library target) with zero C/C++ `-sys` crates and zero copyleft dependencies (enforced by [`deny.toml`](deny.toml)).
-- **Specification-First Methodology**:
-  1. **Specification Stage**: Binary record tags, stream framing, container limits, typography rules, formula DAG semantics, and round-trip invariants are derived from public file format standards and empirical black-box conformance tests.
-  2. **Implementation Stage**: All library, CLI, and WASM code is authored from scratch with zero code copying, translation, or mechanical porting from external implementations.
-  3. **Excluded Copyleft Codebases**: All `GPL-*`, `LGPL-*`, `AGPL-*`, and `MPL-*` office suite engines, converters, and document viewers are strictly excluded and never copied or ported.
+- **Specification- and Reference-Informed Methodology**:
+  1. **Specification & Reference Study Stage**: Binary record tags, stream framing, container limits, typography rules, formula DAG semantics, algorithmic flows, and round-trip invariants are derived from public file format standards, empirical black-box conformance tests, and study of reference source code, logic, and algorithms.
+  2. **Independent Implementation Stage**: All library, CLI, and WASM code is authored independently from scratch with zero code copying, direct translation, or mechanical porting of external implementations.
+  3. **No Copyleft Code Copying**: External `GPL-*`, `LGPL-*`, `AGPL-*`, and `MPL-*` codebases are never copied, translated, or mechanically ported into `hwp2x`.
 
 ## 2. Public Format Specifications Referenced
 
