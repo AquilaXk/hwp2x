@@ -575,6 +575,10 @@ impl HwpxReadBudget {
         }
     }
 
+    fn remaining(&self) -> u64 {
+        self.max_total_bytes.saturating_sub(self.total_read)
+    }
+
     fn charge(&mut self, bytes: u64, entry_path: &str) -> Result<()> {
         self.total_read = self.total_read.saturating_add(bytes);
         if self.total_read > self.max_total_bytes {
@@ -629,13 +633,15 @@ fn read_hwpx_entry<R: Read + std::io::Seek>(
         let pw = password.ok_or_else(|| {
             Hwp2xError::Unsupported("Password-encrypted HWPX file requires a password".to_string())
         })?;
-        let decrypted = crypto::decrypt_hwpx_entry(&raw, pw, info)?;
-        if decrypted.len() as u64 > budget.max_entry_bytes {
-            return Err(Hwp2xError::LimitExceeded(format!(
-                "Decrypted HWPX entry '{entry_path}' exceeds {} byte security ceiling",
-                budget.max_entry_bytes
-            )));
-        }
+        // `raw.len()` was already charged to `budget.total_read`; bound plaintext so neither
+        // single-entry (`max_entry_bytes`) nor cumulative (`max_total_bytes`) ceilings can be exceeded.
+        let raw_len = raw.len() as u64;
+        let max_plain = budget
+            .max_entry_bytes
+            .min(budget.remaining().saturating_add(raw_len));
+        let decrypted = crypto::decrypt_hwpx_entry_bounded(&raw, pw, info, max_plain)?;
+        let extra = (decrypted.len() as u64).saturating_sub(raw_len);
+        budget.charge(extra, entry_path)?;
         Ok(decrypted)
     } else {
         Ok(raw)

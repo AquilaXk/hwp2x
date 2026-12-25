@@ -170,7 +170,9 @@ pub fn parse_bytes_with_limits(
         Some(DocumentFormat::Hwp5) => {
             hwp5::parse_hwp5_lossless_with_limits(bytes, password, limits).map(|l| l.document)
         }
-        Some(DocumentFormat::Hwp3) => hwp3::parse_hwp3_with_password(bytes, password),
+        Some(DocumentFormat::Hwp3) => {
+            hwp3::parse_hwp3_lossless_with_limits(bytes, password, limits).map(|l| l.document)
+        }
         Some(DocumentFormat::Hwpx) => {
             hwpx::parse_hwpx_lossless_with_limits(bytes, password, limits).map(|l| l.document)
         }
@@ -213,16 +215,19 @@ pub fn parse_file_with_limits(
     password: Option<&str>,
     limits: &ParseLimits,
 ) -> Result<Document> {
+    use std::io::Read as _;
+
     let p = path.as_ref();
-    let meta = std::fs::metadata(p)?;
-    if meta.len() > limits.max_input_bytes as u64 {
+    let file = std::fs::File::open(p)?;
+    let cap_plus_one = (limits.max_input_bytes as u64).saturating_add(1);
+    let mut bytes = Vec::new();
+    file.take(cap_plus_one).read_to_end(&mut bytes)?;
+    if bytes.len() > limits.max_input_bytes {
         return Err(Hwp2xError::LimitExceeded(format!(
-            "File '{}' ({} bytes) exceeds maximum allowed input limit ({} bytes)",
+            "File '{}' exceeds maximum allowed input limit ({} bytes)",
             p.display(),
-            meta.len(),
             limits.max_input_bytes
         )));
     }
-    let bytes = std::fs::read(p)?;
     parse_bytes_with_limits(&bytes, password, limits)
 }

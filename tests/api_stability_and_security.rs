@@ -2,12 +2,16 @@
 
 use hwp2x::dx::DiagnosticCode;
 use hwp2x::interop::{parse_docx, parse_odt, parse_rtf};
+use hwp2x::parser::hwp5::lenient_cfb::LenientCfb;
 use hwp2x::parser::hwp5::record::{compress_stream, decompress_stream_bounded};
+use hwp2x::parser::hwpx::crypto::{
+    OdfEncryptionInfo, build_manifest_encryption_xml, encrypt_hwpx_entry_with_info,
+};
 use hwp2x::prelude::*;
 use std::error::Error as _;
-use std::io::{Cursor, Write};
+use std::io::{Cursor, Read, Write};
 use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipWriter};
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 fn assert_send_sync_static<T: Send + Sync + 'static>() {}
 
@@ -209,6 +213,16 @@ fn parse_bytes_and_file_enforce_max_input_bytes() {
     let file_err = parse_file_with_limits(&file_path, None, &tight).unwrap_err();
     assert!(file_err.is_limit_exceeded());
     assert_eq!(file_err.exit_code(), 4);
+
+    // Exact file size succeeds while 1 byte below fails closed via bounded streaming read.
+    let exact = ParseLimits::standard().with_max_input_bytes(hwpx.len());
+    assert!(parse_file_with_limits(&file_path, None, &exact).is_ok());
+    let one_under = ParseLimits::standard().with_max_input_bytes(hwpx.len() - 1);
+    assert!(
+        parse_file_with_limits(&file_path, None, &one_under)
+            .unwrap_err()
+            .is_limit_exceeded()
+    );
 }
 
 #[test]
@@ -399,4 +413,212 @@ fn truncated_and_corrupt_inputs_fail_closed_without_panic() {
         let res = parse_bytes(case);
         assert!(res.is_err(), "malformed input {case:?} must return Err");
     }
+}
+
+#[test]
+fn encrypted_hwpx_enforces_single_entry_cumulative_and_optional_entry_bomb_limits() {
+    let password = "hwpx-bomb-password";
+    let base_hwpx = serialize_document(
+        &Document::new_blank(),
+        &SerializeOptions::for_format(SerializeFormat::Hwpx),
+    )
+    .expect("serialize blank hwpx");
+
+    // Helper: build an encrypted HWPX archive by replacing/adding encrypted compressed entries.
+    let build_encrypted_hwpx = |extra_encrypted: &[(&str, &[u8])]| -> Vec<u8> {
+        let mut src = ZipArchive::new(Cursor::new(&base_hwpx)).expect("open base hwpx");
+        let mut out_buf = Cursor::new(Vec::new());
+        {
+            let mut writer = ZipWriter::new(&mut out_buf);
+            let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+            let mut enc_infos = Vec::new();
+            let extra_names: std::collections::HashSet<&str> =
+                extra_encrypted.iter().map(|(n, _)| *n).collect();
+
+            for i in 0..src.len() {
+                let mut f = src.by_index(i).expect("entry");
+                let name = f.name().expect("name").into_owned();
+                if name.eq_ignore_ascii_case("META-INF/manifest.xml")
+                    || extra_names.contains(name.as_str())
+                {
+                    continue;
+                }
+                let mut data = Vec::new();
+                f.read_to_end(&mut data).expect("read");
+                writer.start_file(&name, stored).expect("start");
+                writer.write_all(&data).expect("write");
+            }
+
+            for (name, plain) in extra_encrypted {
+                let mut info = OdfEncryptionInfo::aes128_pbkdf2_sha256(
+                    *name,
+                    b"0123456789abcdef".to_vec(),
+                    *b"fedcba9876543210",
+                    64,
+                );
+                info.compressed = true;
+                let cipher = encrypt_hwpx_entry_with_info(plain, password, &mut info)
+                    .expect("encrypt entry");
+                enc_infos.push(info);
+                writer.start_file(*name, stored).expect("start enc");
+                writer.write_all(&cipher).expect("write enc");
+            }
+
+            let manifest = build_manifest_encryption_xml(&enc_infos);
+            writer
+                .start_file("META-INF/manifest.xml", stored)
+                .expect("start manifest");
+            writer
+                .write_all(manifest.as_bytes())
+                .expect("write manifest");
+            writer.finish().expect("finish");
+        }
+        out_buf.into_inner()
+    };
+
+    // 1. Single-entry encrypted bomb in Contents/section0.xml (128 KiB plaintext, tiny ciphertext)
+    let big_plain = vec![b'A'; 128 * 1024];
+    let single_bomb = build_encrypted_hwpx(&[("Contents/section0.xml", &big_plain)]);
+    let tight_single = ParseLimits::standard()
+        .with_max_entry_bytes(16 * 1024)
+        .with_max_total_uncompressed_bytes(64 * 1024);
+    let err_single =
+        parse_bytes_with_limits(&single_bomb, Some(password), &tight_single).unwrap_err();
+    assert!(
+        err_single.is_limit_exceeded(),
+        "encrypted single-entry bomb must fail with LimitExceeded, got: {err_single}"
+    );
+
+    // 2. Encrypted bomb in optional BinData/* entry must NOT be silently swallowed
+    let opt_bomb = build_encrypted_hwpx(&[("BinData/bomb.bin", &big_plain)]);
+    let err_opt = parse_bytes_with_limits(&opt_bomb, Some(password), &tight_single).unwrap_err();
+    assert!(
+        err_opt.is_limit_exceeded(),
+        "encrypted optional-entry bomb must fail with LimitExceeded, got: {err_opt}"
+    );
+
+    // 3. Cumulative encrypted decompression bomb: 4 * 12 KiB = 48 KiB plaintext > 32 KiB total,
+    //    while each entry plaintext (12 KiB) < 16 KiB single cap and total ciphertext < 1 KiB.
+    let part = vec![b'B'; 12 * 1024];
+    let cum_bomb = build_encrypted_hwpx(&[
+        ("BinData/p0.bin", &part),
+        ("BinData/p1.bin", &part),
+        ("BinData/p2.bin", &part),
+        ("BinData/p3.bin", &part),
+    ]);
+    let tight_cum = ParseLimits::standard()
+        .with_max_entry_bytes(16 * 1024)
+        .with_max_total_uncompressed_bytes(32 * 1024);
+    let err_cum = parse_bytes_with_limits(&cum_bomb, Some(password), &tight_cum).unwrap_err();
+    assert!(
+        err_cum.is_limit_exceeded(),
+        "encrypted cumulative decompression bomb must fail with LimitExceeded, got: {err_cum}"
+    );
+}
+
+#[test]
+fn hwp5_lenient_cfb_fallback_enforces_limits_without_truncation() {
+    // Build a valid HWP 5.0 CFB container, then duplicate DIFAT[0] into DIFAT[1] so strict `cfb`
+    // rejects it and `CfbBackend` falls back to `LenientCfb`.
+    let mut doc = Document::sample_demo();
+    doc.sections[0]
+        .paragraphs
+        .push(hwp2x::model::Paragraph::from_text(
+            "가나다라마바사아자차카타파하 ".repeat(300),
+        ));
+    let mut hwp5 = serialize_document(&doc, &SerializeOptions::for_format(SerializeFormat::Hwp5))
+        .expect("serialize hwp5");
+
+    // Header DIFAT starts at byte offset 76 (u32 LE per FAT sector ID).
+    // Copying DIFAT[0] into DIFAT[1] triggers strict `cfb` duplicate-FAT error while LenientCfb deduplicates it.
+    let fat0 = [hwp5[76], hwp5[77], hwp5[78], hwp5[79]];
+    hwp5[80..84].copy_from_slice(&fat0);
+
+    // Confirm strict `cfb` fails while `LenientCfb` parses under standard limits.
+    assert!(cfb::CompoundFile::open(Cursor::new(&hwp5)).is_err());
+    let lenient = LenientCfb::parse(&hwp5).expect("LenientCfb should handle duplicate DIFAT");
+
+    // Direct LenientCfb::read_stream_bounded must reject oversized stream with LimitExceeded (not truncate).
+    let stream_err = lenient
+        .read_stream_bounded("/FileHeader", 16)
+        .expect_err("FileHeader (256B) > 16B must return LimitExceeded");
+    assert!(
+        stream_err.is_limit_exceeded(),
+        "expected LimitExceeded from LenientCfb::read_stream_bounded, got: {stream_err}"
+    );
+
+    // LenientCfb::parse_with_limits must enforce metadata limits cleanly.
+    let meta_err = LenientCfb::parse_with_limits(&hwp5, 64, 64)
+        .err()
+        .expect("tight metadata cap must fail closed");
+    assert!(
+        meta_err.is_limit_exceeded(),
+        "expected LimitExceeded from LenientCfb::parse_with_limits, got: {meta_err}"
+    );
+
+    // End-to-end parse_bytes_with_limits must propagate LimitExceeded (not turn it into InvalidFormat).
+    let e2e_err = parse_bytes_with_limits(
+        &hwp5,
+        None,
+        &ParseLimits::standard().with_max_entry_bytes(128),
+    )
+    .unwrap_err();
+    assert!(
+        e2e_err.is_limit_exceeded(),
+        "expected end-to-end LimitExceeded via LenientCfb fallback, got: {e2e_err}"
+    );
+}
+
+#[test]
+fn hwp5_cumulative_budget_charges_preview_and_summary_streams() {
+    let base = serialize_document(
+        &Document::new_blank(),
+        &SerializeOptions::for_format(SerializeFormat::Hwp5),
+    )
+    .expect("serialize blank hwp5");
+
+    // Inject a 20 KiB `/PrvImage` stream into the valid HWP 5.0 container.
+    let mut comp = cfb::CompoundFile::open(Cursor::new(base)).expect("open cfb");
+    {
+        let mut s = comp.create_stream("/PrvImage").expect("create PrvImage");
+        s.write_all(&vec![0xABu8; 20 * 1024])
+            .expect("write PrvImage");
+    }
+    let bytes = comp.into_inner().into_inner();
+
+    // Per-entry cap (32 KiB) allows `/PrvImage`, but cumulative cap (16 KiB) must reject it.
+    let limits = ParseLimits::standard()
+        .with_max_entry_bytes(32 * 1024)
+        .with_max_total_uncompressed_bytes(16 * 1024);
+    let err = parse_bytes_with_limits(&bytes, None, &limits).unwrap_err();
+    assert!(
+        err.is_limit_exceeded(),
+        "HWP 5.0 /PrvImage must be charged to cumulative budget, got: {err}"
+    );
+}
+
+#[test]
+fn hwp3_enforces_parse_limits_on_compressed_body() {
+    let mut doc = Document::new_blank();
+    doc.sections[0].paragraphs = vec![hwp2x::model::Paragraph::from_text(
+        "반복문장 테스트 데이터입니다. ".repeat(1500),
+    )];
+    let hwp3_bytes = serialize_document(&doc, &SerializeOptions::for_format(SerializeFormat::Hwp3))
+        .expect("serialize hwp3");
+
+    // Standard limits succeed
+    let parsed = parse_bytes_with_limits(&hwp3_bytes, None, &ParseLimits::standard())
+        .expect("standard limits must parse valid HWP 3.x");
+    assert_eq!(parsed.format, DocumentFormat::Hwp3);
+
+    // Tight entry/body limit (2 KiB) must fail closed with LimitExceeded even though compressed input is tiny
+    let tight = ParseLimits::standard()
+        .with_max_entry_bytes(2048)
+        .with_max_total_uncompressed_bytes(4096);
+    let err = parse_bytes_with_limits(&hwp3_bytes, None, &tight).unwrap_err();
+    assert!(
+        err.is_limit_exceeded(),
+        "HWP 3.x compressed body exceeding ParseLimits must fail with LimitExceeded, got: {err}"
+    );
+    assert_eq!(err.exit_code(), 4);
 }

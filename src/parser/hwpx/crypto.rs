@@ -427,7 +427,8 @@ pub fn encrypt_hwpx_entry_with_info(
     encrypt_with_algorithm(&pre_encrypt, &key, &iv, info.algorithm)
 }
 
-/// Decrypt a single HWPX / ODF archive entry using `password` and `OdfEncryptionInfo`.
+/// Decrypt a single HWPX / ODF archive entry using `password` and `OdfEncryptionInfo`,
+/// bounded to the default `MAX_INFLATED_BYTES` (64 MiB) safety ceiling.
 ///
 /// Supports both standard OASIS ODF 1.2 (PKCS#7 padding + pre-inflate checksum) and
 /// real-world Hancom Office HWPX encryption (0x00 block-boundary padding on raw-deflate
@@ -437,13 +438,25 @@ pub fn decrypt_hwpx_entry(
     password: &str,
     info: &OdfEncryptionInfo,
 ) -> Result<Vec<u8>> {
+    decrypt_hwpx_entry_bounded(encrypted, password, info, MAX_INFLATED_BYTES)
+}
+
+/// Decrypt and (if compressed) inflate a single HWPX / ODF archive entry with an explicit
+/// fail-closed `max_bytes` plaintext ceiling.
+pub fn decrypt_hwpx_entry_bounded(
+    encrypted: &[u8],
+    password: &str,
+    info: &OdfEncryptionInfo,
+    max_bytes: u64,
+) -> Result<Vec<u8>> {
     let iv = extract_iv16(&info.iv)?;
     let key = derive_odf_key(password, info);
 
     // 1. Standard PKCS#7 AES-CBC path
     let pkcs7_err = match decrypt_with_algorithm(encrypted, &key, &iv, info.algorithm) {
-        Ok(decrypted) => match finalize_decrypted_entry(decrypted, info) {
+        Ok(decrypted) => match finalize_decrypted_entry(decrypted, info, max_bytes) {
             Ok(plain) => return Ok(plain),
+            Err(err) if err.is_limit_exceeded() => return Err(err),
             Err(err) => err,
         },
         Err(err) => err,
@@ -452,17 +465,21 @@ pub fn decrypt_hwpx_entry(
     // 2. Hancom Office zero-padded raw-deflate fallback for compressed entries
     if info.compressed {
         let raw_decrypted = decrypt_with_algorithm_raw(encrypted, &key, &iv, info.algorithm)?;
-        return finalize_decrypted_entry(raw_decrypted, info);
+        return finalize_decrypted_entry(raw_decrypted, info, max_bytes);
     }
 
     Err(pkcs7_err)
 }
 
-fn finalize_decrypted_entry(decrypted: Vec<u8>, info: &OdfEncryptionInfo) -> Result<Vec<u8>> {
+fn finalize_decrypted_entry(
+    decrypted: Vec<u8>,
+    info: &OdfEncryptionInfo,
+    max_bytes: u64,
+) -> Result<Vec<u8>> {
     let pre_checksum_match = checksum_matches(&decrypted, info);
 
     if info.compressed {
-        match raw_inflate_bounded(&decrypted, MAX_INFLATED_BYTES) {
+        match raw_inflate_bounded(&decrypted, max_bytes) {
             Ok(inflated) => {
                 if !pre_checksum_match && !checksum_matches(&inflated, info) {
                     return Err(Hwp2xError::InvalidFormat(format!(
@@ -472,10 +489,17 @@ fn finalize_decrypted_entry(decrypted: Vec<u8>, info: &OdfEncryptionInfo) -> Res
                 }
                 Ok(inflated)
             }
+            Err(err) if err.is_limit_exceeded() => Err(err),
             Err(err) => {
                 // If an entry carried `size` but was stored uncompressed before encryption,
                 // accept the decrypted bytes when their exact length and checksum match.
                 if info.unencrypted_size == Some(decrypted.len() as u64) && pre_checksum_match {
+                    if (decrypted.len() as u64) > max_bytes {
+                        return Err(Hwp2xError::LimitExceeded(format!(
+                            "Decrypted HWPX entry '{}' exceeds safety limit of {max_bytes} bytes",
+                            info.full_path
+                        )));
+                    }
                     Ok(decrypted)
                 } else {
                     Err(err)
@@ -483,6 +507,12 @@ fn finalize_decrypted_entry(decrypted: Vec<u8>, info: &OdfEncryptionInfo) -> Res
             }
         }
     } else {
+        if (decrypted.len() as u64) > max_bytes {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "Decrypted HWPX entry '{}' exceeds safety limit of {max_bytes} bytes",
+                info.full_path
+            )));
+        }
         if !pre_checksum_match {
             return Err(Hwp2xError::InvalidFormat(format!(
                 "HWPX entry '{}' checksum mismatch (wrong password or corrupted ciphertext)",
@@ -692,16 +722,15 @@ fn raw_deflate(data: &[u8]) -> Result<Vec<u8>> {
 
 fn raw_inflate_bounded(data: &[u8], max_bytes: u64) -> Result<Vec<u8>> {
     let dec = DeflateDecoder::new(data);
-    let mut limited = dec.take(max_bytes + 1);
+    let mut limited = dec.take(max_bytes.saturating_add(1));
     let mut out = Vec::new();
-    limited
-        .read_to_end(&mut out)
-        .map_err(|e| Hwp2xError::InvalidFormat(format!("Failed to inflate HWPX entry: {e}")))?;
+    let res = limited.read_to_end(&mut out);
     if (out.len() as u64) > max_bytes {
-        return Err(Hwp2xError::InvalidFormat(format!(
+        return Err(Hwp2xError::LimitExceeded(format!(
             "Inflated HWPX entry exceeds safety limit of {max_bytes} bytes"
         )));
     }
+    res.map_err(|e| Hwp2xError::InvalidFormat(format!("Failed to inflate HWPX entry: {e}")))?;
     Ok(out)
 }
 

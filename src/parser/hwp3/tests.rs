@@ -912,7 +912,7 @@ fn hwp3_compression_and_encryption_edge_cases() {
     );
     let err = parse_hwp3(&bomb).unwrap_err();
     assert!(
-        matches!(err.root_cause(), Hwp2xError::InvalidFormat(msg) if msg.contains("ratio")),
+        matches!(err.root_cause(), Hwp2xError::LimitExceeded(msg) if msg.contains("ratio")),
         "expected zip-bomb ratio rejection, got: {err:?}"
     );
 

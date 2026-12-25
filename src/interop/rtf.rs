@@ -2036,13 +2036,12 @@ fn parse_hyperlink_from_fldinst(inst: &str) -> Option<String> {
     }
 }
 
-/// Parse an RTF 1.9 (`\ansicpg949` Korean + Unicode) byte stream into an `hwp2x` [`Document`].
 /// Maximum RTF input size accepted by [`parse_rtf`] (128 MiB).
 const MAX_RTF_BYTES: usize = 128 * 1024 * 1024;
 /// Maximum RTF `{ ... }` group nesting depth accepted by [`parse_rtf`].
 const MAX_RTF_GROUP_DEPTH: usize = 256;
 
-/// Parse an RTF 1.9 byte buffer (with Korean CP949/EUC-KR and Unicode `\uN` support) into an `hwp2x` [`Document`].
+/// Parse an RTF 1.9 (`\ansicpg949` Korean + Unicode) byte buffer into an `hwp2x` [`Document`].
 pub fn parse_rtf(bytes: &[u8]) -> Result<Document> {
     if bytes.len() > MAX_RTF_BYTES {
         return Err(Hwp2xError::LimitExceeded(format!(

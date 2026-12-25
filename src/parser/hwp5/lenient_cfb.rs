@@ -45,6 +45,20 @@ pub struct LenientCfb<'a> {
 
 impl<'a> LenientCfb<'a> {
     pub fn parse(bytes: &'a [u8]) -> Result<Self> {
+        Self::parse_with_limits(
+            bytes,
+            MAX_DECOMPRESSED_STREAM_BYTES,
+            MAX_DECOMPRESSED_STREAM_BYTES,
+        )
+    }
+
+    /// Parse a potentially quirky OLE2 CFB container with explicit fail-closed per-stream
+    /// (`max_entry_bytes`) and cumulative container metadata (`max_total_bytes`) ceilings.
+    pub fn parse_with_limits(
+        bytes: &'a [u8],
+        max_entry_bytes: usize,
+        max_total_bytes: usize,
+    ) -> Result<Self> {
         if bytes.len() < 512 {
             return Err(Hwp2xError::InvalidFormat(format!(
                 "CFB container too short: {} bytes",
@@ -133,16 +147,19 @@ impl<'a> LenientCfb<'a> {
             }
         }
 
-        // 3. Read directory stream and parse 128-byte directory entries.
-        let dir_bytes = read_fat_chain(
+        // 3. Read directory stream and parse 128-byte directory entries (fail-closed).
+        let dir_cap = max_entry_bytes.min(max_total_bytes);
+        let dir_bytes = read_fat_chain_checked(
             bytes,
             header_size,
             sector_size,
             &fat,
             first_dir_sector,
             None,
-            MAX_DECOMPRESSED_STREAM_BYTES,
-        );
+            dir_cap,
+            "directory",
+        )?;
+        let mut meta_bytes = dir_bytes.len();
         let entry_count = dir_bytes.len() / 128;
         let mut entries = Vec::with_capacity(entry_count);
         for idx in 0..entry_count {
@@ -181,17 +198,21 @@ impl<'a> LenientCfb<'a> {
             ));
         }
 
-        // 4. Read Mini-FAT and Mini-Stream from Root entry (index 0).
+        // 4. Read Mini-FAT and Mini-Stream from Root entry (index 0) with fail-closed bounds.
         let minifat_bytes = if first_minifat_sector <= MAX_REG_SECT {
-            read_fat_chain(
+            let cap = max_entry_bytes.min(max_total_bytes.saturating_sub(meta_bytes));
+            let b = read_fat_chain_checked(
                 bytes,
                 header_size,
                 sector_size,
                 &fat,
                 first_minifat_sector,
                 None,
-                MAX_DECOMPRESSED_STREAM_BYTES,
-            )
+                cap,
+                "MiniFAT",
+            )?;
+            meta_bytes = meta_bytes.saturating_add(b.len());
+            b
         } else {
             Vec::new()
         };
@@ -202,16 +223,24 @@ impl<'a> LenientCfb<'a> {
 
         let root = &entries[0];
         let mini_stream = if root.start_sector <= MAX_REG_SECT && root.stream_size > 0 {
-            let capped = (root.stream_size as usize).min(MAX_DECOMPRESSED_STREAM_BYTES);
-            read_fat_chain(
+            let cap = max_entry_bytes.min(max_total_bytes.saturating_sub(meta_bytes));
+            if root.stream_size > cap as u64 {
+                return Err(Hwp2xError::LimitExceeded(format!(
+                    "CFB root mini-stream ({} bytes) exceeds safety ceiling of {cap} bytes",
+                    root.stream_size
+                )));
+            }
+            let target = root.stream_size as usize;
+            read_fat_chain_checked(
                 bytes,
                 header_size,
                 sector_size,
                 &fat,
                 root.start_sector,
-                Some(capped),
-                MAX_DECOMPRESSED_STREAM_BYTES,
-            )
+                Some(target),
+                cap,
+                "MiniStream",
+            )?
         } else {
             Vec::new()
         };
@@ -265,43 +294,65 @@ impl<'a> LenientCfb<'a> {
     }
 
     pub fn read_stream(&self, path: &str) -> Option<Vec<u8>> {
-        let idx = if let Some(&i) = self.streams.get(path) {
-            i
+        self.read_stream_bounded(path, MAX_DECOMPRESSED_STREAM_BYTES)
+            .ok()
+            .flatten()
+    }
+
+    /// Read a stream with a fail-closed `max_bytes` ceiling.
+    ///
+    /// Returns `Err(Hwp2xError::LimitExceeded)` whenever the directory entry's declared
+    /// `stream_size` exceeds `max_bytes` (never silently truncates).
+    pub fn read_stream_bounded(&self, path: &str, max_bytes: usize) -> Result<Option<Vec<u8>>> {
+        let Some(idx) = (if let Some(&i) = self.streams.get(path) {
+            Some(i)
         } else {
             let trimmed = path.trim_start_matches('/');
             let normalized = format!("/{trimmed}");
             if let Some(&i) = self.streams.get(&normalized) {
-                i
+                Some(i)
             } else {
-                let canonical = self.streams_lower.get(&trimmed.to_ascii_lowercase())?;
-                *self.streams.get(canonical)?
+                self.streams_lower
+                    .get(&trimmed.to_ascii_lowercase())
+                    .and_then(|canonical| self.streams.get(canonical).copied())
             }
+        }) else {
+            return Ok(None);
         };
 
-        let ent = self.entries.get(idx)?;
+        let Some(ent) = self.entries.get(idx) else {
+            return Ok(None);
+        };
         if ent.stream_size == 0 {
-            return Some(Vec::new());
+            return Ok(Some(Vec::new()));
         }
-        let target_len = (ent.stream_size as usize).min(MAX_DECOMPRESSED_STREAM_BYTES);
+        if ent.stream_size > max_bytes as u64 {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "HWP 5.0 stream '{path}' declared size ({} bytes) exceeds safety ceiling of {max_bytes} bytes",
+                ent.stream_size
+            )));
+        }
+        let target_len = ent.stream_size as usize;
 
         if ent.stream_size < self.mini_stream_cutoff && !self.mini_stream.is_empty() {
-            Some(read_mini_chain(
+            Ok(Some(read_mini_chain(
                 &self.mini_stream,
                 self.mini_sector_size,
                 &self.minifat,
                 ent.start_sector,
                 target_len,
-            ))
+            )))
         } else {
-            Some(read_fat_chain(
+            Ok(Some(read_fat_chain_checked(
                 self.bytes,
                 self.header_size,
                 self.sector_size,
                 &self.fat,
                 ent.start_sector,
                 Some(target_len),
-                MAX_DECOMPRESSED_STREAM_BYTES,
-            ))
+                max_bytes,
+                path,
+            )?))
         }
     }
 }
@@ -315,7 +366,8 @@ fn sector_slice(bytes: &[u8], header_size: usize, sector_size: usize, sid: u32) 
     Some(&bytes[start..end])
 }
 
-fn read_fat_chain(
+#[allow(clippy::too_many_arguments)]
+fn read_fat_chain_checked(
     bytes: &[u8],
     header_size: usize,
     sector_size: usize,
@@ -323,17 +375,38 @@ fn read_fat_chain(
     start_sector: u32,
     expected_len: Option<usize>,
     max_bytes: usize,
-) -> Vec<u8> {
-    let limit = expected_len.unwrap_or(max_bytes).min(max_bytes);
+    label: &str,
+) -> Result<Vec<u8>> {
+    if let Some(len) = expected_len
+        && len > max_bytes
+    {
+        return Err(Hwp2xError::LimitExceeded(format!(
+            "CFB stream '{label}' ({len} bytes) exceeds safety ceiling of {max_bytes} bytes"
+        )));
+    }
+    let limit = expected_len.unwrap_or(max_bytes);
     let mut out = Vec::with_capacity(expected_len.map(|l| l.min(65536)).unwrap_or(0));
     let mut visited = HashSet::new();
     let mut cur = start_sector;
 
-    while cur <= MAX_REG_SECT && visited.insert(cur) && out.len() < limit {
+    while cur <= MAX_REG_SECT && visited.insert(cur) {
         let Some(sec) = sector_slice(bytes, header_size, sector_size, cur) else {
             break;
         };
+        if out.len() >= limit {
+            if expected_len.is_none() {
+                return Err(Hwp2xError::LimitExceeded(format!(
+                    "CFB stream '{label}' exceeds safety ceiling of {max_bytes} bytes"
+                )));
+            }
+            break;
+        }
         let remaining = limit - out.len();
+        if expected_len.is_none() && sec.len() > remaining {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "CFB stream '{label}' exceeds safety ceiling of {max_bytes} bytes"
+            )));
+        }
         let take = sec.len().min(remaining);
         out.extend_from_slice(&sec[..take]);
         cur = fat.get(cur as usize).copied().unwrap_or(END_OF_CHAIN);
@@ -342,7 +415,7 @@ fn read_fat_chain(
     if let Some(len) = expected_len {
         out.truncate(len);
     }
-    out
+    Ok(out)
 }
 
 fn read_mini_chain(

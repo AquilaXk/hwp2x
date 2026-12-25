@@ -59,6 +59,23 @@ pub fn parse_hwp3_with_password(bytes: &[u8], password: Option<&str>) -> Result<
 /// retaining 7-script fonts, rich styles, `SectionDef`, `ParagraphExt`, `RichTable`,
 /// embedded binary assets, OLE root CLSIDs, and unknown/trailing info blocks.
 pub fn parse_hwp3_lossless(bytes: &[u8], password: Option<&str>) -> Result<DocumentLossless> {
+    parse_hwp3_lossless_with_limits(bytes, password, &crate::parser::ParseLimits::standard())
+}
+
+/// Parse an HWP 3.x document into [`DocumentLossless`] with explicit fail-closed
+/// [`crate::parser::ParseLimits`].
+pub fn parse_hwp3_lossless_with_limits(
+    bytes: &[u8],
+    password: Option<&str>,
+    limits: &crate::parser::ParseLimits,
+) -> Result<DocumentLossless> {
+    if bytes.len() > limits.max_input_bytes {
+        return Err(Hwp2xError::LimitExceeded(format!(
+            "HWP 3.x input ({} bytes) exceeds maximum allowed limit ({} bytes)",
+            bytes.len(),
+            limits.max_input_bytes
+        )));
+    }
     if bytes.len() < 30 + DOC_INFO_LEN || &bytes[..30] != HWP3_SIGNATURE {
         return Err(Hwp2xError::InvalidFormat(
             "Invalid HWP 3.x signature or truncated header".to_string(),
@@ -124,6 +141,10 @@ pub fn parse_hwp3_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
     }
 
     // Bounded raw-deflate decompression or raw uncompressed body
+    let max_body_bytes = (limits
+        .max_entry_bytes
+        .min(limits.max_total_uncompressed_bytes) as u64)
+        .min(MAX_HWP3_BODY_BYTES);
     let body_raw = if doc_hdr.compressed {
         if pos >= bytes.len() {
             return Err(Hwp2xError::InvalidFormat(
@@ -133,28 +154,36 @@ pub fn parse_hwp3_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
         }
         let compressed_slice = &bytes[pos..];
         let dec = DeflateDecoder::new(compressed_slice);
-        let mut limited = dec.take(MAX_HWP3_BODY_BYTES + 1);
+        let mut limited = dec.take(max_body_bytes.saturating_add(1));
         let mut out = Vec::new();
-        limited.read_to_end(&mut out).map_err(|e| {
-            Hwp2xError::InvalidFormat(format!("Failed to inflate HWP 3.x body stream: {e}"))
-                .with_context(DiagnosticContext::new().with_offset(pos))
-        })?;
-        if (out.len() as u64) > MAX_HWP3_BODY_BYTES {
-            return Err(Hwp2xError::InvalidFormat(format!(
-                "Inflated HWP 3.x body exceeds {MAX_HWP3_BODY_BYTES}-byte safety limit"
+        let read_res = limited.read_to_end(&mut out);
+        if (out.len() as u64) > max_body_bytes {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "Inflated HWP 3.x body exceeds {max_body_bytes}-byte safety limit"
             ))
             .with_context(DiagnosticContext::new().with_offset(pos)));
         }
+        read_res.map_err(|e| {
+            Hwp2xError::InvalidFormat(format!("Failed to inflate HWP 3.x body stream: {e}"))
+                .with_context(DiagnosticContext::new().with_offset(pos))
+        })?;
         // Zip-bomb ratio guard for large inflated outputs
         let comp_len = (compressed_slice.len() as u64).max(1);
         if out.len() > 1024 * 1024 && (out.len() as u64) / comp_len > MAX_HWP3_INFLATE_RATIO {
-            return Err(Hwp2xError::InvalidFormat(format!(
+            return Err(Hwp2xError::LimitExceeded(format!(
                 "Inflated HWP 3.x body exceeds maximum decompression ratio ({MAX_HWP3_INFLATE_RATIO}x)"
             ))
             .with_context(DiagnosticContext::new().with_offset(pos)));
         }
         out
     } else if pos < bytes.len() {
+        let raw_len = (bytes.len() - pos) as u64;
+        if raw_len > max_body_bytes {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "Uncompressed HWP 3.x body ({raw_len} bytes) exceeds {max_body_bytes}-byte safety limit"
+            ))
+            .with_context(DiagnosticContext::new().with_offset(pos)));
+        }
         bytes[pos..].to_vec()
     } else {
         Vec::new()

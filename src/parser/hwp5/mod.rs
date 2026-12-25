@@ -29,27 +29,33 @@ enum CfbBackend<'a> {
 }
 
 impl<'a> CfbBackend<'a> {
-    fn open(bytes: &'a [u8]) -> Result<Self> {
+    fn open_with_limits(
+        bytes: &'a [u8],
+        max_entry_bytes: usize,
+        max_total_bytes: usize,
+    ) -> Result<Self> {
         match cfb::CompoundFile::open(Cursor::new(bytes)) {
             Ok(comp) => Ok(Self::Strict(comp)),
-            Err(strict_err) => match lenient_cfb::LenientCfb::parse(bytes) {
-                Ok(lenient) => Ok(Self::Lenient(Box::new(lenient))),
-                Err(_) => Err(Hwp2xError::InvalidFormat(format!(
-                    "Not a valid OLE2 CFB container: {strict_err}"
-                ))),
-            },
+            Err(strict_err) => {
+                match lenient_cfb::LenientCfb::parse_with_limits(
+                    bytes,
+                    max_entry_bytes,
+                    max_total_bytes,
+                ) {
+                    Ok(lenient) => Ok(Self::Lenient(Box::new(lenient))),
+                    Err(e) if e.is_limit_exceeded() => Err(e),
+                    Err(_) => Err(Hwp2xError::InvalidFormat(format!(
+                        "Not a valid OLE2 CFB container: {strict_err}"
+                    ))),
+                }
+            }
         }
     }
 
     fn read_stream_lenient(&mut self, path: &str, max_bytes: usize) -> Result<Option<Vec<u8>>> {
         match self {
             Self::Strict(comp) => read_strict_stream_lenient(comp, path, max_bytes),
-            Self::Lenient(lcfb) => match lcfb.read_stream(path) {
-                Some(buf) if buf.len() > max_bytes => Err(Hwp2xError::LimitExceeded(format!(
-                    "HWP 5.0 stream '{path}' exceeds safety ceiling of {max_bytes} bytes"
-                ))),
-                other => Ok(other),
-            },
+            Self::Lenient(lcfb) => lcfb.read_stream_bounded(path, max_bytes),
         }
     }
 
@@ -116,7 +122,7 @@ pub fn parse_hwp5_lossless_with_limits(
         Ok(())
     };
 
-    let mut comp = CfbBackend::open(bytes)?;
+    let mut comp = CfbBackend::open_with_limits(bytes, max_entry, max_total)?;
 
     let header_bytes = comp
         .read_stream_lenient("/FileHeader", max_entry)?
@@ -136,6 +142,7 @@ pub fn parse_hwp5_lossless_with_limits(
             model_header.encrypt_version,
             pw,
             max_entry,
+            &mut charge_bytes,
         )?)
     } else {
         None
@@ -143,8 +150,17 @@ pub fn parse_hwp5_lossless_with_limits(
 
     // Parse `\x05HwpSummaryInformation` (falling back to `\x05SummaryInformation` if present).
     let summary_raw = match comp.read_stream_lenient("/\u{0005}HwpSummaryInformation", max_entry)? {
-        Some(b) => Some(b),
-        None => comp.read_stream_lenient("/\u{0005}SummaryInformation", max_entry)?,
+        Some(b) => {
+            charge_bytes(b.len(), "/\u{0005}HwpSummaryInformation")?;
+            Some(b)
+        }
+        None => match comp.read_stream_lenient("/\u{0005}SummaryInformation", max_entry)? {
+            Some(b) => {
+                charge_bytes(b.len(), "/\u{0005}SummaryInformation")?;
+                Some(b)
+            }
+            None => None,
+        },
     };
     let summary_info = summary_raw
         .and_then(|raw| summary::parse_summary_information(&raw))
@@ -152,16 +168,20 @@ pub fn parse_hwp5_lossless_with_limits(
     let legacy_summary = summary::to_legacy_summary(&summary_info);
 
     // Parse optional Preview streams (`PrvText`, `PrvImage`).
-    let prv_text = comp
-        .read_stream_lenient("/PrvText", max_entry)?
-        .filter(|b| !b.is_empty())
-        .map(|b| {
-            record::decode_utf16le(&b)
-                .trim_end_matches('\0')
-                .to_string()
-        });
-    let prv_image = comp
-        .read_stream_lenient("/PrvImage", max_entry)?
+    let prv_text_raw = comp.read_stream_lenient("/PrvText", max_entry)?;
+    if let Some(ref b) = prv_text_raw {
+        charge_bytes(b.len(), "/PrvText")?;
+    }
+    let prv_text = prv_text_raw.filter(|b| !b.is_empty()).map(|b| {
+        record::decode_utf16le(&b)
+            .trim_end_matches('\0')
+            .to_string()
+    });
+    let prv_image_raw = comp.read_stream_lenient("/PrvImage", max_entry)?;
+    if let Some(ref b) = prv_image_raw {
+        charge_bytes(b.len(), "/PrvImage")?;
+    }
+    let prv_image = prv_image_raw
         .filter(|b| !b.is_empty())
         .map(PreviewImage::from_bytes);
     let preview = if prv_text.is_some() || prv_image.is_some() {
@@ -405,19 +425,24 @@ pub fn parse_hwp5_lossless_with_limits(
 
 /// Resolve password stream cipher from either `EncryptVersion = 4` verifier block
 /// (`/EncryptionInfo` or `FileHeader[48..]`) or compact PBKDF2-SHA256 `FileHeader[44..80]`.
-fn resolve_password_cipher(
+fn resolve_password_cipher<F>(
     comp: &mut CfbBackend<'_>,
     header_bytes: &[u8],
     encrypt_version: u32,
     password: &str,
     max_entry_bytes: usize,
-) -> Result<crypto::Hwp5StreamCipher> {
+    charge_bytes: &mut F,
+) -> Result<crypto::Hwp5StreamCipher>
+where
+    F: FnMut(usize, &str) -> Result<()>,
+{
     if encrypt_version == 4 {
         // Check dedicated `/EncryptionInfo` stream first, then inline `FileHeader[48..]`.
-        if let Some(enc_stream) = comp.read_stream_lenient("/EncryptionInfo", max_entry_bytes)?
-            && let Some(params) = crypto::EncryptV4Params::from_bytes(&enc_stream)
-        {
-            return params.unlock(password);
+        if let Some(enc_stream) = comp.read_stream_lenient("/EncryptionInfo", max_entry_bytes)? {
+            charge_bytes(enc_stream.len(), "/EncryptionInfo")?;
+            if let Some(params) = crypto::EncryptV4Params::from_bytes(&enc_stream) {
+                return params.unlock(password);
+            }
         }
         if header_bytes.len() >= 112
             && let Some(params) = crypto::EncryptV4Params::from_bytes(&header_bytes[48..])
@@ -452,9 +477,12 @@ pub fn extract_ooxml_chart_from_ole(raw_ole: &[u8]) -> Option<String> {
         if cand.len() < 8 || !cand.starts_with(&OLE2_MAGIC) {
             continue;
         }
-        if let Ok(mut inner) = CfbBackend::open(cand)
-            && let Ok(Some(bytes)) = inner
-                .read_stream_lenient("/OOXMLChartContents", record::MAX_DECOMPRESSED_STREAM_BYTES)
+        if let Ok(mut inner) = CfbBackend::open_with_limits(
+            cand,
+            record::MAX_DECOMPRESSED_STREAM_BYTES,
+            record::MAX_DECOMPRESSED_STREAM_BYTES,
+        ) && let Ok(Some(bytes)) =
+            inner.read_stream_lenient("/OOXMLChartContents", record::MAX_DECOMPRESSED_STREAM_BYTES)
             && let Ok(xml) = String::from_utf8(bytes)
             && xml.contains("chartSpace")
         {
