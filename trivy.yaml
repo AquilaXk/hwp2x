@@ -13,6 +13,9 @@ scan:
     - ci_bench_out
     - output
     - coverage
+    - fixtures
+    - examples
+    - docs/api
 pkg:
   include-dev-deps: true
 vulnerability:

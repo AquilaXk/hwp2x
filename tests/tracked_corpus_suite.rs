@@ -5,16 +5,15 @@
 //! absent (for example inside `cargo package` verification), tests skip cleanly unless
 //! `HWP2X_REQUIRE_CORPUS=1` is set in the environment, in which case they fail closed.
 
-use hwp2x::parser::hwp5::crypto::sha256;
-use hwp2x::renderer::layout::RenderProfile;
 use hwp2x::{
-    ImportProfile, ParseLimits, PdfImportOptions, PdfRenderOptions, ValidationProfile,
-    compare_png_bytes, import_pdf_bytes, layout_document_to_paint_document,
+    ImportProfile, ParseLimits, PdfImportOptions, PdfRenderOptions, RenderProfile,
+    ValidationProfile, import_pdf_bytes, layout_document_to_paint_document,
     parse_bytes_with_limits, render_paint_document_to_pdf, render_paint_document_to_svg,
     render_paint_page_to_png, validate_document,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
 const MANIFEST_HEADER: &str = "rel_path\tsize_bytes\tsha256\tsource\tlicense\tcategory";
@@ -50,6 +49,85 @@ fn corpus_root_or_skip() -> Option<PathBuf> {
     None
 }
 
+fn sha256(data: &[u8]) -> [u8; 32] {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
+    ];
+    let bit_len = (data.len() as u64).wrapping_mul(8);
+    let mut padded = data.to_vec();
+    padded.push(0x80);
+    while (padded.len() % 64) != 56 {
+        padded.push(0);
+    }
+    padded.extend_from_slice(&bit_len.to_be_bytes());
+    for chunk in padded.as_chunks::<64>().0 {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([
+                chunk[i * 4],
+                chunk[i * 4 + 1],
+                chunk[i * 4 + 2],
+                chunk[i * 4 + 3],
+            ]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = h;
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let t1 = hh
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(K[i])
+                .wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let t2 = s0.wrapping_add(maj);
+            hh = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(t1);
+            d = c;
+            c = b;
+            b = a;
+            a = t1.wrapping_add(t2);
+        }
+        h[0] = h[0].wrapping_add(a);
+        h[1] = h[1].wrapping_add(b);
+        h[2] = h[2].wrapping_add(c);
+        h[3] = h[3].wrapping_add(d);
+        h[4] = h[4].wrapping_add(e);
+        h[5] = h[5].wrapping_add(f);
+        h[6] = h[6].wrapping_add(g);
+        h[7] = h[7].wrapping_add(hh);
+    }
+    let mut out = [0u8; 32];
+    for (i, word) in h.iter().enumerate() {
+        out[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
+    }
+    out
+}
+
 fn sha256_hex(bytes: &[u8]) -> String {
     let digest = sha256(bytes);
     let mut hex = String::with_capacity(64);
@@ -58,6 +136,115 @@ fn sha256_hex(bytes: &[u8]) -> String {
         let _ = write!(hex, "{b:02x}");
     }
     hex
+}
+
+struct PngDiffSummary {
+    mismatch_percent: f64,
+    ssim_approx: f64,
+}
+
+fn decode_png_rgba(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
+    let mut decoder = png::Decoder::new(Cursor::new(bytes));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().expect("png header");
+    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).expect("png frame");
+    let raw = &buf[..info.buffer_size()];
+    let mut rgba = Vec::with_capacity((info.width as usize) * (info.height as usize) * 4);
+    match info.color_type {
+        png::ColorType::Rgba => rgba.extend_from_slice(raw),
+        png::ColorType::Rgb => {
+            for px in raw.as_chunks::<3>().0 {
+                rgba.extend_from_slice(&[px[0], px[1], px[2], 255]);
+            }
+        }
+        png::ColorType::GrayscaleAlpha => {
+            for px in raw.as_chunks::<2>().0 {
+                rgba.extend_from_slice(&[px[0], px[0], px[0], px[1]]);
+            }
+        }
+        png::ColorType::Grayscale => {
+            for &g in raw {
+                rgba.extend_from_slice(&[g, g, g, 255]);
+            }
+        }
+        other => panic!("unsupported PNG color type: {other:?}"),
+    }
+    (info.width, info.height, rgba)
+}
+
+fn compare_png_bytes_local(a: &[u8], b: &[u8]) -> PngDiffSummary {
+    let (wa, ha, pa) = decode_png_rgba(a);
+    let (wb, hb, pb) = decode_png_rgba(b);
+    let w = wa.max(wb);
+    let h = ha.max(hb);
+    let total = (w as u64) * (h as u64);
+    if total == 0 {
+        return PngDiffSummary {
+            mismatch_percent: 0.0,
+            ssim_approx: 1.0,
+        };
+    }
+    let mut mismatched = 0u64;
+    let mut mean_a = 0.0f64;
+    let mut mean_b = 0.0f64;
+    let mut lum_a = Vec::with_capacity(total as usize);
+    let mut lum_b = Vec::with_capacity(total as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let ca = if x < wa && y < ha {
+                let i = ((y * wa + x) as usize) * 4;
+                [pa[i], pa[i + 1], pa[i + 2], pa[i + 3]]
+            } else {
+                [0, 0, 0, 0]
+            };
+            let cb = if x < wb && y < hb {
+                let i = ((y * wb + x) as usize) * 4;
+                [pb[i], pb[i + 1], pb[i + 2], pb[i + 3]]
+            } else {
+                [0, 0, 0, 0]
+            };
+            let max_diff = ca
+                .iter()
+                .zip(cb.iter())
+                .map(|(&u, &v)| u.abs_diff(v))
+                .max()
+                .unwrap_or(0);
+            if max_diff > 4 {
+                mismatched += 1;
+            }
+            let la = 0.299 * (ca[0] as f64) + 0.587 * (ca[1] as f64) + 0.114 * (ca[2] as f64);
+            let lb = 0.299 * (cb[0] as f64) + 0.587 * (cb[1] as f64) + 0.114 * (cb[2] as f64);
+            mean_a += la;
+            mean_b += lb;
+            lum_a.push(la);
+            lum_b.push(lb);
+        }
+    }
+    let n = total as f64;
+    mean_a /= n;
+    mean_b /= n;
+    let mut var_a = 0.0f64;
+    let mut var_b = 0.0f64;
+    let mut cov = 0.0f64;
+    for (la, lb) in lum_a.iter().zip(lum_b.iter()) {
+        let da = la - mean_a;
+        let db = lb - mean_b;
+        var_a += da * da;
+        var_b += db * db;
+        cov += da * db;
+    }
+    var_a /= n;
+    var_b /= n;
+    cov /= n;
+    let c1 = (0.01 * 255.0_f64).powi(2);
+    let c2 = (0.03 * 255.0_f64).powi(2);
+    let ssim_approx = ((2.0 * mean_a * mean_b + c1) * (2.0 * cov + c2))
+        / ((mean_a * mean_a + mean_b * mean_b + c1) * (var_a + var_b + c2));
+    PngDiffSummary {
+        mismatch_percent: (mismatched as f64) * 100.0 / n,
+        ssim_approx,
+    }
 }
 
 fn load_manifest(root: &Path) -> Vec<ManifestRow> {
@@ -376,7 +563,7 @@ fn valid_hwp5_hwpx_pairs_visual_parity_under_2_percent() {
         let png_hwpx = render_paint_page_to_png(&hwpx_paint.pages[0], &hwpx_paint.resources, 96.0)
             .expect("render hwpx png");
 
-        let diff = compare_png_bytes(&png_hwp, &png_hwpx, None).expect("compare_png_bytes");
+        let diff = compare_png_bytes_local(&png_hwp, &png_hwpx);
         eprintln!(
             "  pair {stem}: hwp_pages={} hwpx_pages={} mismatch={:.3}% ssim={:.4}",
             hwp_paint.pages.len(),

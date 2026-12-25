@@ -60,3 +60,12 @@ tempfile = "3"
 [profile.dev]
 debug = 0
 
+[lints.rust]
+unused_imports = "warn"
+dead_code = "warn"
+unused_must_use = "deny"
+unexpected_cfgs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+

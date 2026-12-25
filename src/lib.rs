@@ -69,6 +69,8 @@
 //!   ([`import_pdf_bytes`], [`PdfImportOptions`]), and CQRS editing ([`DocumentCore`],
 //!   [`DocumentBuilder`]).
 
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "cli")]
 mod cli;
 #[allow(

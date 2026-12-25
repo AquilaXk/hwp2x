@@ -423,6 +423,7 @@ def audit_code_safety() -> tuple[int, int, int, list[str]]:
         has_forbid = (
             "#![forbid(unsafe_code)]" in lib_head
             or '#![cfg_attr(not(target_arch = "wasm32"), forbid(unsafe_code))]' in lib_head
+            or '#![cfg_attr(not(feature = "wasm"), forbid(unsafe_code))]' in lib_head
         )
         if not has_forbid:
             issues.append("src/lib.rs:1: missing #![forbid(unsafe_code)] crate root attribute")
@@ -446,7 +447,8 @@ def audit_code_safety() -> tuple[int, int, int, list[str]]:
         text = path.read_text(encoding="utf-8")
         issues.extend(scan_ai_traces(rel, text))
 
-        if path.name == "tests.rs":
+        rel_parts = path.relative_to(SRC_DIR).parts
+        if path.name == "tests.rs" or "internal_tests" in rel_parts:
             _, t_loc, _ = strip_comments_and_split_tests(text)
             test_loc += t_loc
             continue

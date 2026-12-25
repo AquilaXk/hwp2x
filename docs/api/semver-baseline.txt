@@ -1,0 +1,3 @@
+# Baseline commit SHA for `scripts/run_semver_checks.sh` prior to first crates.io release or v* tag.
+# Must be a 40-character commit SHA reachable in git history (CI uses fetch-depth: 0).
+eac49611459b27d04ded37da4ef734a511fc34fd

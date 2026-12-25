@@ -31,6 +31,7 @@ pnpm-debug.log*
 !assets/*.svg
 !hwp2x-studio/public/*.svg
 *.pdf
+!fixtures/samples/**/*.pdf
 *.png
 !assets/*.png
 

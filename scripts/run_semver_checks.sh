@@ -15,7 +15,7 @@ usage() {
 Usage: scripts/run_semver_checks.sh [--print-plan] [--release-type <major|minor|patch>] [--baseline-rev <rev>]
 
 Runs cargo-semver-checks against the single-crate hwp2x Rust library API
-(--package hwp2x --no-default-features --release-type minor).
+(--package hwp2x --only-explicit-features --release-type minor).
 
 3-tier baseline auto-resolution:
   1. Published on crates.io sparse index (https://index.crates.io/hw/p2/hwp2x)
@@ -83,26 +83,36 @@ sparse_index_url() {
 
 is_published_on_crates_io() {
   local crate_name="$1"
-  if [[ -n "${OVERRIDE_BASELINE_REV}" || "${SEMVER_FORCE_BASELINE:-}" == "git" || "${SEMVER_FORCE_GIT_BASELINE:-0}" == "1" ]]; then
+  if [[ -n "${OVERRIDE_BASELINE_REV}" || "${SEMVER_OFFLINE:-0}" == "1" || "${SEMVER_FORCE_BASELINE:-}" == "git" || "${SEMVER_FORCE_GIT_BASELINE:-0}" == "1" ]]; then
     return 1
   fi
   if [[ "${SEMVER_FORCE_BASELINE:-}" == "crates-io" ]]; then
     return 0
   fi
   if ! command -v curl >/dev/null 2>&1; then
-    return 1
+    echo "ERROR: curl is required to query crates.io sparse index (set SEMVER_OFFLINE=1 to skip explicitly)." >&2
+    exit 1
   fi
 
   local url
-  url="$(sparse_index_url "${crate_name}")"
-  local body=""
-  if ! body="$(curl -fsS --connect-timeout 5 --max-time 8 --user-agent "hwp2x-semver-checks" "${url}" 2>/dev/null)"; then
-    return 1
+  url="${SEMVER_CRATES_INDEX_URL:-$(sparse_index_url "${crate_name}")}"
+  local tmp_index
+  tmp_index="$(mktemp)"
+  local curl_exit=0
+  local http_code=""
+  http_code="$(curl -sSL --connect-timeout 5 --max-time 8 --user-agent "hwp2x-semver-checks" -o "${tmp_index}" -w '%{http_code}' "${url}" 2>/dev/null)" || curl_exit=$?
+  if [[ "${curl_exit}" -ne 0 ]]; then
+    rm -f "${tmp_index}"
+    echo "ERROR: failed to query crates.io sparse index (${url}, curl exit ${curl_exit}); refusing to fall back silently (set SEMVER_OFFLINE=1 to skip explicitly)." >&2
+    exit 1
   fi
 
-  python3 - "${body}" <<'PY'
-import json, sys
-for line in sys.argv[1].splitlines():
+  case "${http_code}" in
+    200)
+      local published=1
+      if python3 - "${tmp_index}" <<'PY'
+import json, pathlib, sys
+for line in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").splitlines():
     line = line.strip()
     if not line:
         continue
@@ -114,6 +124,22 @@ for line in sys.argv[1].splitlines():
         sys.exit(0)
 sys.exit(1)
 PY
+      then
+        published=0
+      fi
+      rm -f "${tmp_index}"
+      return "${published}"
+      ;;
+    404)
+      rm -f "${tmp_index}"
+      return 1
+      ;;
+    *)
+      rm -f "${tmp_index}"
+      echo "ERROR: unexpected HTTP ${http_code} from crates.io sparse index (${url}); refusing to fall back silently (set SEMVER_OFFLINE=1 to skip explicitly)." >&2
+      exit 1
+      ;;
+  esac
 }
 
 resolve_git_baseline() {
@@ -171,11 +197,11 @@ if is_published_on_crates_io "${CRATE_NAME}"; then
   MODE="crates-io"
   GIT_BASELINE_REF=""
   GIT_BASELINE_SOURCE="crates.io sparse index ($(sparse_index_url "${CRATE_NAME}"))"
-  CMD=(cargo semver-checks check-release --package "${CRATE_NAME}" --no-default-features --release-type "${RELEASE_TYPE}")
+  CMD=(cargo semver-checks check-release --package "${CRATE_NAME}" --only-explicit-features --release-type "${RELEASE_TYPE}")
 else
   MODE="git-baseline"
   IFS=$'\t' read -r GIT_BASELINE_REF GIT_BASELINE_SOURCE < <(resolve_git_baseline)
-  CMD=(cargo semver-checks check-release --package "${CRATE_NAME}" --no-default-features --release-type "${RELEASE_TYPE}" --baseline-rev "${GIT_BASELINE_REF}")
+  CMD=(cargo semver-checks check-release --package "${CRATE_NAME}" --only-explicit-features --release-type "${RELEASE_TYPE}" --baseline-rev "${GIT_BASELINE_REF}")
 fi
 
 if [[ "${PRINT_PLAN}" -eq 1 ]]; then

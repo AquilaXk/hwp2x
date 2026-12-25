@@ -5,30 +5,22 @@
 // `fixtures/samples/` plus `fixtures/samples/MANIFEST.sha256.tsv`.
 // Run with: `cargo run --example gen_tracked_fixtures`
 
-use hwp2x::model::controls::{RichInlineControl, RubyAlign, RubyPosition, RubyText};
-use hwp2x::model::docinfo::{Alignment, CharShape, ParaShape};
-use hwp2x::model::paragraph::{
-    ChartKind, ChartObject, ChartSeries, EquationObject, FootnoteObject, InlineControl, Paragraph,
-    Run, ShapeKind, ShapeObject,
+use aes::cipher::{BlockEncrypt, KeyInit};
+use aes::{Aes128, Aes256};
+use base64::Engine as _;
+use flate2::Compression;
+use flate2::write::DeflateEncoder;
+use hwp2x::model::{
+    Alignment, ApplyPageTarget, CharShape, ChartKind, ChartObject, ChartSeries, Document,
+    DocumentLossless, EquationObject, FootnoteObject, HeaderFooter, InlineControl, ParaShape,
+    Paragraph, ParagraphExt, RichInlineControl, RubyAlign, RubyPosition, RubyText, Run, Section,
+    ShapeKind, ShapeObject, Table, VerticalTextMode,
 };
-use hwp2x::model::section::{ApplyPageTarget, HeaderFooter, Section, VerticalTextMode};
-use hwp2x::model::table::Table;
-use hwp2x::model::{Document, DocumentLossless, ParagraphExt};
-use hwp2x::parser::hwp5::crypto::{self, EncryptV4Hash, EncryptV4Params};
-use hwp2x::parser::hwp5::header::Hwp5FileHeader;
-use hwp2x::parser::hwp5::parse_hwp5_lossless;
-use hwp2x::parser::hwpx::crypto::{
-    OdfEncryptionInfo, build_manifest_encryption_xml, encrypt_hwpx_entry_with_info,
+use hwp2x::{
+    ColorRef, HwpUnit, PdfRenderOptions, RenderProfile, SerializeFormat, SerializeOptions,
+    layout_document_to_paint_document, parse_bytes, render_paint_document_to_pdf,
+    serialize_document, serialize_document_lossless,
 };
-use hwp2x::renderer::layout::{RenderProfile, layout_document_to_paint_document};
-use hwp2x::renderer::pdf::{PdfRenderOptions, render_paint_document_to_pdf};
-use hwp2x::serializer::cfb_writer::CleanCfbWriter;
-use hwp2x::serializer::{
-    Hwp5SerializeOptions, HwpxSerializeOptions, serialize_hml, serialize_hml_lossless,
-    serialize_hwp3, serialize_hwp5, serialize_hwp5_distribution, serialize_hwp5_lossless,
-    serialize_hwpx, serialize_hwpx_lossless,
-};
-use hwp2x::units::{ColorRef, HwpUnit};
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
@@ -40,6 +32,8 @@ use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
 const FIXTURE_PASSWORD: &str = "123456";
 const SOURCE_TAG: &str = "self-authored:examples/gen_tracked_fixtures.rs";
 const LICENSE_SPDX: &str = "Apache-2.0";
+const HWP5_FLAG_ENCRYPTED: u32 = 0x02;
+const HWP3_SIGNATURE: &[u8; 30] = b"HWP Document File V3.00 \x1a\x01\x02\x03\x04\x05";
 
 struct GeneratedFixture {
     rel_path: &'static str,
@@ -47,8 +41,169 @@ struct GeneratedFixture {
     bytes: Vec<u8>,
 }
 
+fn sha256(data: &[u8]) -> [u8; 32] {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
+    ];
+    let bit_len = (data.len() as u64).wrapping_mul(8);
+    let mut padded = data.to_vec();
+    padded.push(0x80);
+    while (padded.len() % 64) != 56 {
+        padded.push(0);
+    }
+    padded.extend_from_slice(&bit_len.to_be_bytes());
+    for chunk in padded.as_chunks::<64>().0 {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([
+                chunk[i * 4],
+                chunk[i * 4 + 1],
+                chunk[i * 4 + 2],
+                chunk[i * 4 + 3],
+            ]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = h;
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let t1 = hh
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(K[i])
+                .wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let t2 = s0.wrapping_add(maj);
+            hh = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(t1);
+            d = c;
+            c = b;
+            b = a;
+            a = t1.wrapping_add(t2);
+        }
+        h[0] = h[0].wrapping_add(a);
+        h[1] = h[1].wrapping_add(b);
+        h[2] = h[2].wrapping_add(c);
+        h[3] = h[3].wrapping_add(d);
+        h[4] = h[4].wrapping_add(e);
+        h[5] = h[5].wrapping_add(f);
+        h[6] = h[6].wrapping_add(g);
+        h[7] = h[7].wrapping_add(hh);
+    }
+    let mut out = [0u8; 32];
+    for (i, word) in h.iter().enumerate() {
+        out[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
+    }
+    out
+}
+
+fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
+    let mut block = [0u8; 64];
+    if key.len() > 64 {
+        let digest = sha256(key);
+        block[..32].copy_from_slice(&digest);
+    } else {
+        block[..key.len()].copy_from_slice(key);
+    }
+    let mut inner = Vec::with_capacity(64 + data.len());
+    for b in block {
+        inner.push(b ^ 0x36);
+    }
+    inner.extend_from_slice(data);
+    let inner_hash = sha256(&inner);
+    let mut outer = Vec::with_capacity(64 + 32);
+    for b in block {
+        outer.push(b ^ 0x5c);
+    }
+    outer.extend_from_slice(&inner_hash);
+    sha256(&outer)
+}
+
+fn pbkdf2_hmac_sha256(password: &[u8], salt: &[u8], iterations: u32, dk_len: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(dk_len);
+    let mut block_idx = 1u32;
+    while out.len() < dk_len {
+        let mut msg = Vec::with_capacity(salt.len() + 4);
+        msg.extend_from_slice(salt);
+        msg.extend_from_slice(&block_idx.to_be_bytes());
+        let mut u = hmac_sha256(password, &msg);
+        let mut acc = u;
+        for _ in 1..iterations {
+            u = hmac_sha256(password, &u);
+            for (dst, src) in acc.iter_mut().zip(u.iter()) {
+                *dst ^= *src;
+            }
+        }
+        let take = (dk_len - out.len()).min(32);
+        out.extend_from_slice(&acc[..take]);
+        block_idx += 1;
+    }
+    out
+}
+
+fn encrypt_aes256_cbc_pkcs7(plaintext: &[u8], key: &[u8; 32], iv: &[u8; 16]) -> Vec<u8> {
+    let cipher = Aes256::new_from_slice(key).expect("valid 32-byte AES-256 key");
+    let pad = 16 - (plaintext.len() % 16);
+    let mut buf = Vec::with_capacity(plaintext.len() + pad);
+    buf.extend_from_slice(plaintext);
+    buf.resize(plaintext.len() + pad, pad as u8);
+    let mut prev = *iv;
+    for chunk in buf.as_chunks_mut::<16>().0 {
+        for (dst, p) in chunk.iter_mut().zip(prev.iter()) {
+            *dst ^= *p;
+        }
+        let mut block = aes::Block::clone_from_slice(chunk);
+        cipher.encrypt_block(&mut block);
+        chunk.copy_from_slice(&block);
+        prev.copy_from_slice(chunk);
+    }
+    buf
+}
+
+fn encrypt_aes128_cbc_pkcs7(plaintext: &[u8], key: &[u8; 16], iv: &[u8; 16]) -> Vec<u8> {
+    let cipher = Aes128::new_from_slice(key).expect("valid 16-byte AES-128 key");
+    let pad = 16 - (plaintext.len() % 16);
+    let mut buf = Vec::with_capacity(plaintext.len() + pad);
+    buf.extend_from_slice(plaintext);
+    buf.resize(plaintext.len() + pad, pad as u8);
+    let mut prev = *iv;
+    for chunk in buf.as_chunks_mut::<16>().0 {
+        for (dst, p) in chunk.iter_mut().zip(prev.iter()) {
+            *dst ^= *p;
+        }
+        let mut block = aes::Block::clone_from_slice(chunk);
+        cipher.encrypt_block(&mut block);
+        chunk.copy_from_slice(&block);
+        prev.copy_from_slice(chunk);
+    }
+    buf
+}
+
 fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = crypto::sha256(bytes);
+    let digest = sha256(bytes);
     let mut out = String::with_capacity(64);
     for b in digest {
         use std::fmt::Write as _;
@@ -384,7 +539,8 @@ fn build_encrypted_hwp5_bytes() -> Result<Vec<u8>, Box<dyn Error>> {
         Paragraph::from_text("암호화된 HWP 5.0 문서 (EncryptVersion=4 AES-256-CBC)"),
         Paragraph::from_text("Password decryption fixture verified with 123456."),
     ];
-    let plain_bytes = serialize_hwp5(&doc)?;
+    let plain_bytes =
+        serialize_document(&doc, &SerializeOptions::for_format(SerializeFormat::Hwp5))?;
 
     let mut src = cfb::CompoundFile::open(Cursor::new(&plain_bytes))?;
     let mut hdr = Vec::new();
@@ -397,25 +553,91 @@ fn build_encrypted_hwp5_bytes() -> Result<Vec<u8>, Box<dyn Error>> {
 
     let salt = *b"hwp2x-v4-salt-16";
     let iv = *b"hwp2x-v4-iv-16!!";
-    let (v4_params, cipher) =
-        EncryptV4Params::create(FIXTURE_PASSWORD, salt, iv, 1024, 256, EncryptV4Hash::Sha256)?;
+    let iterations = 1024u32;
+    let pw_utf16: Vec<u8> = FIXTURE_PASSWORD
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    let dk = pbkdf2_hmac_sha256(&pw_utf16, &salt, iterations, 32);
+    let mut key = [0u8; 32];
+    key.copy_from_slice(&dk);
+    let mut verifier_input = Vec::with_capacity(32 + 16);
+    verifier_input.extend_from_slice(&dk);
+    verifier_input.extend_from_slice(&salt);
+    let verifier = sha256(&verifier_input);
+
+    let mut v4_bytes = Vec::with_capacity(76);
+    v4_bytes.extend_from_slice(&iterations.to_le_bytes());
+    v4_bytes.extend_from_slice(&256u32.to_le_bytes());
+    v4_bytes.extend_from_slice(&0u32.to_le_bytes()); // SHA-256
+    v4_bytes.extend_from_slice(&salt);
+    v4_bytes.extend_from_slice(&iv);
+    v4_bytes.extend_from_slice(&verifier);
 
     let old_flags = u32::from_le_bytes([hdr[36], hdr[37], hdr[38], hdr[39]]);
-    let new_flags = old_flags | Hwp5FileHeader::FLAG_ENCRYPTED;
+    let new_flags = old_flags | HWP5_FLAG_ENCRYPTED;
     hdr[36..40].copy_from_slice(&new_flags.to_le_bytes());
     hdr[44..48].copy_from_slice(&4u32.to_le_bytes());
-    let v4_bytes = v4_params.to_bytes();
     hdr[48..48 + v4_bytes.len()].copy_from_slice(&v4_bytes);
 
-    let enc_docinfo = cipher.encrypt_stream(&docinfo)?;
-    let enc_sec0 = cipher.encrypt_stream(&sec0)?;
+    let enc_docinfo = encrypt_aes256_cbc_pkcs7(&docinfo, &key, &iv);
+    let enc_sec0 = encrypt_aes256_cbc_pkcs7(&sec0, &key, &iv);
 
-    let mut writer = CleanCfbWriter::new();
-    writer.write_stream("/FileHeader", hdr);
-    writer.write_stream("/DocInfo", enc_docinfo);
-    writer.create_storage("/BodyText");
-    writer.write_stream("/BodyText/Section0", enc_sec0);
-    Ok(writer.finish()?)
+    let mut out = Cursor::new(Vec::new());
+    {
+        let mut writer = cfb::CompoundFile::create(&mut out)?;
+        writer.create_stream("/FileHeader")?.write_all(&hdr)?;
+        writer.create_stream("/DocInfo")?.write_all(&enc_docinfo)?;
+        writer.create_storage("/BodyText")?;
+        writer
+            .create_stream("/BodyText/Section0")?
+            .write_all(&enc_sec0)?;
+        writer.flush()?;
+    }
+    Ok(out.into_inner())
+}
+
+struct OdfManifestEntry {
+    full_path: String,
+    unencrypted_size: u64,
+    checksum: [u8; 32],
+    iv: [u8; 16],
+    salt: [u8; 16],
+    iteration_count: u32,
+}
+
+fn build_manifest_encryption_xml_local(entries: &[OdfManifestEntry]) -> String {
+    let b64 = base64::engine::general_purpose::STANDARD;
+    let mut xml = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <odf:manifest xmlns:odf=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\">\n",
+    );
+    for info in entries {
+        xml.push_str(&format!(
+            "  <odf:file-entry odf:full-path=\"{}\" odf:media-type=\"application/xml\" odf:size=\"{}\">\n",
+            info.full_path, info.unencrypted_size
+        ));
+        xml.push_str(&format!(
+            "    <odf:encryption-data odf:checksum-type=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0#sha256-1k\" odf:checksum=\"{}\" odf:compressed=\"true\">\n",
+            b64.encode(info.checksum)
+        ));
+        xml.push_str(&format!(
+            "      <odf:algorithm odf:algorithm-name=\"http://www.w3.org/2001/04/xmlenc#aes128-cbc\" odf:initialisation-vector=\"{}\"/>\n",
+            b64.encode(info.iv)
+        ));
+        xml.push_str(
+            "      <odf:start-key-generation odf:start-key-generation-name=\"http://www.w3.org/2000/09/xmldsig#sha256\" odf:key-size=\"32\"/>\n",
+        );
+        xml.push_str(&format!(
+            "      <odf:key-derivation odf:key-derivation-name=\"PBKDF2\" odf:prf=\"http://www.w3.org/2001/04/xmldsig-more#hmac-sha256\" odf:iteration-count=\"{}\" odf:salt=\"{}\" odf:key-size=\"16\"/>\n",
+            info.iteration_count,
+            b64.encode(info.salt)
+        ));
+        xml.push_str("    </odf:encryption-data>\n");
+        xml.push_str("  </odf:file-entry>\n");
+    }
+    xml.push_str("</odf:manifest>\n");
+    xml
 }
 
 fn build_encrypted_hwpx_bytes() -> Result<Vec<u8>, Box<dyn Error>> {
@@ -426,7 +648,8 @@ fn build_encrypted_hwpx_bytes() -> Result<Vec<u8>, Box<dyn Error>> {
         Paragraph::from_text("암호화된 HWPX 문서 (ODF 1.2 PBKDF2-SHA256 AES-128-CBC)"),
         Paragraph::from_text("Encrypted HWPX fixture verified with password 123456."),
     ];
-    let plain_hwpx = serialize_hwpx(&doc)?;
+    let plain_hwpx =
+        serialize_document(&doc, &SerializeOptions::for_format(SerializeFormat::Hwpx))?;
 
     let mut archive = ZipArchive::new(Cursor::new(&plain_hwpx))?;
     let mut entries: BTreeMap<String, Vec<u8>> = BTreeMap::new();
@@ -454,6 +677,7 @@ fn build_encrypted_hwpx_bytes() -> Result<Vec<u8>, Box<dyn Error>> {
             zw.write_all(mime)?;
         }
 
+        let start_key = sha256(FIXTURE_PASSWORD.as_bytes());
         for (name, data) in &entries {
             if name == "mimetype" || name == "META-INF/manifest.xml" {
                 continue;
@@ -465,11 +689,23 @@ fn build_encrypted_hwpx_bytes() -> Result<Vec<u8>, Box<dyn Error>> {
                     salt[15] = b'1';
                     iv[15] = b'1';
                 }
-                let mut info =
-                    OdfEncryptionInfo::aes128_pbkdf2_sha256(name, salt.to_vec(), iv, 1024);
-                info.compressed = true;
-                let cipher = encrypt_hwpx_entry_with_info(data, FIXTURE_PASSWORD, &mut info)?;
-                enc_infos.push(info);
+                let iteration_count = 1024u32;
+                let dk = pbkdf2_hmac_sha256(&start_key, &salt, iteration_count, 16);
+                let mut key = [0u8; 16];
+                key.copy_from_slice(&dk);
+                let mut encoder = DeflateEncoder::new(Vec::new(), Compression::default());
+                encoder.write_all(data)?;
+                let pre_encrypt = encoder.finish()?;
+                let checksum = sha256(&pre_encrypt[..pre_encrypt.len().min(1024)]);
+                let cipher = encrypt_aes128_cbc_pkcs7(&pre_encrypt, &key, &iv);
+                enc_infos.push(OdfManifestEntry {
+                    full_path: name.clone(),
+                    unencrypted_size: data.len() as u64,
+                    checksum,
+                    iv,
+                    salt,
+                    iteration_count,
+                });
                 zw.start_file(name, stored)?;
                 zw.write_all(&cipher)?;
             } else {
@@ -478,7 +714,7 @@ fn build_encrypted_hwpx_bytes() -> Result<Vec<u8>, Box<dyn Error>> {
             }
         }
 
-        let manifest_xml = build_manifest_encryption_xml(&enc_infos);
+        let manifest_xml = build_manifest_encryption_xml_local(&enc_infos);
         zw.start_file("META-INF/manifest.xml", deflated)?;
         zw.write_all(manifest_xml.as_bytes())?;
         zw.finish()?;
@@ -690,7 +926,7 @@ fn build_all_fixtures() -> Result<Vec<GeneratedFixture>, Box<dyn Error>> {
     let corrupt_zip =
         b"PK\x03\x04\x14\x00\x00\x00\x08\x00\x00\x00!\x00CORRUPT_CENTRAL_DIR".to_vec();
 
-    let mut truncated_hwp3 = hwp2x::parser::hwp3::HWP3_SIGNATURE.to_vec();
+    let mut truncated_hwp3 = HWP3_SIGNATURE.to_vec();
     truncated_hwp3.extend_from_slice(&[0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07]);
 
     let corrupt_xref_pdf = concat!(
@@ -704,22 +940,19 @@ fn build_all_fixtures() -> Result<Vec<GeneratedFixture>, Box<dyn Error>> {
     .as_bytes()
     .to_vec();
 
-    let sample_demo_hwp = serialize_hwp5(&demo)?;
-    let sample_demo_hwpx = serialize_hwpx_lossless(
-        &parse_hwp5_lossless(&sample_demo_hwp)?,
-        &HwpxSerializeOptions::default(),
-    )?;
-    let multipage_report_hwp = serialize_hwp5(&report)?;
-    let multipage_report_hwpx = serialize_hwpx_lossless(
-        &parse_hwp5_lossless(&multipage_report_hwp)?,
-        &HwpxSerializeOptions::default(),
-    )?;
-    let typography_math_hwp =
-        serialize_hwp5_lossless(&typo_lossless, &Hwp5SerializeOptions::default())?;
-    let typography_math_hwpx = serialize_hwpx_lossless(
-        &parse_hwp5_lossless(&typography_math_hwp)?,
-        &HwpxSerializeOptions::default(),
-    )?;
+    let hwp5_opts = SerializeOptions::for_format(SerializeFormat::Hwp5);
+    let hwpx_opts = SerializeOptions::for_format(SerializeFormat::Hwpx);
+    let hml_opts = SerializeOptions::for_format(SerializeFormat::Hml).with_allow_lossy(true);
+    let hwp3_opts = SerializeOptions::for_format(SerializeFormat::Hwp3);
+    let dist_opts = SerializeOptions::for_format(SerializeFormat::Hwp5Distribution);
+
+    let sample_demo_hwp = serialize_document(&demo, &hwp5_opts)?;
+    let sample_demo_hwpx = serialize_document(&parse_bytes(&sample_demo_hwp)?, &hwpx_opts)?;
+    let multipage_report_hwp = serialize_document(&report, &hwp5_opts)?;
+    let multipage_report_hwpx =
+        serialize_document(&parse_bytes(&multipage_report_hwp)?, &hwpx_opts)?;
+    let typography_math_hwp = serialize_document_lossless(&typo_lossless, &hwp5_opts)?;
+    let typography_math_hwpx = serialize_document(&parse_bytes(&typography_math_hwp)?, &hwpx_opts)?;
 
     let mut fixtures = vec![
         // Valid fixtures (14)
@@ -736,7 +969,7 @@ fn build_all_fixtures() -> Result<Vec<GeneratedFixture>, Box<dyn Error>> {
         GeneratedFixture {
             rel_path: "valid/sample_demo.hml",
             category: "hml",
-            bytes: serialize_hml(&demo, true)?.into_bytes(),
+            bytes: serialize_document(&demo, &hml_opts)?,
         },
         GeneratedFixture {
             rel_path: "valid/multipage_report.hwp",
@@ -761,12 +994,12 @@ fn build_all_fixtures() -> Result<Vec<GeneratedFixture>, Box<dyn Error>> {
         GeneratedFixture {
             rel_path: "valid/typography_math.hml",
             category: "hml",
-            bytes: serialize_hml_lossless(&typo_lossless, true)?.into_bytes(),
+            bytes: serialize_document_lossless(&typo_lossless, &hml_opts)?,
         },
         GeneratedFixture {
             rel_path: "valid/legacy_johab.hwp",
             category: "hwp3",
-            bytes: serialize_hwp3(&legacy)?,
+            bytes: serialize_document(&legacy, &hwp3_opts)?,
         },
         GeneratedFixture {
             rel_path: "valid/encrypted_hwp5.hwp",
@@ -781,7 +1014,7 @@ fn build_all_fixtures() -> Result<Vec<GeneratedFixture>, Box<dyn Error>> {
         GeneratedFixture {
             rel_path: "valid/distribution_viewtext.hwp",
             category: "hwp5",
-            bytes: serialize_hwp5_distribution(&dist_doc)?,
+            bytes: serialize_document(&dist_doc, &dist_opts)?,
         },
         GeneratedFixture {
             rel_path: "valid/ruled_table_doc.pdf",
@@ -791,7 +1024,7 @@ fn build_all_fixtures() -> Result<Vec<GeneratedFixture>, Box<dyn Error>> {
         GeneratedFixture {
             rel_path: "valid/chart_shape.hwpx",
             category: "hwpx",
-            bytes: serialize_hwpx(&chart_shape)?,
+            bytes: serialize_document(&chart_shape, &hwpx_opts)?,
         },
         // Malformed / adversarial fixtures (6)
         GeneratedFixture {
