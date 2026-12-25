@@ -53,8 +53,9 @@ pub enum ImageSlotFit {
     Native,
 }
 
-/// Spec-compatible alias for [`ImageSlotFit`].
-pub type ImageFitMode = ImageSlotFit;
+/// Internal alias for [`ImageSlotFit`].
+#[allow(dead_code)]
+pub(crate) type ImageFitMode = ImageSlotFit;
 
 impl ImageSlotFit {
     pub fn parse_str(s: &str) -> Option<Self> {
@@ -3023,7 +3024,7 @@ fn shift_row_formulas(
 
 /// Rewrites A1 cell references and A1:B2 ranges in a formula string cleanly without touching
 /// quoted strings, function names, or `$`-locked absolute row coordinates.
-pub fn shift_formula_string(
+pub(crate) fn shift_formula_string(
     formula: &str,
     band_start: usize,
     band_end: usize,

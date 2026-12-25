@@ -1,23 +1,35 @@
-//! Backend-agnostic Paint IR (`PageLayerTree` v1 + hierarchical `SceneLayerTree` / `PaintDocument` v2).
+//! Backend-agnostic Paint IR v2 (`PaintDocument` / `SceneLayerTree`).
 //!
-//! Preserves 100% backward compatibility with existing v1 `PageLayerTree` / `PaintOp` consumers
-//! while providing the full hierarchical scene graph, vector path engine, 18-style Hancom border
-//! stroke planner, content-addressed `ResourceArena`, bidirectional `TextSourceTable`,
-//! `BackendCapabilities` automatic lowering, and structural `PaintValidator`.
+//! Exposes the hierarchical scene graph, vector path & brush primitives, content-addressed
+//! [`ResourceArena`], bidirectional [`TextSourceTable`], [`BackendCapabilities`] lowering,
+//! and structural [`PaintValidator`].
 
-pub mod capabilities;
-pub mod commands;
-pub mod engine;
-pub mod glyph_atlas;
-pub mod optimize;
-pub mod raster_pro;
-pub mod resources;
-pub mod scene_pro;
-pub mod text_source;
-pub mod tiles;
-pub mod tree;
-pub mod validate;
-pub mod z_order;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod capabilities;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod commands;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod engine;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod glyph_atlas;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod optimize;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod raster_pro;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod resources;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod scene_pro;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod text_source;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod tiles;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod tree;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod validate;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod z_order;
 
 #[cfg(test)]
 mod tests;
@@ -29,51 +41,64 @@ use serde::{Deserialize, Serialize};
 
 pub use capabilities::{
     BackendCapabilities, BackendKind, LoweringOptions, LoweringReport, RenderProfile,
-    lower_commands_for_backend, lower_scene_tree_for_backend,
 };
+#[allow(unused_imports)]
+pub(crate) use capabilities::{lower_commands_for_backend, lower_scene_tree_for_backend};
 pub use commands::{
     ArcMode, BookmarkNode, BorderLineStyle, ControlMarkKind, EmbossMode, FillRule, GradientStop,
     ImageEffectKind, ImageEffectSpec, ImageFillMode, LineCap, LineJoin, LinkAnnotation, LinkTarget,
-    OverlineSpec, PaintBrush, PaintColor, PaintCommand, PathVerb, PlannedStroke, RotatedText,
-    RubyAlign, RubyPosition, RubyRun, SpreadMode, StrikeoutSpec, StrikeoutStyle, StrokeGeometry,
-    StrokePlan, StrokeStyle, SymMarkKind, SymMarkPosition, TextDecorations, TextOutlineStyle,
-    TextShadow, TextShadowKind, UnderlinePosition, UnderlineSpec, UnderlineStyle, VectorPath,
-    is_safe_uri_str, sample_gradient_stops,
+    OverlineSpec, PaintBrush, PaintColor, PaintCommand, PathVerb, RotatedText, RubyAlign,
+    RubyPosition, RubyRun, SpreadMode, StrikeoutSpec, StrikeoutStyle, StrokeStyle, SymMarkKind,
+    SymMarkPosition, TextDecorations, TextOutlineStyle, TextShadow, TextShadowKind,
+    UnderlinePosition, UnderlineSpec, UnderlineStyle, VectorPath,
 };
-pub use glyph_atlas::{
+#[allow(unused_imports)]
+pub(crate) use commands::{
+    PlannedStroke, StrokeGeometry, StrokePlan, is_safe_uri_str, sample_gradient_stops,
+};
+#[allow(unused_imports)]
+pub(crate) use glyph_atlas::{
     AtlasEntry, AtlasGlyphKey, GlyphAtlas, GlyphAtlasKey, GlyphAtlasStats, SkylineNode,
 };
-pub use optimize::{
+#[allow(unused_imports)]
+pub(crate) use optimize::{
     OptimizeLevel, OptimizeOptions, OptimizeStats, optimize_scene_tree,
     optimize_scene_tree_with_level,
 };
 pub use resources::{
     ClipResource, ClipResourceId, FontResource, FontResourceId, GradientResource,
     GradientResourceId, ImageResource, ImageResourceId, ResourceArena, ResourceArenaStats,
-    fnv1a_64, sha256, sha256_hex,
 };
+#[allow(unused_imports)]
+pub(crate) use resources::{fnv1a_64, sha256, sha256_hex};
 pub use text_source::{
     HitTestResult, LogicalPos, SelectionRect, TextSourceId, TextSourceTable, VisualGlyphBox,
 };
-pub use tiles::{
+#[allow(unused_imports)]
+pub(crate) use tiles::{
     DirtyTiles, TILE_SIZE_PX, TileDirtyMask, TileGrid, TileMask, TileMaskIter,
     ViewportTileSchedule, diff_grids, replay_dirty_tiles, replay_dirty_tiles_with_scale,
 };
+#[allow(unused_imports)]
+pub(crate) use tree::paint_ops_to_commands;
 pub use tree::{
     BlendMode, ClipShape, GroupMetadata, LayerNode, PaintPlane, PlaneLayer, SceneLayerTree,
-    SemanticRole, Transform2D, paint_ops_to_commands,
+    SemanticRole, Transform2D,
 };
 pub use validate::{
     MAX_LAYER_NESTING_DEPTH, PaintValidationIssue, PaintValidationReport, PaintValidator,
-    ValidationCode, ValidationSeverity, validate_capabilities, validate_page_tree,
-    validate_paint_document, validate_scene_tree,
+    ValidationCode, ValidationSeverity, validate_paint_document,
 };
-pub use z_order::{
+#[allow(unused_imports)]
+pub(crate) use validate::{validate_capabilities, validate_page_tree, validate_scene_tree};
+#[allow(unused_imports)]
+pub(crate) use z_order::{
     ZOrderCompileStats, ZOrderCompiler, ZOrderEntry, ZOrderNodeId, compile_scene_z_order,
     enforce_isolation_groups,
 };
 
-pub const PAINT_IR_SCHEMA_VERSION: u32 = 1;
+#[allow(dead_code)]
+pub(crate) const PAINT_IR_SCHEMA_VERSION: u32 = 1;
 pub const PAINT_IR_V2_SCHEMA_VERSION: u32 = 2;
 
 pub(crate) const fn rect_px(x: f64, y: f64, width: f64, height: f64) -> crate::units::RectPx {
@@ -88,7 +113,7 @@ pub(crate) const fn rect_px(x: f64, y: f64, width: f64, height: f64) -> crate::u
 /// Four canonical replay planes shared across SVG, PDF, PNG, Canvas2D, and CanvasKit backends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum ReplayPlane {
+pub(crate) enum ReplayPlane {
     Background,
     BehindText,
     Body,
@@ -98,7 +123,7 @@ pub enum ReplayPlane {
 /// Vector path command used by shapes, charts, EMF, and Text IR v2 glyph outlines.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "c", rename_all = "camelCase")]
-pub enum PathCmd {
+pub(crate) enum PathCmd {
     MoveTo {
         x: f64,
         y: f64,
@@ -138,7 +163,7 @@ pub enum HatchStyle {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
-pub enum PaintOp {
+pub(crate) enum PaintOp {
     FillRect {
         x: f64,
         y: f64,
@@ -251,7 +276,7 @@ pub enum PaintOp {
 /// Text IR v2 sidecar glyph outline run (additive extension on `PageLayerTree` v1).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct GlyphOutlineRun {
+pub(crate) struct GlyphOutlineRun {
     pub x: f64,
     pub y: f64,
     pub color: ColorRef,
@@ -260,7 +285,7 @@ pub struct GlyphOutlineRun {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PaintLayer {
+pub(crate) struct PaintLayer {
     pub plane: ReplayPlane,
     pub ops: Vec<PaintOp>,
 }
@@ -268,7 +293,7 @@ pub struct PaintLayer {
 /// Common backend-agnostic Paint IR (`PageLayerTree`, schemaVersion: 1).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PageLayerTree {
+pub(crate) struct PageLayerTree {
     pub schema_version: u32,
     pub revision: u64,
     pub page_index: usize,
@@ -303,7 +328,8 @@ impl PaintPage {
         }
     }
 
-    pub fn from_v1(v1: &PageLayerTree) -> Self {
+    #[allow(dead_code)]
+    pub(crate) fn from_v1(v1: &PageLayerTree) -> Self {
         Self {
             page_index: v1.page_index,
             width_px: v1.width_px,
@@ -426,7 +452,7 @@ impl PaintDocument {
     }
 }
 
-pub fn build_page_layer_tree(page: &LayoutPage, revision: u64) -> PageLayerTree {
+pub(crate) fn build_page_layer_tree(page: &LayoutPage, revision: u64) -> PageLayerTree {
     let mut bg = Vec::new();
     let mut behind = Vec::new();
     let mut body = Vec::new();
@@ -491,7 +517,8 @@ pub fn build_page_layer_tree(page: &LayoutPage, revision: u64) -> PageLayerTree 
 }
 
 /// Populate Text IR v2 glyph outline sidecar for all `TextRun` ops using `ttf-parser`.
-pub fn populate_text_ir_v2(tree: &mut PageLayerTree) {
+#[allow(dead_code)]
+pub(crate) fn populate_text_ir_v2(tree: &mut PageLayerTree) {
     let mut runs = Vec::new();
     for layer in &tree.layers {
         let mut pending_style: Option<(u16, i16)> = None;

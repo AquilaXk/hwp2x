@@ -1,38 +1,38 @@
-use hwp2x::document_core::queries::query_plain_text;
-use hwp2x::document_core::{
+use crate::document_core::queries::query_plain_text;
+use crate::document_core::{
     AccessStrategy, BitSet, DocumentBuilder, DocumentCore, EditCommand, QueryExpr, QueryOptions,
     compare_png_bytes, rewrite_query, run_linear_scan,
 };
-use hwp2x::emf::{build_sample_emf, build_sample_wmf, is_emf, is_wmf, parse_metafile_to_ops};
-use hwp2x::error::Hwp2xError;
-use hwp2x::model::{
+use crate::emf::{build_sample_emf, build_sample_wmf, is_emf, is_wmf, parse_metafile_to_ops};
+use crate::error::Hwp2xError;
+use crate::model::{
     CharShape, Document, EquationObject, InlineControl, Paragraph, Run, Table, VerticalTextMode,
 };
-use hwp2x::ooxml_chart::{
+use crate::ooxml_chart::{
     ChartGrouping, ExtendedChartKind, parse_ooxml_chart_extended, render_extended_chart_ops,
 };
-use hwp2x::paint::{
+use crate::paint::{
     self, HatchStyle, PAINT_IR_SCHEMA_VERSION, PageLayerTree, PaintLayer, PaintOp, ReplayPlane,
 };
-use hwp2x::parser;
-use hwp2x::parser::hwp3::{Hwp3PageSetup, encode_hwp3_with_page_setup, parse_hwp3};
-use hwp2x::parser::hwp5::crypto::{
+use crate::parser;
+use crate::parser::hwp3::{Hwp3PageSetup, encode_hwp3_with_page_setup, parse_hwp3};
+use crate::parser::hwp5::crypto::{
     decrypt_aes128_cbc_pkcs7, derive_password_key_sha256, encrypt_aes128_cbc_pkcs7,
 };
-use hwp2x::parser::hwpx::crypto::{
+use crate::parser::hwpx::crypto::{
     OdfCipherAlgorithm, OdfEncryptionInfo, OdfKdfHash, OdfStartKeyHash, URI_CHECKSUM_SHA256_1K,
     build_manifest_encryption_xml, decrypt_hwpx_entry, encrypt_hwpx_entry_with_info,
     is_manifest_encrypted, parse_manifest_encryption_map,
 };
-use hwp2x::pdf_import::{
+use crate::pdf_import::{
     ImportProfile, PdfImportOptions, PdfResourceProfile, import_pdf_bytes,
     import_pdf_bytes_with_progress,
 };
-use hwp2x::renderer::fast_fmt::{TextStyleBits, write_f2};
-use hwp2x::renderer::font_env::FontEnvironment;
-use hwp2x::renderer::{font_metrics, pagination, pdf, png as png_renderer, svg};
-use hwp2x::serializer;
-use hwp2x::units::{ColorRef, HwpUnit};
+use crate::renderer::fast_fmt::{TextStyleBits, write_f2};
+use crate::renderer::font_env::FontEnvironment;
+use crate::renderer::{font_metrics, pagination, pdf, png as png_renderer, svg};
+use crate::serializer;
+use crate::units::{ColorRef, HwpUnit};
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::PathBuf;

@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 /// Canonical formula function registry used for `did_you_mean` suggestions on `HWP2X-E302`.
-pub const KNOWN_FORMULA_FUNCTIONS: &[&str] = &[
+pub(crate) const KNOWN_FORMULA_FUNCTIONS: &[&str] = &[
     "ABS",
     "ACOS",
     "AND",
@@ -100,13 +100,13 @@ pub const KNOWN_FORMULA_FUNCTIONS: &[&str] = &[
 ];
 
 /// Canonical template filter registry used for `did_you_mean` suggestions on `HWP2X-E403`.
-pub const KNOWN_TEMPLATE_FILTERS: &[&str] = &[
+pub(crate) const KNOWN_TEMPLATE_FILTERS: &[&str] = &[
     "comma", "currency", "date", "default", "fixed", "join", "len", "length", "lower", "number",
     "pad_left", "percent", "trim", "upper",
 ];
 
 /// Common `hwp2x` CLI flags used for `did_you_mean` suggestions.
-pub const KNOWN_CLI_FLAGS: &[&str] = &[
+pub(crate) const KNOWN_CLI_FLAGS: &[&str] = &[
     "--allow-lossy",
     "--dpi",
     "--explain",
@@ -761,8 +761,9 @@ pub struct DiagnosticSpan {
     pub underline_len: Option<usize>,
 }
 
-/// Spec-compatible alias for [`DiagnosticSpan`].
-pub type SourceSpan = DiagnosticSpan;
+/// Internal alias for [`DiagnosticSpan`].
+#[allow(dead_code)]
+pub(crate) type SourceSpan = DiagnosticSpan;
 
 impl DiagnosticSpan {
     pub fn new() -> Self {
@@ -1367,7 +1368,8 @@ fn extract_quoted_or_tail_token(msg: &str) -> Option<String> {
 
 /// Computes the Optimal String Alignment (restricted Damerau-Levenshtein) edit distance
 /// between two Unicode strings (`insert`, `delete`, `substitute`, and adjacent `transpose`).
-pub fn damerau_levenshtein(a: &str, b: &str) -> usize {
+#[allow(dead_code)]
+pub(crate) fn damerau_levenshtein(a: &str, b: &str) -> usize {
     let a_chars: Vec<char> = a.chars().collect();
     let b_chars: Vec<char> = b.chars().collect();
     damerau_levenshtein_slice(&a_chars, &b_chars)
@@ -1447,7 +1449,7 @@ fn contains_hangul(s: &str) -> bool {
 
 /// Returns up to 3 closest valid identifiers from `candidates` using case-insensitive
 /// Damerau-Levenshtein distance with a Hangul Jamo similarity bonus.
-pub fn did_you_mean<I, S>(input: &str, candidates: I) -> Vec<String>
+pub(crate) fn did_you_mean<I, S>(input: &str, candidates: I) -> Vec<String>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
@@ -1456,7 +1458,11 @@ where
 }
 
 /// Returns up to `max_results` closest valid identifiers from `candidates`.
-pub fn did_you_mean_limit<I, S>(input: &str, candidates: I, max_results: usize) -> Vec<String>
+pub(crate) fn did_you_mean_limit<I, S>(
+    input: &str,
+    candidates: I,
+    max_results: usize,
+) -> Vec<String>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
@@ -1512,21 +1518,24 @@ where
 }
 
 /// Suggests closest valid `hwpctl` action names for an unknown action.
-pub fn suggest_hwpctl_action(input: &str) -> Vec<String> {
+#[allow(dead_code)]
+pub(crate) fn suggest_hwpctl_action(input: &str) -> Vec<String> {
     did_you_mean(input, SUPPORTED_HWPCTL_ACTIONS.iter().copied())
 }
 
 /// Suggests closest valid table formula function names for an unknown function.
-pub fn suggest_formula_function(input: &str) -> Vec<String> {
+#[allow(dead_code)]
+pub(crate) fn suggest_formula_function(input: &str) -> Vec<String> {
     did_you_mean(input, KNOWN_FORMULA_FUNCTIONS.iter().copied())
 }
 
 /// Suggests closest valid template pipe filter names for an unknown filter.
-pub fn suggest_template_filter(input: &str) -> Vec<String> {
+pub(crate) fn suggest_template_filter(input: &str) -> Vec<String> {
     did_you_mean(input, KNOWN_TEMPLATE_FILTERS.iter().copied())
 }
 
 /// Suggests closest valid `hwp2x` CLI flags for an unknown flag.
-pub fn suggest_cli_flag(input: &str) -> Vec<String> {
+#[allow(dead_code)]
+pub(crate) fn suggest_cli_flag(input: &str) -> Vec<String> {
     did_you_mean(input, KNOWN_CLI_FLAGS.iter().copied())
 }

@@ -14,33 +14,8 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 
 /// Output rendering profile: interactive `Screen` preview vs clean `Print`/PDF output.
-/// In `Print` mode, unmodified ClickHere instruction guides and missing-image placeholders
-/// are suppressed while user-filled field values are preserved.
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum RenderProfile {
-    #[default]
-    Screen,
-    Print,
-}
-
-impl From<RenderProfile> for crate::paint::RenderProfile {
-    fn from(p: RenderProfile) -> Self {
-        match p {
-            RenderProfile::Screen => Self::Screen,
-            RenderProfile::Print => Self::Print,
-        }
-    }
-}
-
-impl From<crate::paint::RenderProfile> for RenderProfile {
-    fn from(p: crate::paint::RenderProfile) -> Self {
-        match p {
-            crate::paint::RenderProfile::Screen => Self::Screen,
-            crate::paint::RenderProfile::Print => Self::Print,
-        }
-    }
-}
+/// Re-exported from [`crate::paint::RenderProfile`] so layout and paint share one canonical type.
+pub use crate::paint::RenderProfile;
 
 /// Horizontal/vertical avoidance zone reserved by a floating (`TopAndBottom` or `Square`/`Tight`)
 /// shape, picture, textbox, or table on the current page.

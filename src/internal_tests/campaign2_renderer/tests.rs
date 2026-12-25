@@ -28,16 +28,16 @@
 //!     (SSIM/MS-SSIM/CIEDE2000/YIQ)
 //! 11. End-to-end real HWPX/HWP5 sample rendering checks (gracefully skipped if absent in CI).
 
-use hwp2x::model::{
+use crate::model::{
     Alignment, CharShape, Document, HeadingKind, InlineControl, PageDef, ParaShape, Paragraph, Run,
     Section, Table,
 };
-use hwp2x::paint::{
+use crate::paint::{
     BlendMode, FillRule, GroupMetadata, LayerNode, PaintBrush, PaintColor, PaintCommand,
     PaintDocument, PaintPage, PaintPlane, RenderProfile, SemanticRole, StrokeStyle,
     TextDecorations, VectorPath,
 };
-use hwp2x::units::{ColorRef, HwpUnit, Margins, RectPx};
+use crate::units::{ColorRef, HwpUnit, Margins, RectPx};
 use std::path::{Path, PathBuf};
 
 /// Locate an existing system TrueType font for real-font shaping & subsetting checks.
@@ -275,7 +275,7 @@ fn find_ref_sample(name: &str) -> Option<PathBuf> {
 
 mod section_01_shaping_fonts {
     use super::find_system_ttf;
-    use hwp2x::renderer::font_pro::raster_hint::{
+    use crate::renderer::font_pro::raster_hint::{
         CompositeComponent, CompositeGlyphInput, FontRasterHintEngine, GlyphOutline,
         GlyphRasterConfig, GlyphTransformInput, GvarBuilder, GvarGlyphSpec, GvarTable,
         GvarTupleSpec, HintingMode, OutlineContour, OutlinePoint, PhantomPoints, PointNumberSet,
@@ -285,24 +285,24 @@ mod section_01_shaping_fonts {
         parse_woff2_directory, reconstruct_woff2_glyf_loca, stem_grid_alignment_error,
         verify_msdf_reconstruction,
     };
-    use hwp2x::renderer::font_pro::woff::sfnt_table_checksum;
-    use hwp2x::renderer::font_subset::sfnt::{SFNT_CHECKSUM_MAGIC, compute_sfnt_checksum};
-    use hwp2x::renderer::font_subset::{SubsetOptions, subset_ttf, subset_ttf_by_gids};
-    use hwp2x::renderer::pdf_pro::PdfObjectWriter;
-    use hwp2x::renderer::pdf_pro::engine::cff_subset::{
+    use crate::renderer::font_pro::woff::sfnt_table_checksum;
+    use crate::renderer::font_subset::sfnt::{SFNT_CHECKSUM_MAGIC, compute_sfnt_checksum};
+    use crate::renderer::font_subset::{SubsetOptions, subset_ttf, subset_ttf_by_gids};
+    use crate::renderer::pdf_pro::PdfObjectWriter;
+    use crate::renderer::pdf_pro::engine::cff_subset::{
         CffSubsetOptions, SyntheticCffFontSpec, SyntheticCffGlyph, build_synthetic_otf_cff,
         emit_cff_font_objects, subset_otf_cff,
     };
-    use hwp2x::renderer::shaping::adv::{
+    use crate::renderer::shaping::adv::{
         AXIS_WDTH, AXIS_WGHT, AvarTable, EmojiPresentation, FvarTable, UScript, itemize_script_runs,
     };
-    use hwp2x::renderer::shaping::complex_pro::{
+    use crate::renderer::shaping::complex_pro::{
         ComplexGlyphItem, ComplexScriptEngine, ComplexScriptRouter, FEAT_FINA, FEAT_INIT,
         FEAT_ISOL, FEAT_LJMO, FEAT_MEDI, FEAT_TJMO, FEAT_VJMO, IndicScript,
         assign_arabic_cursive_masks, shape_hangul_jamo_sequence, shape_indic_sequence,
         shape_use_sequence,
     };
-    use hwp2x::renderer::shaping::{
+    use crate::renderer::shaping::{
         Direction, GLYPH_FLAG_RTL, ShaperFace, ShapingOptions, shape_run,
     };
     use std::collections::BTreeMap;
@@ -804,34 +804,34 @@ mod section_01_shaping_fonts {
 
 mod section_02_layout_v2 {
     use super::build_rich_sample_document;
-    use hwp2x::model::{Document, PageBinding};
-    use hwp2x::paint::{PaintBrush, PaintColor, PaintCommand, validate_paint_document};
-    use hwp2x::renderer::layout_v2::book_pro::{
+    use crate::model::{Document, PageBinding};
+    use crate::paint::{PaintBrush, PaintColor, PaintCommand, validate_paint_document};
+    use crate::renderer::layout_v2::book_pro::{
         BackIndexConfig, BookBlock, BookChapter, BookComposerPro, BookFieldKind, BookProject,
         CaptionKind, ChapterRole, ChapterStartPolicy, DuplexPageSide, IndexPageEmphasis,
         LeaderStyle, TocListConfig, TocListGenerator, collapse_page_locators,
         korean_14_chosung_bucket,
     };
-    use hwp2x::renderer::layout_v2::compositor::{
+    use crate::renderer::layout_v2::compositor::{
         CompositionPlane, PageCompositionSpec, PageCompositor, PlaneCommandBatch,
         PlaneVisibilityMask,
     };
-    use hwp2x::renderer::layout_v2::flow_pro::{
+    use crate::renderer::layout_v2::flow_pro::{
         ColumnZoneSpec, DocumentEditOp, DropCapLineSpan, DropCapSpec, FlowBlock, FlowProConfig,
         FlowProEngine, FootnoteRefSpec, IncrementalBlockInput, IncrementalRelayoutConfig,
         IncrementalRelayoutEngine, SectionBreakKind, blocks_from_model_document,
     };
-    use hwp2x::renderer::layout_v2::grid_composer::{
+    use crate::renderer::layout_v2::grid_composer::{
         BindingDirection, BleedBoxSpec, BookletSpreadConfig, CreepMode, FrameId, FrameInsets,
         LinkedFrameSpec, ThreadedBlock, build_facing_spreads, build_saddle_stitch_imposition,
         compose_thread, generate_crop_mark_commands, mm_to_px,
     };
-    use hwp2x::renderer::layout_v2::solver::{
+    use crate::renderer::layout_v2::solver::{
         FitnessClass, KnuthPlassConfig, LineWidthProfile, break_lines_greedy,
         items_from_hyphenated_words, items_from_word_widths, solve_knuth_plass,
     };
-    use hwp2x::renderer::layout_v2::{CompatFlags, LayoutEngineV2, LayoutV2Options};
-    use hwp2x::units::RectPx;
+    use crate::renderer::layout_v2::{CompatFlags, LayoutEngineV2, LayoutV2Options};
+    use crate::units::RectPx;
 
     #[test]
     fn test_s02_01_layout_v2_engine_compat_flags_and_knuth_plass_optimality() {
@@ -1268,29 +1268,29 @@ mod section_02_layout_v2 {
 // ============================================================================
 
 mod section_03_table_layout {
-    use hwp2x::model::fills::{CenterLineKind, DiagonalShape, DiagonalSpec, RichBorderEdge};
-    use hwp2x::model::table::{Table, TableCell, TableRow, VerticalAlign};
-    use hwp2x::paint::{PaintBrush, PaintColor, PaintCommand};
-    use hwp2x::renderer::table_layout::adv::{
+    use crate::model::fills::{CenterLineKind, DiagonalShape, DiagonalSpec, RichBorderEdge};
+    use crate::model::table::{Table, TableCell, TableRow, VerticalAlign};
+    use crate::paint::{PaintBrush, PaintColor, PaintCommand};
+    use crate::renderer::table_layout::adv::{
         MAX_ADV_NESTED_DEPTH, NestedCellSpec, NestedConstraintCache, NestedTableNode,
         NestedTableSolver, PageBreakMode, PageSplitConfig, RegionSequenceSpec, SplitCellContent,
         SplitRowSpec, SplitTableInput, TableNodeId, split_table_advanced,
     };
-    use hwp2x::renderer::table_layout::grid::{CellPadding, TableGrid};
-    use hwp2x::renderer::table_layout::grid_solver::{
+    use crate::renderer::table_layout::grid::{CellPadding, TableGrid};
+    use crate::renderer::table_layout::grid_solver::{
         CellWritingMode, ColTrackSpec, CollapseBorderStyle, ColumnIntrinsicBounds,
         ColumnSolveInput, ConstrainedColConfig, CsvSpanMode, DiagonalClipSpec, FourSideBorderSpec,
         HeaderScope as GridHeaderScope, PdfUaTagKind, SlackDistributionPolicy, SpanWidthConstraint,
         TableCellConstraint, TableConstraintSpec, TableGridSolverPro, solve_constrained_columns,
     };
-    use hwp2x::renderer::table_layout::matrix::{
+    use crate::renderer::table_layout::matrix::{
         DecimalAlignConfig, DecimalColumnCellInput, HeaderHierarchy, HeaderScope,
         solve_decimal_column_default,
     };
-    use hwp2x::renderer::table_layout::sizing::{
+    use crate::renderer::table_layout::sizing::{
         ColumnSizingMode, RowHeightDistribution, position_table,
     };
-    use hwp2x::renderer::table_layout::visual_fx::{
+    use crate::renderer::table_layout::visual_fx::{
         BandedTableStyle, DataBarSpec, DiagonalHeaderSpec, DiagonalSplitMode, EmptyCellPolicy,
         IconSetFamily, IconSetSpec, SparklineGroup, SparklineGroupAxisMode, SparklineGroupMember,
         SparklineSeries, SparklineStyle, TableBandOptions, TableBandZone, emit_data_bar_commands,
@@ -1299,7 +1299,7 @@ mod section_03_table_layout {
         rect_intersection_area, resolve_banded_cell_style, solve_diagonal_header,
         solve_sparkline_group_bounds,
     };
-    use hwp2x::units::{ColorRef, HwpUnit, Margins, RectPx};
+    use crate::units::{ColorRef, HwpUnit, Margins, RectPx};
 
     fn make_tbl_cell(
         col: u16,
@@ -1812,14 +1812,14 @@ mod section_03_table_layout {
 // ============================================================================
 
 mod section_04_float_placement {
-    use hwp2x::model::shapes::{HorzObjAlign, HorzRelTo, TextFlowSide, VertObjAlign, VertRelTo};
-    use hwp2x::renderer::float_placement::anchor::{
+    use crate::model::shapes::{HorzObjAlign, HorzRelTo, TextFlowSide, VertObjAlign, VertRelTo};
+    use crate::renderer::float_placement::anchor::{
         ContourPolygon, FloatMargins, FloatPlacementRequest, FloatWrapMode,
     };
-    use hwp2x::renderer::float_placement::pro::{
+    use crate::renderer::float_placement::pro::{
         ColumnFloatRequest, ColumnSpanPolicy, MultiColumnFloatSolver, MultiColumnPageSpec,
     };
-    use hwp2x::renderer::float_placement::solver_pro::{
+    use crate::renderer::float_placement::solver_pro::{
         Aabb2D, AlignMode, AlignTarget, AnchorMigrationConfig, AnchorMigrationSolver,
         AutoPackConfig, ContourOffsetConfig, DistributeMode, FloatItemId, FloatItemSpec,
         MagneticSnapConfig, PackAlgorithm, PackSortHeuristic, PageLayoutFrame,
@@ -1827,7 +1827,7 @@ mod section_04_float_placement {
         SnapEnvironment, WrapBandQuery, align_items, auto_pack_floats, distribute_items,
         offset_contour_polygon, slice_contour_wrap_lanes, snap_drag_rect, snap_resize_rect,
     };
-    use hwp2x::units::RectPx;
+    use crate::units::RectPx;
     use std::collections::BTreeSet;
 
     struct LcgRng(u64);
@@ -2257,17 +2257,17 @@ mod section_04_float_placement {
 // ============================================================================
 
 mod section_05_typeset {
-    use hwp2x::model::{CharShape, DocInfo, FontFace, ScriptGroup};
-    use hwp2x::renderer::font_env::FontCategory;
-    use hwp2x::renderer::typeset::bidi_pro::{
+    use crate::model::{CharShape, DocInfo, FontFace, ScriptGroup};
+    use crate::renderer::font_env::FontCategory;
+    use crate::renderer::typeset::bidi_pro::{
         BaseDirection, BidiClass, BidiLevel, BidiParagraph, Direction, LogicalCaret, VisualRun,
         bidi_class, brackets_match, lookup_bidi_mirror, mirror_str,
     };
-    use hwp2x::renderer::typeset::intl::{
+    use crate::renderer::typeset::intl::{
         compose_old_hangul_text, default_english_hyphenator, shape_arabic_to_string,
     };
-    use hwp2x::renderer::typeset::line_break::LineBreakKind;
-    use hwp2x::renderer::typeset::micro_pro::{
+    use crate::renderer::typeset::line_break::LineBreakKind;
+    use crate::renderer::typeset::micro_pro::{
         AkiYakumonoConfig, FontFallbackConfig, FontFallbackResolver, FontRef, HancomJustifyConfig,
         HancomJustifySolver, JustifyGlyphInput, JustifyLineContext, LineFitnessClass,
         MetricMatchMode, MicroAdjustmentReason, MicroQualityOptimizer, QualityLineSnapshot,
@@ -2275,18 +2275,18 @@ mod section_05_typeset {
         classify_unicode_script_block, classify_yakumono_char, detect_fitness_jumps,
         is_implicit_cjk_latin_boundary, solve_aki_yakumono_glyphs, text_to_aki_inputs,
     };
-    use hwp2x::renderer::typeset::optical::{
+    use crate::renderer::typeset::optical::{
         AdvancedRubyConfig, BaselineKind, BaselineScript, HzConfig, HzGlyphInput, OverhangContext,
         ProtrusionConfig, RubyMode, RubyNeighbor, RubyPairInput, dominant_baseline_for_script,
         lookup_optical_kerning_milli_em, snap_to_baseline_grid, solve_advanced_ruby,
         solve_hz_expansion, solve_line_protrusion,
     };
-    use hwp2x::renderer::typeset::uax::{
+    use crate::renderer::typeset::uax::{
         CjkPunctClass, LineBreakClass, PairBreakAction, Uax14Config, cjk_punct_class, count_words,
         line_break_class, line_break_opportunities_with_config, pair_break_action,
         segment_korean_eojeol, segment_sentences, segment_words,
     };
-    use hwp2x::renderer::typeset::vert_pro::{
+    use crate::renderer::typeset::vert_pro::{
         BoutenConfig, BoutenGlyphCell, BoutenStyle, TCY_MIN_SCALE_X, TcyComposeConfig,
         TcyDetectionPolicy, TcyKind, TextOrientationPolicy, VertFontSupport, VerticalOrientation,
         VerticalWarichuConfig, compute_bouten_placements, detect_and_compose_tcy,
@@ -2682,25 +2682,25 @@ mod section_05_typeset {
 // ============================================================================
 
 mod section_06_vector_engine {
-    use hwp2x::paint::{
+    use crate::paint::{
         FillRule, GradientStop, LineCap, LineJoin, PaintColor, PathVerb, StrokeStyle, VectorPath,
     };
-    use hwp2x::renderer::vector_engine::boolean_pro::{
+    use crate::renderer::vector_engine::boolean_pro::{
         BooleanEnginePro, CubicCurve, HobbyOptions, JoinStyle, MultiPolygon2D, Poly2D, Winding,
         fit_hobby_curve, intersect_cubic_cubic, offset_polygon,
     };
-    use hwp2x::renderer::vector_engine::curves::{CubicBezier, KAPPA_90, Point2};
-    use hwp2x::renderer::vector_engine::stroke_pro::{
+    use crate::renderer::vector_engine::curves::{CubicBezier, KAPPA_90, Point2};
+    use crate::renderer::vector_engine::stroke_pro::{
         ArcDashConfig, BuiltInPattern, CalligraphicBrushConfig, CalligraphicNib, CubicOffsetConfig,
         PatternAlongPathConfig, TaperCapStyle, WidthProfile, analyze_cubic_curvature,
         convert_evenodd_to_nonzero, count_path_self_intersections, dash_path_pro, extract_subpaths,
         generate_pattern_along_path, measure_cubic_offset_hausdorff, offset_cubic_pro,
         stroke_calligraphic_path, stroke_calligraphic_with_pressure_path,
     };
-    use hwp2x::renderer::vector_engine::{
+    use crate::renderer::vector_engine::{
         CoonsPatch, RgbaBuffer, rasterize_conical_gradient, stroke_to_fill_path, tessellate_path,
     };
-    use hwp2x::units::RectPx;
+    use crate::units::RectPx;
     use std::f64::consts::{FRAC_PI_4, PI, TAU};
 
     #[test]
@@ -3008,29 +3008,29 @@ mod section_06_vector_engine {
 // ============================================================================
 
 mod section_07_raster_2d {
-    use hwp2x::model::color::Cmyk;
-    use hwp2x::paint::{BlendMode, FillRule, PaintBrush, PaintColor, VectorPath};
-    use hwp2x::renderer::raster_2d::SoftwareRasterizer;
-    use hwp2x::renderer::raster_2d::color_mgmt::{
+    use crate::model::color::Cmyk;
+    use crate::paint::{BlendMode, FillRule, PaintBrush, PaintColor, VectorPath};
+    use crate::renderer::raster_2d::SoftwareRasterizer;
+    use crate::renderer::raster_2d::color_mgmt::{
         BayerOrder, BlackPolicy, BlueNoiseMask, CmykScreenAngles, ErrorDiffusionKernel,
         IccColorSpace, IccProfile, Lut3D, LutInterpolation, PureKTextConfig, RenderingIntent,
         SpotFunction, TAC_LIMIT_COATED_SHEETFED, build_rich_black, clamp_tac, enforce_pure_k_text,
         halftone_bayer, halftone_cmyk_clustered_dot, halftone_error_diffusion, tac_percent,
     };
-    use hwp2x::renderer::raster_2d::compositor_pro::{
+    use crate::renderer::raster_2d::compositor_pro::{
         BackdropLayerStack, CompositeMode16, DitherConfig, DitherMethod, EdgeAddressMode,
         EwaKernel, Homography3x3, LayerDescriptor, LinearSurface16, Rgba16Premul, WarpConfig,
         WarpFilterMode, dither_surface_to_rgba8_straight, quantize_wu, resize_surface_ewa,
         warp_surface_homography, warp_surface_quad,
     };
-    use hwp2x::renderer::raster_2d::filters_pro::{
+    use crate::renderer::raster_2d::filters_pro::{
         ChannelSelector, ColorMatrix5x4, DisplacementMapParams, EdgeMode, FeCompositeOp,
         FilterContext, FilterGraph, FilterGraphExecutor, FilterInput, FilterPrimitive,
         GaussianBlurParams, LightSource, RgbaImageBuf, SpecularLightingParams, TileMode,
         TileParams, fe_displacement_map, fe_tile, gaussian_blur_box_3pass, gaussian_blur_exact,
     };
-    use hwp2x::renderer::raster_2d::spans::ScissorRect;
-    use hwp2x::units::RectPx;
+    use crate::renderer::raster_2d::spans::ScissorRect;
+    use crate::units::RectPx;
 
     fn mean_u8(buf: &[u8]) -> f64 {
         buf.iter().map(|&v| f64::from(v)).sum::<f64>() / (buf.len().max(1) as f64)
@@ -3409,34 +3409,34 @@ mod section_07_raster_2d {
 // ============================================================================
 
 mod section_08_shapes_diagrams {
-    use hwp2x::paint::{
+    use crate::paint::{
         GradientStop, PaintBrush, PaintColor, PaintPlane, SceneLayerTree, StrokeStyle, VectorPath,
         validate_scene_tree,
     };
-    use hwp2x::renderer::shapes::diagram_pro::{
+    use crate::renderer::shapes::diagram_pro::{
         DiagramEdge, DiagramGraph, DiagramKind, DiagramNode, DiagramProConfig, DiagramTheme,
         FishboneConfig, LaneOrientation, LayoutDirection, MindmapConfig, NodeShapeKind,
         SugiyamaConfig, SwimlaneBpmnConfig, SwimlaneSpec, layout_fishbone, layout_mindmap,
         layout_sugiyama, layout_swimlane_bpmn, render_diagram_to_scene,
     };
-    use hwp2x::renderer::shapes::presets::{
+    use crate::renderer::shapes::presets::{
         AdjustmentValues, PresetShapeKind, build_preset_geometry, render_preset_shape,
     };
-    use hwp2x::renderer::shapes::render_pro::{
+    use crate::renderer::shapes::render_pro::{
         CompoundLineKind, HatchPatternKind, HatchPatternSpec, LineEndMarkerKind, LineEndMarkerSpec,
         PerspectiveShadowProSpec, ProFillSpec, ProGradientSpec, ProStrokeSpec, ShapeEffectPipeline,
         ShapeRenderStyle, StrokeDashPreset, StyledShapeGeometry, ThemePalette, ThemePalettePreset,
         WarpPathOptions, WordArtSpec, WordArtWarpKind, render_styled_shape_to_scene,
         sample_warp_grid, warp_vector_path,
     };
-    use hwp2x::renderer::shapes::smartart::{
+    use crate::renderer::shapes::smartart::{
         CycleConfig, CycleNode, MatrixCell, MatrixConfig, OrgChartConfig, OrgNode, PortSpec,
         ProcessConfig, ProcessStep, PyramidBand, PyramidConfig, RouterConfig, SmartArtDiagram,
         SmartArtTheme, VennConfig, VennRegionLabel, VennSet, polyline_intersects_any_obstacle,
         render_org_chart_to_scene, render_smartart, render_venn_to_scene, route_orthogonal_astar,
         venn_membership_mask,
     };
-    use hwp2x::units::RectPx;
+    use crate::units::RectPx;
 
     #[test]
     fn test_s08_01_all_115_preset_shapes_geometry_ooxml_roundtrip_and_paint_emission() {
@@ -3802,25 +3802,25 @@ mod section_08_shapes_diagrams {
 // ============================================================================
 
 mod section_09_equations {
-    use hwp2x::paint::validate_scene_tree;
-    use hwp2x::renderer::equation::MatrixColAlign;
-    use hwp2x::renderer::equation::bridge::{
+    use crate::paint::validate_scene_tree;
+    use crate::renderer::equation::MatrixColAlign;
+    use crate::renderer::equation::bridge::{
         eqedit_to_latex, eqedit_to_mathml, latex_to_ast, latex_to_eqedit, mathml_to_eqedit,
         omml_to_eqedit,
     };
-    use hwp2x::renderer::equation::engine_pro::{
+    use crate::renderer::equation::engine_pro::{
         AlignedEnvKind, AlignedRow, AlignedSystemSpec, AlignedTagNumbering, ArrowLabelSide,
         CommutativeDiagramSpec, DiagramArrow, DiagramNode, DiracKind, EqTagSpec, EquationEnginePro,
         TensorIndex, TensorSpec, TensorStaggerMode, layout_dirac, layout_tensor,
         parse_latex_matrix_env, solve_aligned_system, solve_commutative_diagram,
         solve_partitioned_matrix,
     };
-    use hwp2x::renderer::equation::render_pro2::{
+    use crate::renderer::equation::render_pro2::{
         EqRenderPro2Engine, MathConstantId, MathDeviceTable, MathSyntaxFormat, MathTableBuilder,
         MathValueRecord, OpenTypeMathTable, SymPyConfig, convert_math_syntax, emit_sympy_script,
         hancom_to_asciimath, hancom_to_sympy, parse_math_syntax,
     };
-    use hwp2x::renderer::equation::visual_pro::{
+    use crate::renderer::equation::visual_pro::{
         MathAtomClass, MathStyle, Muskip, SpeechLocale, atom_spacing, equation_accessibility_attrs,
         equation_to_speech,
     };
@@ -4058,47 +4058,47 @@ mod section_09_equations {
 
 mod section_10_backends {
     use super::{build_demo_paint_document, build_rich_sample_document};
-    use hwp2x::model::Document;
-    use hwp2x::paint::scene_pro::{
+    use crate::model::Document;
+    use crate::paint::scene_pro::{
         BvhBuildConfig, H2psFrameKind, HitTestOptions, ProfilerConfig, RetainedSceneSession,
         SceneMutation, SceneProError, SnapshotTraceRecorder, SnapshotTraceReplayer, SpatialBvh,
         decode_h2ps_tree, encode_h2ps_tree,
     };
-    use hwp2x::paint::{
+    use crate::paint::{
         LayerNode, PaintBrush, PaintColor, PaintCommand, PaintPlane, SceneLayerTree,
     };
-    use hwp2x::pdf_import::PdfResourceProfile;
-    use hwp2x::pdf_import::parser::PdfDocument;
-    use hwp2x::renderer::canvas_bridge::{
+    use crate::pdf_import::PdfResourceProfile;
+    use crate::pdf_import::parser::PdfDocument;
+    use crate::renderer::canvas_bridge::{
         GpuBridgeConfig, GpuFrameCompiler, GpuPipelineKind, H2GPU1_MAGIC, decode_frame,
         encode_frame,
     };
-    use hwp2x::renderer::html_export::epub_pro::{
+    use crate::renderer::html_export::epub_pro::{
         CssCompiler, WebPublishConfig, WebPublishMode, WebPublisherPro, verify_epub3_ocf,
     };
-    use hwp2x::renderer::pdf_pro::engine::{PdfEngineConfig, PdfEnginePro};
-    use hwp2x::renderer::pdf_pro::interactive::{
+    use crate::renderer::pdf_pro::engine::{PdfEngineConfig, PdfEnginePro};
+    use crate::renderer::pdf_pro::interactive::{
         OutlineNode, OutlineTree, PageLabelRange, PageLabelStyle, PageLabelTree, PdfDestination,
         PdfInteractiveBuilder, PdfRgbColor, StandardLayerKind, parse_oc_properties_from_pdf,
         parse_outlines_from_pdf, parse_page_labels_from_pdf,
     };
-    use hwp2x::renderer::pdf_pro::print_pro::{
+    use crate::renderer::pdf_pro::print_pro::{
         DEFAULT_BLEED_PT, DeviceNSpec, PdfPrintProEngine, PdfPrintStandard, PrintPageInput,
         PrintProductionConfig, PrinterMarksConfig, SpotColorSpec, UaNodeAttributes, UaStructRole,
         UaStructTreeBuilder,
     };
-    use hwp2x::renderer::png_pro::{
+    use crate::renderer::png_pro::{
         PngProConfig, WebpLosslessConfig, decode_png_pro, decode_webp_lossless,
         render_scene_to_png_pro, render_scene_to_webp_lossless,
     };
-    use hwp2x::renderer::svg_pro::{
+    use crate::renderer::svg_pro::{
         StringChunkSink, SvgProOptions, render_document_to_svg_pro,
         render_document_to_svg_pro_stream,
     };
-    use hwp2x::renderer::visual_diff_pro::{
+    use crate::renderer::visual_diff_pro::{
         CieLab, DiffImageRef, DiffVerdict, VisualDiffConfig, VisualDiffProEngine, ciede2000_lab,
     };
-    use hwp2x::units::RectPx;
+    use crate::units::RectPx;
 
     #[test]
     fn test_s10_01_svg_pro_streaming_and_defs_css_deduplication() {
@@ -4512,19 +4512,19 @@ mod section_10_backends {
 
 mod section_11_real_samples {
     use super::find_ref_sample;
-    use hwp2x::paint::validate_paint_document;
-    use hwp2x::parse_file;
-    use hwp2x::pdf_import::PdfResourceProfile;
-    use hwp2x::pdf_import::parser::PdfDocument;
-    use hwp2x::renderer::canvas_bridge::{GpuBridgeConfig, GpuFrameCompiler, encode_frame};
-    use hwp2x::renderer::html_export::epub_pro::{
+    use crate::paint::validate_paint_document;
+    use crate::parse_file;
+    use crate::pdf_import::PdfResourceProfile;
+    use crate::pdf_import::parser::PdfDocument;
+    use crate::renderer::canvas_bridge::{GpuBridgeConfig, GpuFrameCompiler, encode_frame};
+    use crate::renderer::html_export::epub_pro::{
         WebPublishConfig, WebPublishMode, WebPublisherPro, verify_epub3_ocf,
     };
-    use hwp2x::renderer::layout_v2::{LayoutEngineV2, LayoutV2Options};
-    use hwp2x::renderer::pdf_pro::engine::{PdfEngineConfig, PdfEnginePro};
-    use hwp2x::renderer::png_pro::{PngProConfig, decode_png_pro, render_scene_to_png_pro};
-    use hwp2x::renderer::svg_pro::{SvgProOptions, render_document_to_svg_pro};
-    use hwp2x::renderer::visual_diff_pro::{
+    use crate::renderer::layout_v2::{LayoutEngineV2, LayoutV2Options};
+    use crate::renderer::pdf_pro::engine::{PdfEngineConfig, PdfEnginePro};
+    use crate::renderer::png_pro::{PngProConfig, decode_png_pro, render_scene_to_png_pro};
+    use crate::renderer::svg_pro::{SvgProOptions, render_document_to_svg_pro};
+    use crate::renderer::visual_diff_pro::{
         DiffImageRef, DiffVerdict, VisualDiffConfig, VisualDiffProEngine,
     };
 
@@ -4657,7 +4657,7 @@ mod section_11_real_samples {
     fn test_s11_03_synthetic_document_all_backends_determinism_without_external_files() {
         // Always runs even in sample-free CI environments: verifies complete synthetic Document
         // determinism across LayoutV2 -> SVG Pro, PNG Pro, PDF Pro, and EPUB 3.3.
-        let doc = hwp2x::model::Document::sample_demo();
+        let doc = crate::model::Document::sample_demo();
         let l1 = LayoutEngineV2::layout_document(&doc, &LayoutV2Options::default());
         let l2 = LayoutEngineV2::layout_document(&doc, &LayoutV2Options::default());
         assert!(validate_paint_document(&l1.paint_document).is_valid());

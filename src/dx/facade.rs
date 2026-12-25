@@ -267,7 +267,7 @@ pub struct DocumentStats {
 ///
 /// # Example
 /// ```
-/// use hwp2x::dx::prelude::*;
+/// use hwp2x::prelude::*;
 ///
 /// let mut doc = HwpDoc::builder()
 ///     .title("Quarterly Report")
@@ -585,9 +585,9 @@ impl HwpDoc {
         if let Some(ll) = self.synced_lossless()
             && !self.mutated
         {
-            layout_lossless_to_paint_document(&ll, profile.into())
+            layout_lossless_to_paint_document(&ll, profile)
         } else {
-            layout_document_to_paint_document(self.core.document(), profile.into())
+            layout_document_to_paint_document(self.core.document(), profile)
         }
     }
 

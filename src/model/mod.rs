@@ -1,40 +1,28 @@
 //! Unified Document Intermediate Representation (`model`).
 //!
-//! Modularized into:
-//! - [`docinfo`]: 7-script `FaceName`/`FontFace`, `PanoseInfo`, `SubstFont`, rich `CharShape`/`ParaShape`,
-//!   10-level `RichNumberingDef` + 19-variant `NumberFormat`, `RichBulletDef`, `RichTabDef`, `RichStyleDef`,
-//!   `MemoShape`, `ForbiddenChar`, `FileHeader`, `DocProperties`, `SummaryInformation`, `Preview`, `DocInfoExt`.
-//! - [`fills`]: 18-style `BorderLineStyle`, `DiagonalSpec`, 6-pattern `HatchStyle`, 4-kind `GradientFill`,
-//!   15+-mode `ImageFill`, `FillBrush`, and `RichBorderFill`.
-//! - [`section`]: `SectionDef`, `RichPageDef`, `FootnoteShape`/`EndnoteShape`, `PageBorderFill`,
-//!   `LineNumberShape`, `ColDef`, `PageHidingFlags`, `RichHeaderFooter`, `RichMasterPage`, `WatermarkSpec`.
-//! - [`shapes`]: `CommonObjAttr`, 10×9 `ArrowSpec`, `ShapeComponentAttr`, `LineShape`, `RectShape`,
-//!   `EllipseShape`, `ArcShape`, `PolygonShape`, `CurveShape`, `ConnectLineShape`, `ContainerShape`,
-//!   `TextArtShape`, `OleObject`, 7 classic `FormObject` controls, `VideoObject`, `RichPictureObject`,
-//!   `RichEquationObject`, `RichChartObject`, and `RichShapeObject`.
-//! - [`controls`]: HWP5 32 inline control codes & 30+ `CtrlID` constants, `RubyText`/`Dutmal`,
-//!   `CharOverlap`, 19-variant `RichFieldKind`, `ParameterList`, `AutoNum`/`NewNum`, `PageNumPos`,
-//!   `HiddenComment`, `MemoEntry`, `RangeTag`, `TabExtendedPayload`, `UnknownControl`, `RichInlineControl`.
-//! - [`table`]: `CellBreakMode`, `CellRotation`, `TableZone`, `RichTableCell`, `RichTable` + legacy `Table`.
-//! - [`paragraph`]: `LineSeg` flag helpers, `ParagraphExt` + legacy `Paragraph`/`Run`/`InlineControl`.
-//! - [`track_change`]: `TrackChange`, `TrackChangeAuthor`, `TrackChangeConfig`, `TrackChangeMarker`, `TrackChangeRange`.
-//! - [`preservation`]: `RawRecord`, SHA-256 `RecordSeal`/`DocInfoSeal`/`SectionSeal`, `UnknownPreservation`,
-//!   `CompatibleDocument`, `LayoutCompatibility`, `SourceProvenance`.
+//! Covers document info (`DocInfo`, `CharShape`, `ParaShape`, `FontFace`), rich fills/borders,
+//! section definitions (`Section`, `SectionDef`, `PageDef`), shapes & controls, tables,
+//! paragraphs/runs, track changes, and lossless round-trip preservation ([`DocumentLossless`]).
 
-pub mod cascade;
-pub mod color;
-pub mod controls;
-pub mod diff_patch;
-pub mod docinfo;
-pub mod fills;
-pub mod paragraph;
-pub mod preservation;
-pub mod section;
-pub mod shapes;
-pub mod table;
-pub mod track_change;
-pub mod units_ext;
-pub mod visitor;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod cascade;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod color;
+pub(crate) mod controls;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod diff_patch;
+pub(crate) mod docinfo;
+pub(crate) mod fills;
+pub(crate) mod paragraph;
+pub(crate) mod preservation;
+pub(crate) mod section;
+pub(crate) mod shapes;
+pub(crate) mod table;
+pub(crate) mod track_change;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod units_ext;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod visitor;
 
 pub use controls::*;
 pub use docinfo::*;

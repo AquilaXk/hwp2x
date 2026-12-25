@@ -1,11 +1,8 @@
 //! Wave 9 Deep Regression Suite 1: Format Parsers, Lossless Round-Trip,
 //! PDF 1.4–1.7 Importer, Malformed-Input Resilience, and Cross-Format Determinism.
 
-use flate2::Compression;
-use flate2::read::DeflateDecoder;
-use flate2::write::ZlibEncoder;
-use hwp2x::error::Hwp2xError;
-use hwp2x::model::{
+use crate::error::Hwp2xError;
+use crate::model::{
     BinDataBytes, BinDataItem, BorderLineStyle, BreakNonLatinWord, CellBreakMode, CellRotation,
     CharShape, CommonObjAttr, ContainerShape, DiagonalShape, DiagonalSpec, Document,
     DocumentFormat, DocumentLossless, DrawingGeometry, EquationObject, FillBrush, FontFace,
@@ -17,21 +14,24 @@ use hwp2x::model::{
     SizeRelTo, SolidFill, SubstFont, SummaryInformation, Table, TableZone, TextFlowSide,
     TextWrapMode, UnknownXmlElement, VertObjAlign, VertRelTo,
 };
-use hwp2x::parser::hml::{parse_hml, parse_hml_lossless, validate_hml_structure};
-use hwp2x::parser::hwp3::{parse_hwp3, parse_hwp3_lossless};
-use hwp2x::parser::hwp5::record::{self as hwp5_record, tags as hwp5_tags};
-use hwp2x::parser::hwp5::{parse_hwp5, parse_hwp5_lossless};
-use hwp2x::parser::hwpx::{parse_hwpx, parse_hwpx_lossless, parse_hwpx_with_password};
-use hwp2x::parser::{detect_format, parse_bytes};
-use hwp2x::pdf_import::filters as pdf_filters;
-use hwp2x::pdf_import::{ImportProfile, PdfImportOptions, import_pdf_bytes};
-use hwp2x::serializer::{
+use crate::parser::hml::{parse_hml, parse_hml_lossless, validate_hml_structure};
+use crate::parser::hwp3::{parse_hwp3, parse_hwp3_lossless};
+use crate::parser::hwp5::record::{self as hwp5_record, tags as hwp5_tags};
+use crate::parser::hwp5::{parse_hwp5, parse_hwp5_lossless};
+use crate::parser::hwpx::{parse_hwpx, parse_hwpx_lossless, parse_hwpx_with_password};
+use crate::parser::{detect_format, parse_bytes};
+use crate::pdf_import::filters as pdf_filters;
+use crate::pdf_import::{ImportProfile, PdfImportOptions, import_pdf_bytes};
+use crate::serializer::{
     Hwp3SerializeOptions, Hwp5SerializeOptions, HwpxSerializeOptions, SerializeFormat,
     SerializeOptions, preflight_hml, serialize_document, serialize_document_lossless,
     serialize_hml, serialize_hml_lossless, serialize_hwp3, serialize_hwp3_with_options,
     serialize_hwp5, serialize_hwp5_lossless, serialize_hwpx, serialize_hwpx_lossless,
 };
-use hwp2x::{ColorRef, DocumentCore, HwpUnit, Margins};
+use crate::{ColorRef, DocumentCore, HwpUnit, Margins};
+use flate2::Compression;
+use flate2::read::DeflateDecoder;
+use flate2::write::ZlibEncoder;
 use std::io::{Cursor, Read, Write};
 use std::path::PathBuf;
 use zip::write::SimpleFileOptions;
@@ -1425,7 +1425,7 @@ fn hwp3_roundtrip_compressed_and_uncompressed_and_real_samples() {
     }
 
     // Verify KSC 5601 Hanja (0x4000..=0x5317) decoding via encode_hwp3_minimal -> parse_hwp3
-    let hanja_bytes = hwp2x::parser::hwp3::encode_hwp3_minimal(
+    let hanja_bytes = crate::parser::hwp3::encode_hwp3_minimal(
         "한자문서",
         "홍길동",
         &["大韓民國 한자 변환 테스트"],

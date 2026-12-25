@@ -52,7 +52,7 @@ impl PaintPlane {
     }
 
     /// Map from legacy v1 `ReplayPlane` into canonical v2 `PaintPlane`.
-    pub const fn from_replay_plane(plane: ReplayPlane) -> Self {
+    pub(crate) const fn from_replay_plane(plane: ReplayPlane) -> Self {
         match plane {
             ReplayPlane::Background | ReplayPlane::BehindText => Self::MasterBackground,
             ReplayPlane::Body => Self::FlowContent,
@@ -61,7 +61,7 @@ impl PaintPlane {
     }
 
     /// Map back to legacy v1 `ReplayPlane`.
-    pub const fn to_replay_plane(self) -> ReplayPlane {
+    pub(crate) const fn to_replay_plane(self) -> ReplayPlane {
         match self {
             Self::MasterBackground => ReplayPlane::Background,
             Self::FlowContent => ReplayPlane::Body,
@@ -826,7 +826,8 @@ impl SceneLayerTree {
     }
 
     /// Lift a legacy v1 [`PageLayerTree`] into a hierarchical [`SceneLayerTree`].
-    pub fn from_v1(v1: &PageLayerTree) -> Self {
+    #[allow(dead_code)]
+    pub(crate) fn from_v1(v1: &PageLayerTree) -> Self {
         let mut scene = Self::new(v1.page_index, v1.width_px, v1.height_px);
         scene.revision = v1.revision;
 
@@ -913,7 +914,8 @@ impl SceneLayerTree {
 
     /// Compile this hierarchical v2 tree back down into a legacy v1 [`PageLayerTree`] so
     /// existing flat backends (`svg`, `png`, `pdf`) can replay it directly.
-    pub fn to_v1(&self) -> PageLayerTree {
+    #[allow(dead_code)]
+    pub(crate) fn to_v1(&self) -> PageLayerTree {
         let mut bg = Vec::new();
         let mut behind = Vec::new();
         let mut body = Vec::new();
@@ -1197,7 +1199,7 @@ fn lift_commands_to_nodes(cmds: &[PaintCommand]) -> Vec<LayerNode> {
 }
 
 /// Convert a slice of legacy v1 `PaintOp`s into v2 `PaintCommand`s.
-pub fn paint_ops_to_commands(ops: &[PaintOp]) -> Vec<PaintCommand> {
+pub(crate) fn paint_ops_to_commands(ops: &[PaintOp]) -> Vec<PaintCommand> {
     let mut out = Vec::with_capacity(ops.len());
     let mut pending_hint: Option<(u16, i16, bool)> = None;
 

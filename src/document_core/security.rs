@@ -17,7 +17,7 @@ pub struct InspectValidationSummary {
     pub findings: Vec<ValidationFinding>,
 }
 
-/// Fast structural & validation summary produced by [`inspect_document`] (`hwp2x inspect`).
+/// Fast structural & validation summary produced by [`crate::DocumentCore::inspect`] (`hwp2x inspect`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InspectReport {
     pub format: DocumentFormat,
@@ -1260,7 +1260,7 @@ fn scan_ipv4(text: &str, loc: &str, out: &mut Vec<PiiMatch>, seen: &mut BTreeSet
 // Redaction (Pattern + PII)
 // ===========================================================================
 
-/// Telemetry returned by [`redact_document`].
+/// Telemetry returned by [`crate::DocumentCore::redact`] and [`crate::HwpDoc::redact`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RedactionReport {
     pub pattern: String,
@@ -1272,7 +1272,7 @@ pub struct RedactionReport {
     pub metadata_fields_modified: usize,
 }
 
-/// Telemetry returned by [`redact_pii`].
+/// Telemetry returned by [`crate::DocumentCore::redact_pii`] and [`crate::HwpDoc::redact_pii`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PiiRedactionReport {
     pub replacement: String,
@@ -1461,7 +1461,7 @@ pub fn redact_document(doc: &mut Document, pattern: &str, replacement: &str) -> 
 // Sanitization (Original + Deep)
 // ===========================================================================
 
-/// Configuration controlling what [`sanitize_document`] strips from a document.
+/// Configuration controlling what [`crate::DocumentCore::sanitize`] strips from a document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SanitizeOptions {
     /// Strip summary metadata (`title`, `author`, `subject`, `keywords`, `created`, `modified`).
@@ -1482,7 +1482,7 @@ impl Default for SanitizeOptions {
     }
 }
 
-/// Summary of items removed or cleared by [`sanitize_document`].
+/// Summary of items removed or cleared by [`crate::DocumentCore::sanitize`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SanitizeReport {
     pub metadata_fields_cleared: Vec<String>,
@@ -1498,7 +1498,7 @@ impl SanitizeReport {
     }
 }
 
-/// Extended options for [`sanitize_document_deep`].
+/// Extended options for [`crate::DocumentCore::sanitize_deep`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeepSanitizeOptions {
     pub base: SanitizeOptions,
@@ -1524,7 +1524,7 @@ impl Default for DeepSanitizeOptions {
     }
 }
 
-/// Detailed audit report from [`sanitize_document_deep`].
+/// Detailed audit report from [`crate::DocumentCore::sanitize_deep`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeepSanitizeReport {
     pub base: SanitizeReport,

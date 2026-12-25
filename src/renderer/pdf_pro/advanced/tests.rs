@@ -4,6 +4,7 @@ use crate::model::{
     RichFieldControl, RichFieldKind, RichInlineControl,
 };
 use crate::paint::text_source::{LogicalPos, TextSourceTable};
+use crate::parser::hwpx::parse_hwpx;
 use crate::pdf_import::cmap::decode_pdf_text_string;
 use crate::pdf_import::crypto::md5;
 use crate::pdf_import::parser::{PdfDocument, PdfObj};
@@ -12,8 +13,8 @@ use crate::renderer::pdf_pro::{
     PdfEncryptionOptions, PdfEncryptionRevision, PdfObjectWriter, PdfPermissions, TaggedPdfOptions,
     build_stream_object, encrypt_pdf_bytes, export_tagged_pdf,
 };
+use crate::serializer::serialize_hwpx;
 use crate::units::ColorRef;
-use crate::{parse_hwpx, serialize_hwpx};
 use std::collections::BTreeMap;
 
 /// Build a simple valid 1-page uncompressed PDF for annotation / signature / preflight tests.

@@ -1,4 +1,4 @@
-//! Curated single-import prelude (`use hwp2x::dx::prelude::*;`).
+//! Curated single-import prelude (`use hwp2x::prelude::*;`).
 //!
 //! Re-exports the ergonomic happy-path types across [`HwpDoc`], [`TemplateEngine`],
 //! [`HwpDiagnostic`], document construction, queries, validation, rendering, and units
@@ -12,14 +12,14 @@ pub use crate::document_core::{
 };
 pub use crate::dx::diagnostics::{
     DiagnosticCode, DiagnosticLocale, DiagnosticSeverity, DiagnosticSpan, HwpDiagnostic,
-    RelatedSpan, SourceSpan, damerau_levenshtein, did_you_mean,
+    RelatedSpan,
 };
 pub use crate::dx::facade::{
     DocumentStats, HwpDoc, HwpDocBuilder, RenderFormat, RenderOptions, SaveFormat, SaveOptions,
     TocEntry,
 };
 pub use crate::dx::template::{
-    ImageFitMode, ImageSlotFit, MissingVarPolicy, TemplateContext, TemplateEngine, TemplateImage,
+    ImageSlotFit, MissingVarPolicy, TemplateContext, TemplateEngine, TemplateImage,
     TemplateOptions, TemplateReport, TemplateSchema, TemplateValue,
 };
 pub use crate::error::{DiagnosticContext, Hwp2xError, Hwp2xResultExt, Result};
@@ -31,7 +31,7 @@ pub use crate::parser::{
 };
 pub use crate::pdf_import::{ImportProfile, PdfImportOptions, PdfResourceProfile};
 pub use crate::renderer::html_export::{FixedHtmlOptions, SemanticHtmlOptions};
-pub use crate::renderer::pdf::PdfRenderOptions;
+pub use crate::renderer::pdf::{PdfRenderOptions, PdfTextMode};
 pub use crate::renderer::svg::SvgRenderOptions;
 pub use crate::serializer::{SerializeFormat, SerializeOptions, serialize_document};
 pub use crate::units::{ColorRef, HwpUnit, Margins};

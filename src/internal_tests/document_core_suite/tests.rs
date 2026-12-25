@@ -13,46 +13,46 @@
 //!    spatial queries, phrase/proximity BM25 ranking, algebraic rewrites, `EXPLAIN`) and
 //!    Structural / Public-Official GOV / WCAG 2.1 A11Y validation.
 
-use hwp2x::document_core::doclang::{
+use crate::document_core::doclang::{
     export_doclang, export_doclang_xml, export_otsl_tables, parse_doclang, table_to_otsl,
 };
-use hwp2x::document_core::hit_test::{
+use crate::document_core::hit_test::{
     CaretPos, build_text_source_table, caret_geometry, caret_stops, extract_selected_text,
     hit_test_point, move_word_left, move_word_right, select_paragraph, select_word,
 };
-use hwp2x::document_core::layout_cache::DirtyRegion;
-use hwp2x::document_core::merge::{
+use crate::document_core::layout_cache::DirtyRegion;
+use crate::document_core::merge::{
     ConflictLocation, ConflictPolicy, merge_documents, merge_documents_with_policy,
 };
-use hwp2x::document_core::query_optimizer::{
+use crate::document_core::query_optimizer::{
     AccessStrategy, BitSet, BoundedRegex, ControlKindFilter, DocumentIndex, QueryExpr,
     QueryOptions, QueryPlanner, StyleFilter, rewrite_query, run_linear_scan,
 };
-use hwp2x::document_core::security::{
+use crate::document_core::security::{
     DeepSanitizeOptions, PiiKind, SanitizeOptions, ThreatCategory, ThreatSeverity,
     detect_pii_in_text, inspect_document, is_valid_iban, is_valid_korean_brn, is_valid_korean_rrn,
     is_valid_luhn, redact_document, redact_pii, sanitize_document, sanitize_document_deep,
     scan_threats,
 };
-use hwp2x::document_core::table_calc::{
+use crate::document_core::table_calc::{
     FormulaClock, FormulaError, FormulaValue, eval_cell_formula, eval_cell_formula_value,
     eval_cell_formula_value_with_clock, recalculate_table, recalculate_table_report,
     recalculate_table_with_clock,
 };
-use hwp2x::document_core::{
+use crate::document_core::{
     CharFormatMods, ControlCodeKind, DocumentBuilder, DocumentCore, DocumentEvent, EditCommand,
     HwpCtl, LayoutCache, ParaFormatMods, ParagraphStyle, ParameterSet, SUPPORTED_HWPCTL_ACTIONS,
     TrackChangeOp, dirty_region_for_command,
 };
-use hwp2x::model::{
+use crate::model::{
     Alignment, ApplyPageTarget, BinDataItem, BorderFill, BorderLineKind, CharShape, ChartKind,
     ChartObject, ChartSeries, Document, DocumentLossless, EmfObject, EquationObject, FieldControl,
     FieldKind, FileHeader, FontFace, HeadingKind, InlineControl, MasterPage, ParaShape, Paragraph,
     ParagraphExt, PictureObject, RichInlineControl, Run, ShapeKind, ShapeObject, StyleDef, Table,
     TablePageBreak, TextBoxObject, TextWrapMode, TrackChange, UnderlineKind, VerticalAlign,
 };
-use hwp2x::units::{ColorRef, HwpUnit};
-use hwp2x::validator::{
+use crate::units::{ColorRef, HwpUnit};
+use crate::validator::{
     Severity, ValidationProfile, contrast_ratio, is_wcag_aa_large_text, relative_luminance,
     srgb_channel_to_linear, validate_document, validate_document_lossless, wcag_aa_min_contrast,
 };

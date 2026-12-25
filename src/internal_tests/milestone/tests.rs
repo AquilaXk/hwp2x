@@ -1,17 +1,17 @@
-use hwp2x::document_core::table_calc;
-use hwp2x::emf;
-use hwp2x::mcp::McpServer;
-use hwp2x::model::{
+use crate::document_core::table_calc;
+use crate::emf;
+use crate::mcp::McpServer;
+use crate::model::{
     BinDataItem, BorderLineKind, CharShape, Document, DocumentFormat, EmfObject, FootnoteObject,
     HeadingKind, InlineControl, ParaShape, Paragraph, PictureObject, Run, ShapeKind, ShapeObject,
     TabAlign, TabDef, TabStop, Table, TextBoxObject, TextWrapMode, VerticalTextMode,
 };
-use hwp2x::ooxml_chart;
-use hwp2x::paint;
-use hwp2x::parser;
-use hwp2x::renderer::{font_metrics, pdf, png, svg};
-use hwp2x::serializer;
-use hwp2x::{ColorRef, DocumentCore, HwpUnit, ParameterSet, ValidationProfile};
+use crate::ooxml_chart;
+use crate::paint;
+use crate::parser;
+use crate::renderer::{font_metrics, pdf, png, svg};
+use crate::serializer;
+use crate::{ColorRef, DocumentCore, HwpUnit, ParameterSet, ValidationProfile};
 use serde_json::{Value, json};
 
 #[test]

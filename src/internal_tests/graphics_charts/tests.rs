@@ -1,18 +1,18 @@
 //! Deep E2E integration regression suite for:
-//! 1. MS-WMF 16-bit metafile playback (`hwp2x::emf::wmf`)
-//! 2. MS-EMF 32-bit & MS-EMF+ (`EMR_COMMENT`) graphics engines (`hwp2x::emf`)
-//! 3. OOXML DrawingML & Hancom OLE chart engine (`hwp2x::ooxml_chart`)
+//! 1. MS-WMF 16-bit metafile playback (`crate::emf::wmf`)
+//! 2. MS-EMF 32-bit & MS-EMF+ (`EMR_COMMENT`) graphics engines (`crate::emf`)
+//! 3. OOXML DrawingML & Hancom OLE chart engine (`crate::ooxml_chart`)
 
 use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 
-use hwp2x::DocumentCore;
-use hwp2x::emf::dib::{
+use crate::DocumentCore;
+use crate::emf::dib::{
     BI_RGB, BI_RLE8, ROP3_BLACKNESS, ROP3_PATCOPY, ROP3_SRCAND, ROP3_SRCCOPY, ROP3_SRCPAINT,
     ROP3_WHITENESS, decode_dib,
 };
-use hwp2x::emf::emf_parser::{
+use crate::emf::emf_parser::{
     EMR_ABORTPATH, EMR_ALPHABLEND, EMR_BEGINPATH, EMR_CLOSEFIGURE, EMR_COMMENT,
     EMR_CREATEBRUSHINDIRECT, EMR_CREATEPEN, EMR_ELLIPSE, EMR_ENDPATH, EMR_EOF,
     EMR_EXTSELECTCLIPRGN, EMR_EXTTEXTOUTW, EMR_FILLPATH, EMR_FLATTENPATH, EMR_GRADIENTFILL,
@@ -21,7 +21,7 @@ use hwp2x::emf::emf_parser::{
     EMR_RESTOREDC, EMR_SAVEDC, EMR_SELECTCLIPPATH, EMR_SELECTOBJECT, EMR_SETWORLDTRANSFORM,
     EMR_STROKEANDFILLPATH, EMR_STROKEPATH,
 };
-use hwp2x::emf::emf_plus::{
+use crate::emf::emf_plus::{
     EMFPLUS_BEGINCONTAINERNOPARAMS, EMFPLUS_DRAWPATH, EMFPLUS_DRAWSTRING, EMFPLUS_ENDCONTAINER,
     EMFPLUS_EOF, EMFPLUS_FILLPATH, EMFPLUS_FILLRECTS, EMFPLUS_GETDC, EMFPLUS_HEADER,
     EMFPLUS_OBJECT, EMFPLUS_RESETCLIP, EMFPLUS_RESETWORLDTRANSFORM, EMFPLUS_RESTORE,
@@ -29,8 +29,8 @@ use hwp2x::emf::emf_plus::{
     EMFPLUS_SETWORLDTRANSFORM, EMFPLUS_SIGNATURE, EMFPLUS_TRANSLATEWORLDTRANSFORM,
     try_parse_emf_plus,
 };
-use hwp2x::emf::gdi::PolyFillMode;
-use hwp2x::emf::wmf::records::{
+use crate::emf::gdi::PolyFillMode;
+use crate::emf::wmf::records::{
     ALDUS_PLACEABLE_MAGIC, ESCAPE_BEGIN_PATH, ESCAPE_END_PATH, ESCAPE_MFCOMMENT, ESCAPE_SETLINECAP,
     ESCAPE_SETLINEJOIN, ESCAPE_SETMITERLIMIT, ETO_CLIPPED, ETO_OPAQUE, META_ARC, META_BITBLT,
     META_CHORD, META_CREATEBRUSHINDIRECT, META_CREATEFONTINDIRECT, META_CREATEPALETTE,
@@ -49,13 +49,13 @@ use hwp2x::emf::wmf::records::{
     META_STRETCHBLT, META_STRETCHDIB, META_TEXTOUT, WMFC_COMMENT_SIGNATURE, parse_wmf_headers,
     scan_initial_bounds,
 };
-use hwp2x::emf::{
+use crate::emf::{
     MetafileElement, SceneFill, build_sample_emf, build_sample_wmf, is_emf, is_wmf,
     parse_emf_to_ops, parse_emf_to_scene, parse_metafile_to_ops, parse_wmf_to_ops,
     parse_wmf_to_scene,
 };
-use hwp2x::ooxml_chart::layout::resolve_axis_bindings;
-use hwp2x::ooxml_chart::{
+use crate::ooxml_chart::layout::resolve_axis_bindings;
+use crate::ooxml_chart::{
     AxisPos, AxisSpec, ChartFamily, ChartTheme, ChartXmlPatch, ColorSource, ColorSpec,
     ColorTransform, DispUnitBuiltIn, ErrorBarDir, ErrorBarSpec, ErrorBarType, ErrorBarValType,
     TrendlineKind, TrendlineSpec, apply_color_transforms, compute_chart_layout, compute_error_bars,
@@ -63,12 +63,12 @@ use hwp2x::ooxml_chart::{
     hsl_to_rgb, parse_chart_model, parse_legacy_vt_chart_contents, patch_chart_xml_values,
     render_chart_model, render_chart_to_svg, rgb_to_hsl, scan_chart_xml_spans, solve_axis_scale,
 };
-use hwp2x::paint::{
+use crate::paint::{
     HatchStyle, PAINT_IR_SCHEMA_VERSION, PageLayerTree, PaintLayer, PaintOp, PathCmd, ReplayPlane,
 };
-use hwp2x::parser;
-use hwp2x::renderer::png;
-use hwp2x::units::ColorRef;
+use crate::parser;
+use crate::renderer::png;
+use crate::units::ColorRef;
 
 // ============================================================================
 // Shared Binary Builders & Raster Verification Helpers

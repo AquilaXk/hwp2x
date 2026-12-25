@@ -1264,7 +1264,7 @@ impl BoundedRegex {
 // 3. Style-Attribute Inverted Bitmap Index & Control Kind Filter
 // ============================================================================
 
-/// Inline control category indexed in [`StyleIndex`] and queried via [`QueryExpr::HasControl`].
+/// Inline control category indexed internally and queried via [`QueryExpr::HasControl`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ControlKindFilter {
     Table,
@@ -1311,7 +1311,7 @@ fn pt_to_tenths(pt: f64) -> u32 {
     (pt.max(0.0) * 10.0).round() as u32
 }
 
-/// Multi-attribute style filter evaluated via `O(N/64)` bitwise intersections against [`StyleIndex`].
+/// Multi-attribute style filter evaluated via `O(N/64)` bitwise intersections against the style index.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct StyleFilter {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2529,7 +2529,7 @@ pub fn tokenize_lower(text_lower: &str) -> impl Iterator<Item = &str> {
 // 6. Query AST, Access Strategies, Plan & Explain Structures
 // ============================================================================
 
-/// Structured boolean query expression AST executed by [`QueryPlanner`].
+/// Structured boolean query expression AST executed by [`DocumentCore`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum QueryExpr {
     TextContains(String),
@@ -2630,7 +2630,7 @@ impl PartialEq for QueryExpr {
 
 impl Eq for QueryExpr {}
 
-/// Execution strategy chosen by the cost-based [`QueryPlanner`] for a plan node.
+/// Execution strategy chosen by the cost-based query planner for a plan node.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AccessStrategy {
     TrigramIndexScan {
@@ -2754,7 +2754,7 @@ impl PlanNode {
     }
 }
 
-/// Complete cost-estimated query plan returned by [`QueryPlanner::plan`] and [`QueryResult`].
+/// Complete cost-estimated query plan returned by [`QueryBuilder::plan`] and [`QueryResult`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct QueryPlan {
     pub root: PlanNode,
@@ -2863,7 +2863,7 @@ impl ExplainPlan {
     }
 }
 
-/// Execution options for [`QueryPlanner::run_query_with_options`] and [`DocumentCore::run_query_with_options`].
+/// Execution options for [`DocumentCore::run_query_with_options`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QueryOptions {
     pub limit: Option<usize>,
@@ -2881,7 +2881,7 @@ pub struct ScoredSearchHit {
 /// Spec alias for [`ScoredSearchHit`].
 pub type Bm25Result = ScoredSearchHit;
 
-/// Result of executing a [`QueryExpr`] through [`QueryPlanner`] or [`DocumentCore`].
+/// Result of executing a [`QueryExpr`] through [`DocumentCore`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct QueryResult {
     pub hits: Vec<SearchHit>,
@@ -3648,7 +3648,8 @@ impl<'a> QueryBuilder<'a> {
     }
 
     /// Produces a full [`ExplainPlan`] with estimated & actual rows, index hits, and cache info.
-    pub fn explain(&self) -> ExplainPlan {
+    #[allow(dead_code)]
+    pub(crate) fn explain(&self) -> ExplainPlan {
         let expr = self.build_expr();
         let idx = self.core.document_index();
         let planner = QueryPlanner::new(&idx);

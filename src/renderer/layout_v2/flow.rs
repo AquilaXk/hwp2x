@@ -724,7 +724,7 @@ impl LayoutEngineV2 {
         let doc = &lossless.document;
         let doc_info = &doc.doc_info;
         let doc_info_ext = &lossless.doc_info_ext;
-        let paint_profile: crate::paint::RenderProfile = opts.profile.into();
+        let paint_profile: crate::paint::RenderProfile = opts.profile;
 
         let mut paint_doc = PaintDocument::new(0, paint_profile);
         let font_env = FontEnvironment::default_system();

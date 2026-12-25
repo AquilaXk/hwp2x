@@ -3,7 +3,7 @@
 //! Built independently from public file format specifications (HWP 5.0 binary format,
 //! legacy HWP 3.x format, KS X 6101 / OWPML HWPX standard, HWPML 2.91 XML structure, and
 //! ISO 32000-1 PDF 1.4–1.7), providing lossless parsing, deterministic serialization,
-//! layout/pagination, SVG/PNG/PDF/HTML5/EPUB 3.3 rendering, validation, and document
+//! layout/pagination, SVG/PNG/PDF/HTML5 rendering, validation, and document
 //! manipulation.
 //!
 //! # Quick Start
@@ -53,130 +53,100 @@
 //!   Library-only consumers can opt out of CLI dependencies via `default-features = false`.
 //! - `wasm`: enables `wasm-bindgen` bindings under the `wasm_api` module.
 //!
-//! # Architecture & Modules
+//! # Public Surface Overview
 //!
-//! - [`dx`] & [`prelude`]: High-level ergonomic [`HwpDoc`] facade, [`HwpDocBuilder`],
+//! - [`prelude`], [`HwpDoc`], [`HwpDocBuilder`]: High-level ergonomic facade,
 //!   split-run-safe [`TemplateEngine`], and bilingual [`HwpDiagnostic`].
-//! - [`parser`] & [`serializer`]: Fail-closed parsers ([`ParseLimits`]) and deterministic
-//!   serializers for HWP 5.0, HWP 3.x, HWPX, HML 2.x, HTML5, and GFM Markdown.
-//! - [`model`] & [`units`]: Unified Document IR ([`Document`], [`DocumentLossless`]) and
-//!   measurement primitives ([`HwpUnit`], [`ColorRef`], [`Margins`]).
-//! - [`renderer`] & [`paint`]: Pagination, Paint IR v2 ([`PaintDocument`]), and SVG, PNG,
-//!   deterministic PDF, fixed/semantic HTML5, and EPUB 3.3 renderers.
-//! - [`document_core`]: CQRS [`DocumentCore`] with transactions, undo/redo, table formula DAG,
-//!   query optimizer (`DocumentIndexV4`, HQL, `CorpusIndex`), RAG chunking, security scanning,
-//!   and sandboxed `HwpScript` VM.
-//! - [`validator`], [`pdf_import`], [`interop`], [`error`]: Structural/GOV/WCAG validation,
-//!   PDF 1.4–1.7 importer, DOCX/ODT/RTF/EPUB/LaTeX codecs, and unified [`Hwp2xError`].
+//! - [`model`]: Unified Document IR ([`Document`], [`DocumentLossless`]) and measurement
+//!   primitives ([`HwpUnit`], [`ColorRef`], [`Margins`], [`RectPx`]).
+//! - [`paint`]: Paint IR v2 scene graph ([`PaintDocument`]) and validation.
+//! - [`interop`]: Cross-office codecs for DOCX, ODT, RTF, EPUB 3, and XeLaTeX.
+//! - Root facade functions: fail-closed parsing ([`parse_bytes_with_limits`], [`ParseLimits`]),
+//!   deterministic serialization ([`serialize_document`], [`SerializeOptions`]), layout &
+//!   rendering ([`layout_document_to_paint_document`], [`render_paint_document_to_svg`],
+//!   [`render_paint_document_to_pngs`], [`render_paint_document_to_pdf`]),
+//!   validation ([`validate_document`], [`ValidationProfile`]), PDF import
+//!   ([`import_pdf_bytes`], [`PdfImportOptions`]), and CQRS editing ([`DocumentCore`],
+//!   [`DocumentBuilder`]).
 
-pub mod document_core;
-pub mod dx;
-pub mod emf;
-pub mod error;
+#[cfg(feature = "cli")]
+mod cli;
+#[allow(
+    dead_code,
+    unused_imports,
+    clippy::enum_variant_names,
+    clippy::upper_case_acronyms,
+    clippy::wrong_self_convention
+)]
+pub(crate) mod document_core;
+pub(crate) mod dx;
+#[allow(
+    dead_code,
+    unused_imports,
+    clippy::enum_variant_names,
+    clippy::upper_case_acronyms,
+    clippy::wrong_self_convention
+)]
+pub(crate) mod emf;
+pub(crate) mod error;
 pub mod interop;
-pub mod mcp;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod mcp;
 pub mod model;
-pub mod ooxml_chart;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod ooxml_chart;
 pub mod paint;
-pub mod parser;
-pub mod pdf_import;
-pub mod renderer;
-pub mod serializer;
-pub mod units;
-pub mod validator;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod parser;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod pdf_import;
+#[allow(
+    dead_code,
+    unused_imports,
+    clippy::enum_variant_names,
+    clippy::upper_case_acronyms,
+    clippy::wrong_self_convention
+)]
+pub(crate) mod renderer;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod serializer;
+pub(crate) mod units;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod validator;
 #[cfg(feature = "wasm")]
 pub mod wasm_api;
+
+/// Internal CLI binary entry point. Not part of the public library API.
+#[cfg(feature = "cli")]
+#[doc(hidden)]
+pub fn run_cli() -> ! {
+    cli::run_cli()
+}
 
 /// Ergonomic single-import prelude (`use hwp2x::prelude::*;`).
 pub use dx::prelude;
 
-pub use document_core::editor::pro::{
-    KoreanLinter, LintCategory, LintDiagnostic, LintSeverity, LinterConfig, QuickFix,
-};
-pub use document_core::forms::{
-    BindReport, FlattenOptions, FlattenReport, FormFieldState, FormRuntime, FormSchema,
-    FormValidationReport, FormValue, export_form_json, export_xfdf, flatten_forms,
-    import_form_json, import_xfdf,
-};
-pub use document_core::query_opt::corpus::{
-    CorpusConfig, CorpusDocId, CorpusDocInput, CorpusIndex, CorpusSearchHit, CorpusSearchRequest,
-    CorpusSearchResponse, FederatedQueryResult, execute_corpus_hql,
-};
-pub use document_core::query_opt::ext::{
-    CompiledHql, HqlError, HqlExecutionResult, HqlExecutor, HqlQuery, KoreanAnalyzer, compile_hql,
-    execute_hql, parse_hql,
-};
-pub use document_core::query_opt::{
-    DocumentIndexV4, ExplainAnalyzeReport, ExplainPlanV4, QueryExprV4, QueryPlannerV4,
-    QueryResultV4, QueryV4, RoaringBitSet,
-};
-pub use document_core::query_optimizer::{
-    Bm25Result, BoundedRegex, ControlKindFilter, ExplainNode, ExplainPlan, QueryPredicate,
-    StyleFilter,
-};
-pub use document_core::rag::{
-    ChunkId, ChunkKind, ChunkOptions, CitationBox, DocumentOutlineTree, GroundedCitation,
-    LinearizeFormat, RagChunk, build_outline_tree, chunk_document, chunk_document_to_jsonl,
-    chunks_to_jsonl, ground_chunk, linearize_table,
-};
-pub use document_core::scripting::{
-    ExecutionResult, HwpVm, ScriptError, ScriptResult, VmLimits, VmStats, run_script,
-    run_script_with_limits,
-};
 pub use document_core::{
-    AccessStrategy, BitSet, BitSetOnesIter, CaretPos, CaretPosition, CaretRect, ConflictLocation,
-    ConflictPolicy, DeepSanitizeOptions, DeepSanitizeReport, DiffKind, DocLangLossReport,
-    DocumentBuilder, DocumentCore, DocumentDiff, DocumentEvent, DocumentIndex, DocumentInfo,
-    EditCommand, FieldDiff, FieldIndexEntry, FormulaClock, FormulaError, FormulaValue, HwpCtl,
-    IncrementalLayoutStats, IndexedEntry, InspectReport, InspectValidationSummary, LayoutCache,
-    LayoutCacheStats, MergeConflict, MergeResult, MetadataChange, ParagraphDiff, ParagraphStyle,
-    ParameterSet, ParameterValue, PiiKind, PiiMatch, PiiRedactionReport, PlanNode, QueryBuilder,
-    QueryCache, QueryCacheStats, QueryExpr, QueryOptions, QueryPlan, QueryPlanner, QueryResult,
-    RecalcReport, RedactionReport, RenderDiffReport, SUPPORTED_HWPCTL_ACTIONS, SanitizeOptions,
-    SanitizeReport, ScoredSearchHit, SearchHit, TableCellDiff, TextRange, ThreatCategory,
-    ThreatFinding, ThreatReport, ThreatSeverity, UndoFrameSummary, canonical_query_hash,
-    caret_geometry, compare_png_bytes, diff_documents, eval_cell_formula, eval_cell_formula_value,
-    export_doclang, export_doclang_xml, export_otsl_tables, hit_test_point, inspect_document,
-    merge_documents, merge_documents_with_policy, parse_doclang, parse_doclang_with_vars,
-    recalculate_table, recalculate_table_report, redact_document, redact_pii, rewrite_query,
-    run_linear_scan, sanitize_document, sanitize_document_deep, scan_threats, selection_rects,
+    AccessStrategy, CaretPosition, CharFormatMods, ConflictLocation, ConflictPolicy,
+    ControlCodeKind, DeepSanitizeOptions, DeepSanitizeReport, DiffKind, DirtyRegion,
+    DocumentBuilder, DocumentCore, DocumentDiff, DocumentEvent, DocumentInfo, EditCommand,
+    FieldDiff, FormulaClock, HwpCtl, InspectReport, InspectValidationSummary, MergeConflict,
+    MergeResult, MetadataChange, ParaFormatMods, ParagraphDiff, ParagraphStyle, ParameterSet,
+    ParameterValue, PiiKind, PiiMatch, PiiRedactionReport, PlanNode, QueryBuilder, QueryExpr,
+    QueryOptions, QueryPlan, QueryResult, RedactionReport, SUPPORTED_HWPCTL_ACTIONS,
+    SanitizeOptions, SanitizeReport, ScoredSearchHit, SearchHit, TableCellDiff, ThreatCategory,
+    ThreatFinding, ThreatReport, ThreatSeverity, TrackChangeOp, UndoFrameSummary,
+    query_optimizer::{ControlKindFilter, StyleFilter},
 };
 pub use dx::{
     DiagnosticCode, DiagnosticLocale, DiagnosticSeverity, DiagnosticSpan, DocumentStats,
-    HwpDiagnostic, HwpDoc, HwpDocBuilder, ImageFitMode, ImageSlotFit, MissingVarPolicy,
-    RelatedSpan, RenderFormat, RenderOptions, SaveFormat, SaveOptions, SourceSpan, TemplateContext,
-    TemplateEngine, TemplateImage, TemplateOptions, TemplateReport, TemplateSchema, TemplateValue,
-    TocEntry, damerau_levenshtein, did_you_mean, did_you_mean_limit, suggest_cli_flag,
-    suggest_formula_function, suggest_hwpctl_action, suggest_template_filter,
+    HwpDiagnostic, HwpDoc, HwpDocBuilder, ImageSlotFit, MissingVarPolicy, RelatedSpan,
+    RenderFormat, RenderOptions, SaveFormat, SaveOptions, TemplateContext, TemplateEngine,
+    TemplateImage, TemplateOptions, TemplateReport, TemplateSchema, TemplateValue, TocEntry,
 };
 pub use error::{DiagnosticContext, Hwp2xError, Hwp2xResultExt, Result};
-pub use interop::{
-    EpubOptions, LatexOptions, export_docx, export_epub, export_latex, export_odt, export_rtf,
-    parse_docx, parse_odt, parse_rtf,
-};
-pub use model::diff_patch::{
-    CanonicalizeConfig, CanonicalizeReport, DocPatch, ModelDiffConfig, PatchApplyReport,
-    PatchError, apply_patch, canonicalize_document, decode_h2mp, encode_h2mp,
-    format_document_unified_diff, format_unified_diff, invert_patch,
-};
 pub use model::{Document, DocumentFormat, DocumentLossless, DocumentVersion};
-pub use paint::{
-    BackendCapabilities, BackendKind, GlyphOutlineRun, PAINT_IR_SCHEMA_VERSION,
-    PAINT_IR_V2_SCHEMA_VERSION, PageLayerTree, PaintBrush, PaintColor, PaintCommand, PaintDocument,
-    PaintLayer, PaintOp, PaintPage, PaintPlane, PaintValidator, PathCmd, RenderProfile,
-    ReplayPlane, ResourceArena, SceneLayerTree, SelectionRect, TextSourceTable,
-    validate_paint_document,
-};
-pub use parser::forensics_pro::{
-    DetectedContainerKind, ForensicFinding, ForensicsConfig, ForensicsReport, ForensicsVerdict,
-    ParserForensicsEngine, RiskSeverity,
-};
-pub use parser::hml::{parse_hml, parse_hml_lossless, parse_hml_lossless_with_limits};
-pub use parser::hwp3::{parse_hwp3, parse_hwp3_lossless, parse_hwp3_with_password};
-pub use parser::hwp5::{
-    parse_hwp5, parse_hwp5_lossless, parse_hwp5_lossless_with_password, parse_hwp5_with_password,
-};
-pub use parser::hwpx::{parse_hwpx, parse_hwpx_lossless, parse_hwpx_with_password};
+pub use paint::{PaintDocument, RenderProfile};
 pub use parser::{
     ParseLimits, detect_format, parse_bytes, parse_bytes_with_limits, parse_bytes_with_password,
     parse_file, parse_file_with_limits, parse_file_with_password,
@@ -185,44 +155,55 @@ pub use pdf_import::{
     ImportProfile, PdfImportOptions, PdfImportResult, PdfImportStats, PdfResourceProfile,
     import_pdf_bytes, import_pdf_bytes_with_progress,
 };
-pub use renderer::html_export::epub_pro::{
-    ChapterSplitPolicy, PublishedBundle, WebPublishConfig, WebPublishMode, WebPublisherPro,
-};
-pub use renderer::html_export::{
-    FixedHtmlOptions, SemanticHtmlOptions, render_document_lossless_to_semantic_html,
-    render_document_to_fixed_html, render_document_to_semantic_html,
-    render_paint_document_to_fixed_html,
-};
-pub use renderer::layout::{layout_document_to_paint_document, layout_lossless_to_paint_document};
-pub use renderer::pdf::{PdfRenderOptions, render_paint_document_to_pdf};
-pub use renderer::png::{
-    render_paint_document_to_pngs, render_paint_page_to_png, render_paint_page_to_png_with_options,
-};
-pub use renderer::svg::{
-    SvgRenderOptions, render_paint_document_to_svg, render_paint_document_to_svg_with_options,
-};
-pub use renderer::visual_diff_pro::{
-    DiagnosticImageKind, DiffImageOwned, DiffImageRef, DiffVerdict, PerceptualDiffReport,
-    VisualDiffBundle, VisualDiffConfig, VisualDiffProEngine, VisualDiffThresholds,
-};
-pub use serializer::archive_pro::cfb_defrag::{
-    CfbDefragOptions, CfbDefragOutput, CfbDefragReport, CfbSlackAudit, defragment_cfb,
-    defragment_cfb_with_options, inspect_cfb_slack,
+pub use renderer::{
+    html_export::{
+        FixedHtmlOptions, SemanticHtmlOptions, render_document_lossless_to_semantic_html,
+        render_document_to_fixed_html, render_document_to_semantic_html,
+        render_paint_document_to_fixed_html,
+    },
+    layout::{layout_document_to_paint_document, layout_lossless_to_paint_document},
+    pdf::{PdfRenderOptions, PdfTextMode, render_paint_document_to_pdf},
+    png::{
+        render_paint_document_to_pngs, render_paint_page_to_png,
+        render_paint_page_to_png_with_options,
+    },
+    svg::{
+        SvgRenderOptions, render_paint_document_to_svg, render_paint_document_to_svg_with_options,
+    },
 };
 pub use serializer::{
     HtmlLayoutMode, HtmlOptions, Hwp3SerializeOptions, Hwp5SerializeOptions, HwpxSerializeOptions,
-    MarkdownOptions, SerializeFormat, SerializeOptions, preflight_hml, serialize_document,
-    serialize_document_lossless, serialize_hml, serialize_hml_lossless, serialize_html,
-    serialize_html_lossless, serialize_hwp3, serialize_hwp5, serialize_hwp5_distribution,
-    serialize_hwp5_lossless, serialize_hwpx, serialize_hwpx_lossless, serialize_markdown,
-    serialize_markdown_lossless,
+    MarkdownOptions, SerializeFormat, SerializeOptions, serialize_document,
+    serialize_document_lossless,
 };
 pub use units::{ColorRef, HwpUnit, Margins, RectPx};
-pub use validator::pro::{
-    AppliedFix, AutoFixOptions, AutoFixReport, FixCategory, KoreanGovConfig, KoreanGovReport,
-    ProAuditSummary, auto_fix_document, run_pro_audit, validate_korean_gov_rules,
-};
 pub use validator::{
     Severity, ValidationFinding, ValidationProfile, ValidationReport, validate_document,
     validate_document_lossless,
 };
+
+#[cfg(test)]
+mod internal_tests {
+    #[path = "campaign2_core_io/tests.rs"]
+    mod campaign2_core_io;
+    #[path = "campaign2_renderer/tests.rs"]
+    mod campaign2_renderer;
+    #[path = "deep_parity/tests.rs"]
+    mod deep_parity;
+    #[path = "document_core_suite/tests.rs"]
+    mod document_core_suite;
+    #[path = "format_roundtrip/tests.rs"]
+    mod format_roundtrip;
+    #[path = "graphics_charts/tests.rs"]
+    mod graphics_charts;
+    #[path = "integration/tests.rs"]
+    mod integration;
+    #[path = "layout_render/tests.rs"]
+    mod layout_render;
+    #[path = "milestone/tests.rs"]
+    mod milestone;
+    #[path = "parser_security/tests.rs"]
+    mod parser_security;
+    #[path = "wave3_parity/tests.rs"]
+    mod wave3_parity;
+}

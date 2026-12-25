@@ -49,7 +49,7 @@ impl FloatWrapMode {
     }
 
     /// Canonical v1 `ReplayPlane` for painting this float.
-    pub const fn replay_plane(self) -> ReplayPlane {
+    pub(crate) const fn replay_plane(self) -> ReplayPlane {
         match self {
             Self::BehindText => ReplayPlane::BehindText,
             Self::InFrontOfText => ReplayPlane::InFrontOfText,

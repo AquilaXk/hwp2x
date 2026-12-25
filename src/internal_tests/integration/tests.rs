@@ -1,11 +1,11 @@
-use hwp2x::document_core::table_calc;
-use hwp2x::mcp::McpServer;
-use hwp2x::model::{ColumnDef, Document, DocumentFormat, Paragraph, Table, TableCell, TableRow};
-use hwp2x::paint::{PAINT_IR_SCHEMA_VERSION, ReplayPlane};
-use hwp2x::parser;
-use hwp2x::renderer::{equation, pdf, svg};
-use hwp2x::serializer;
-use hwp2x::{
+use crate::document_core::table_calc;
+use crate::mcp::McpServer;
+use crate::model::{ColumnDef, Document, DocumentFormat, Paragraph, Table, TableCell, TableRow};
+use crate::paint::{PAINT_IR_SCHEMA_VERSION, ReplayPlane};
+use crate::parser;
+use crate::renderer::{equation, pdf, svg};
+use crate::serializer;
+use crate::{
     ColorRef, DocumentCore, EditCommand, Hwp2xError, HwpUnit, ParameterSet,
     SUPPORTED_HWPCTL_ACTIONS,
 };

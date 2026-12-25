@@ -5,10 +5,15 @@
 //!
 //! # Example
 //! ```
-//! use hwp2x::{Document, DocumentFormat, ParseLimits, detect_format, parse_bytes_with_limits};
-//! use hwp2x::serializer::serialize_hwpx;
+//! use hwp2x::{
+//!     Document, DocumentFormat, ParseLimits, SerializeFormat, SerializeOptions,
+//!     detect_format, parse_bytes_with_limits, serialize_document,
+//! };
 //!
-//! let bytes = serialize_hwpx(&Document::new_blank()).unwrap();
+//! let bytes = serialize_document(
+//!     &Document::new_blank(),
+//!     &SerializeOptions::for_format(SerializeFormat::Hwpx),
+//! ).unwrap();
 //! assert_eq!(detect_format(&bytes), Some(DocumentFormat::Hwpx));
 //!
 //! let doc = parse_bytes_with_limits(&bytes, None, &ParseLimits::standard()).unwrap();

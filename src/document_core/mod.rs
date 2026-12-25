@@ -148,8 +148,8 @@ struct ActiveTransaction {
 
 /// CQRS DocumentCore holding canonical document state, monotonic revision counter,
 /// atomic transaction batching, bounded delta/snapshot undo/redo history,
-/// revision-keyed dirty-region incremental [`LayoutCache`], lazily-built [`DocumentIndex`],
-/// revision-keyed LRU [`QueryCache`], and interactive hit-test/text-source cache.
+/// revision-keyed dirty-region incremental layout caching, lazy indexing,
+/// and revision-keyed LRU query caching.
 #[derive(Debug, Clone)]
 pub struct DocumentCore {
     document: Document,
@@ -626,7 +626,8 @@ impl DocumentCore {
     // --- Interactive Cursor, Selection & Hit-Testing (powered by paint::TextSourceTable) ---
 
     /// Returns a revision-cached [`TextSourceTable`] aligning visual runs to logical offsets.
-    pub fn text_source_table(&self) -> Arc<TextSourceTable> {
+    #[allow(dead_code)]
+    pub(crate) fn text_source_table(&self) -> Arc<TextSourceTable> {
         let mut slot = self.text_source_cache.borrow_mut();
         if let Some((rev, existing)) = slot.as_ref()
             && *rev == self.revision
@@ -639,42 +640,49 @@ impl DocumentCore {
         built
     }
 
-    pub fn hit_test_point(&self, page: usize, x: f64, y: f64) -> Option<CaretPos> {
+    #[allow(dead_code)]
+    pub(crate) fn hit_test_point(&self, page: usize, x: f64, y: f64) -> Option<CaretPos> {
         let table = self.text_source_table();
         hit_test::hit_test_point(&table, page, x, y)
     }
 
-    pub fn caret_geometry(&self, pos: CaretPos) -> Option<CaretRect> {
+    #[allow(dead_code)]
+    pub(crate) fn caret_geometry(&self, pos: CaretPos) -> Option<CaretRect> {
         let table = self.text_source_table();
         hit_test::caret_geometry(&table, pos)
     }
 
-    pub fn selection_rects(&self, start: CaretPos, end: CaretPos) -> Vec<SelectionRect> {
+    #[allow(dead_code)]
+    pub(crate) fn selection_rects(&self, start: CaretPos, end: CaretPos) -> Vec<SelectionRect> {
         let table = self.text_source_table();
         hit_test::selection_rects(&table, start, end)
     }
 
-    pub fn move_word_left(&self, pos: CaretPos) -> CaretPos {
+    #[allow(dead_code)]
+    pub(crate) fn move_word_left(&self, pos: CaretPos) -> CaretPos {
         hit_test::move_word_left(&self.document, pos)
     }
 
-    pub fn move_word_right(&self, pos: CaretPos) -> CaretPos {
+    #[allow(dead_code)]
+    pub(crate) fn move_word_right(&self, pos: CaretPos) -> CaretPos {
         hit_test::move_word_right(&self.document, pos)
     }
 
-    pub fn select_word(&self, pos: CaretPos) -> TextRange {
+    #[allow(dead_code)]
+    pub(crate) fn select_word(&self, pos: CaretPos) -> TextRange {
         hit_test::select_word(&self.document, pos)
     }
 
-    pub fn select_paragraph(&self, pos: CaretPos) -> TextRange {
+    #[allow(dead_code)]
+    pub(crate) fn select_paragraph(&self, pos: CaretPos) -> TextRange {
         hit_test::select_paragraph(&self.document, pos)
     }
 
     // --- Cost-Based Query Optimizer & Revision-Tracked Inverted Index ---
 
-    /// Returns a shared handle to the up-to-date [`DocumentIndex`] for the current `revision`,
+    /// Returns a shared handle to the up-to-date `DocumentIndex` for the current `revision`,
     /// building or rebuilding it lazily only when the revision has changed.
-    pub fn document_index(&self) -> Arc<DocumentIndex> {
+    pub(crate) fn document_index(&self) -> Arc<DocumentIndex> {
         let mut slot = self.index_cache.borrow_mut();
         if let Some(existing) = slot.as_ref()
             && existing.revision == self.revision
@@ -691,31 +699,32 @@ impl DocumentCore {
         QueryBuilder::new(self)
     }
 
-    /// Produces a cost-estimated [`QueryPlan`] (with `explain()`) for `expr`.
-    pub fn plan_query(&self, expr: &QueryExpr) -> QueryPlan {
+    /// Produces a cost-estimated [`QueryPlan`] for `expr`.
+    pub(crate) fn plan_query(&self, expr: &QueryExpr) -> QueryPlan {
         let idx = self.document_index();
         QueryPlanner::new(&idx).plan(expr)
     }
 
-    /// Executes `expr` using the revision-keyed LRU [`QueryCache`] and cost-based [`QueryPlanner`].
+    /// Executes `expr` using the revision-keyed LRU query cache and cost-based planner.
     pub fn run_query(&self, expr: &QueryExpr) -> QueryResult {
         self.run_query_with_options(expr, &QueryOptions::default())
     }
 
     /// Executes `expr` with default options returning an O(1) shared `Arc<QueryResult>` on cache hit.
-    pub fn run_query_shared(&self, expr: &QueryExpr) -> Arc<QueryResult> {
+    #[allow(dead_code)]
+    pub(crate) fn run_query_shared(&self, expr: &QueryExpr) -> Arc<QueryResult> {
         self.run_query_with_options_shared(expr, &QueryOptions::default())
     }
 
     /// Executes `expr` with BM25 scoring, sorting, and pagination options via the revision-keyed
-    /// LRU [`QueryCache`].
+    /// LRU query cache.
     pub fn run_query_with_options(&self, expr: &QueryExpr, opts: &QueryOptions) -> QueryResult {
         (*self.run_query_with_options_shared(expr, opts)).clone()
     }
 
     /// Executes `expr` with `opts`, returning an O(1) shared `Arc<QueryResult>` directly from
-    /// the revision-keyed LRU [`QueryCache`] on repeated queries (sub-microsecond cache hit).
-    pub fn run_query_with_options_shared(
+    /// the revision-keyed LRU query cache on repeated queries (sub-microsecond cache hit).
+    pub(crate) fn run_query_with_options_shared(
         &self,
         expr: &QueryExpr,
         opts: &QueryOptions,
@@ -744,26 +753,29 @@ impl DocumentCore {
             .clone()
     }
 
-    /// Returns telemetry counters (hits, misses, entries, capacity, revision) for [`QueryCache`].
-    pub fn query_cache_stats(&self) -> QueryCacheStats {
+    /// Returns telemetry counters (hits, misses, entries, capacity, revision) for the query cache.
+    #[allow(dead_code)]
+    pub(crate) fn query_cache_stats(&self) -> QueryCacheStats {
         self.query_cache.borrow().stats()
     }
 
     /// Executes `expr` using an unindexed linear scan (useful for equivalence checks & benchmarks).
-    pub fn run_query_linear(&self, expr: &QueryExpr) -> Vec<SearchHit> {
+    #[allow(dead_code)]
+    pub(crate) fn run_query_linear(&self, expr: &QueryExpr) -> Vec<SearchHit> {
         query_optimizer::run_linear_scan(&self.document, expr)
     }
 
     // --- Revision-Keyed Incremental Layout & Paint IR Cache ---
 
-    /// Returns paginated [`LayoutPage`]s using the revision-keyed [`LayoutCache`].
-    pub fn layout_pages(&self) -> Vec<LayoutPage> {
+    /// Returns paginated `LayoutPage`s using the revision-keyed layout cache.
+    #[allow(dead_code)]
+    pub(crate) fn layout_pages(&self) -> Vec<LayoutPage> {
         let arc = self.layout_pages_shared();
         (*arc).clone()
     }
 
-    /// Returns an O(1) shared `Arc<Vec<LayoutPage>>` from the revision-keyed [`LayoutCache`].
-    pub fn layout_pages_shared(&self) -> Arc<Vec<LayoutPage>> {
+    /// Returns an O(1) shared `Arc<Vec<LayoutPage>>` from the revision-keyed layout cache.
+    pub(crate) fn layout_pages_shared(&self) -> Arc<Vec<LayoutPage>> {
         self.layout_cache
             .borrow_mut()
             .get_or_compute_pages(self.revision, &self.document)
@@ -776,14 +788,19 @@ impl DocumentCore {
             .page_count(self.revision, &self.document)
     }
 
-    /// Builds or fetches from cache the [`PageLayerTree`] for `page_index` at the current revision.
-    pub fn build_page_layer_tree(&self, page_index: usize) -> Option<PageLayerTree> {
+    /// Builds or fetches from cache the `PageLayerTree` for `page_index` at the current revision.
+    #[allow(dead_code)]
+    pub(crate) fn build_page_layer_tree(&self, page_index: usize) -> Option<PageLayerTree> {
         self.build_page_layer_tree_shared(page_index)
             .map(|arc| (*arc).clone())
     }
 
-    /// Returns an O(1) shared `Arc<PageLayerTree>` from the revision-keyed [`LayoutCache`].
-    pub fn build_page_layer_tree_shared(&self, page_index: usize) -> Option<Arc<PageLayerTree>> {
+    /// Returns an O(1) shared `Arc<PageLayerTree>` from the revision-keyed layout cache.
+    #[allow(dead_code)]
+    pub(crate) fn build_page_layer_tree_shared(
+        &self,
+        page_index: usize,
+    ) -> Option<Arc<PageLayerTree>> {
         self.layout_cache.borrow_mut().get_or_compute_layer_tree(
             self.revision,
             &self.document,
@@ -791,13 +808,15 @@ impl DocumentCore {
         )
     }
 
-    /// Returns telemetry counters (hits, misses, cached revision) for the internal [`LayoutCache`].
-    pub fn layout_cache_stats(&self) -> LayoutCacheStats {
+    /// Returns telemetry counters (hits, misses, cached revision) for the internal layout cache.
+    #[allow(dead_code)]
+    pub(crate) fn layout_cache_stats(&self) -> LayoutCacheStats {
         self.layout_cache.borrow().stats()
     }
 
     /// Returns incremental dirty-region re-layout telemetry.
-    pub fn incremental_layout_stats(&self) -> IncrementalLayoutStats {
+    #[allow(dead_code)]
+    pub(crate) fn incremental_layout_stats(&self) -> IncrementalLayoutStats {
         self.layout_cache.borrow().incremental_stats()
     }
 

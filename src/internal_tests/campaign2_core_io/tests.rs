@@ -20,8 +20,8 @@ use flate2::write::{DeflateEncoder, ZlibEncoder};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
 
-use hwp2x::document_core::{DocumentBuilder, DocumentCore, EditCommand};
-use hwp2x::model::{
+use crate::document_core::{DocumentBuilder, DocumentCore, EditCommand};
+use crate::model::{
     ApplyPageTarget, BinDataItem, Caption, CharShape, CheckState, ContainerShape, DocInfo,
     Document, DocumentFormat, DocumentLossless, DocumentVersion, DrawingGeometry, EquationObject,
     FieldControl, FieldKind, FontFace, FootnoteObject, FormControlKind, FormObject, HeaderFooter,
@@ -30,12 +30,12 @@ use hwp2x::model::{
     ScrollBarOrientation, Section, SummaryInformation, TabAlign, Table, TableCell, TableRow,
     TextBoxObject, TextWrapMode, WatermarkSpec,
 };
-use hwp2x::paint::{
+use crate::paint::{
     LayerNode, PaintBrush, PaintColor, PaintCommand, PaintPlane, SceneLayerTree, StrokeStyle,
     VectorPath, validate_scene_tree,
 };
-use hwp2x::units::{ColorRef, HwpUnit, Margins, RectPx};
-use hwp2x::validator::{ValidationProfile, validate_document};
+use crate::units::{ColorRef, HwpUnit, Margins, RectPx};
+use crate::validator::{ValidationProfile, validate_document};
 
 // ============================================================================
 // Shared Deterministic Helpers
@@ -60,7 +60,7 @@ fn make_bloated_png_with_metadata(width: u32, height: u32) -> Vec<u8> {
         let crc_start = out.len();
         out.extend_from_slice(tag);
         out.extend_from_slice(data);
-        let crc = hwp2x::document_core::storage::crc32_ieee(&out[crc_start..]);
+        let crc = crate::document_core::storage::crc32_ieee(&out[crc_start..]);
         out.extend_from_slice(&crc.to_be_bytes());
     }
 
@@ -145,7 +145,7 @@ fn make_zip_deterministic(entries: &[(&str, &[u8], CompressionMethod)]) -> Vec<u
 
 #[test]
 fn c2_01_editor_universal_cursor_graphemes_ime_and_clipboard_remap() {
-    use hwp2x::document_core::editor::{
+    use crate::document_core::editor::{
         CaretAffinity, CellStep, ClipboardOptions, ClipboardPayload, EditorPosition,
         EditorSelection, EditorSession, NodePath, ParaSlotMap, PasteMode, TextCoordinateMap,
         WrappedLineSpan, copy_selection, resolve_caret_on_wrapped_lines, resolve_paragraph,
@@ -371,13 +371,13 @@ fn c2_01_editor_universal_cursor_graphemes_ime_and_clipboard_remap() {
 
 #[test]
 fn c2_02_editor_pro_chords_f5_table_palette_and_korean_linter() {
-    use hwp2x::document_core::editor::cursor::{EditorPosition, NodePath, editable_text};
-    use hwp2x::document_core::editor::pro::{
+    use crate::document_core::editor::cursor::{EditorPosition, NodePath, editable_text};
+    use crate::document_core::editor::pro::{
         ChordDispatchResult, CommandPalette, EditorCommandId, EditorController, EditorDialogKind,
         KeyCode, KeyContextMask, KeySequence, KeyStroke, KeymapEngine, KeymapPreset, KoreanLinter,
         apply_all_quick_fixes,
     };
-    use hwp2x::document_core::editor::selection::TableAddress;
+    use crate::document_core::editor::selection::TableAddress;
 
     // 1. Hancom HWP two-stroke chords: Ctrl+N,T -> table; Ctrl+N,M -> equation; Alt+L -> CharShape
     let mut ctrl = EditorController::from_document(
@@ -531,16 +531,16 @@ fn c2_02_editor_pro_chords_f5_table_palette_and_korean_linter() {
 
 #[test]
 fn c2_03_editor_pro_ruler_table_resize_overlays_and_ui_snapshot() {
-    use hwp2x::document_core::editor::cursor::{EditorPosition, NodePath};
-    use hwp2x::document_core::editor::pro::{
+    use crate::document_core::editor::cursor::{EditorPosition, NodePath};
+    use crate::document_core::editor::pro::{
         DEFAULT_TAB_TEAR_OFF_PX, DragReorderController, EditorCommandId, EditorController,
         FindHighlightIndex, FindOptions, KeymapPreset, MIN_CELL_HEIGHT_HU, MIN_CELL_WIDTH_HU,
         RemoteCollaborator, RemoteCursorManager, ReorderBlockBox, ReorderSource, RulerController,
         RulerHandleKind, SquiggleStyle, TableResizeController, TableResizeMode, ToolbarStateMask,
         build_context_menu, build_squiggle_overlays,
     };
-    use hwp2x::document_core::editor::render_queries::{SceneHitTest, TableBorderAxis};
-    use hwp2x::document_core::editor::selection::{EditorSelection, TableAddress};
+    use crate::document_core::editor::render_queries::{SceneHitTest, TableBorderAxis};
+    use crate::document_core::editor::selection::{EditorSelection, TableAddress};
 
     // 1. Ruler first-line/hanging indent & tab-stop add/move/tear-off
     let mut core = DocumentCore::new(make_doc_with_lines(&["들여쓰기 및 탭 정지 문단"]));
@@ -756,13 +756,13 @@ fn c2_03_editor_pro_ruler_table_resize_overlays_and_ui_snapshot() {
 
 #[test]
 fn c2_04_dx_hwpdoc_template_engine_and_bilingual_diagnostics() {
-    use hwp2x::dx::diagnostics::{
+    use crate::dx::diagnostics::{
         DiagnosticCode, DiagnosticLocale, DiagnosticSeverity, DiagnosticSpan, HwpDiagnostic,
         damerau_levenshtein, did_you_mean, suggest_cli_flag, suggest_formula_function,
         suggest_template_filter,
     };
-    use hwp2x::dx::prelude::*;
-    use hwp2x::error::{DiagnosticContext, Hwp2xError};
+    use crate::dx::prelude::*;
+    use crate::error::{DiagnosticContext, Hwp2xError};
 
     // 1. Split-run placeholder stitching + loops + dynamic table row cloning & formula shifting
     let mut doc = Document::new_blank();
@@ -900,7 +900,7 @@ fn c2_04_dx_hwpdoc_template_engine_and_bilingual_diagnostics() {
 
 #[test]
 fn c2_05_query_opt_roaring_range_trie_columnar_and_wtinylfu() {
-    use hwp2x::document_core::query_opt::{
+    use crate::document_core::query_opt::{
         AdaptiveQueryCache, ColumnarFilter, ColumnarRowInput, ContainerKind, CountMinSketch4,
         DocumentColumns, MAX_ARRAY_LEN, MatchKind, PrefixTrieIndex, RangeIndexBuilder,
         RoaringBitSet, SelectivityHistogram, decompose_hangul_jamo, extract_hangul_choseong,
@@ -1032,8 +1032,8 @@ fn c2_05_query_opt_roaring_range_trie_columnar_and_wtinylfu() {
 
 #[test]
 fn c2_06_query_opt_v4_fluent_planner_and_hql_execution() {
-    use hwp2x::document_core::query_opt::ext::{HqlExecutor, execute_hql, parse_hql};
-    use hwp2x::document_core::query_opt::{
+    use crate::document_core::query_opt::ext::{HqlExecutor, execute_hql, parse_hql};
+    use crate::document_core::query_opt::{
         AdaptiveQueryCache, DocumentIndexV4, QueryExpr, QueryExprV4, QueryV4, rewrite_query_v4,
     };
 
@@ -1170,14 +1170,14 @@ fn c2_06_query_opt_v4_fluent_planner_and_hql_execution() {
 
 #[test]
 fn c2_07_query_opt_ext_korean_stemmer_bktree_and_h2ix_snapshot() {
-    use hwp2x::document_core::query_opt::ext::{
+    use crate::document_core::query_opt::ext::{
         BkTree, ColumnsSnapshotView, H2IX_MAGIC, IndexSnapshotBundle, KoreanAnalyzer,
         RoaringSnapshotView, SnapshotError, SnapshotKind, decode_index_bundle,
         decode_radix_trie_snapshot, decode_roaring_snapshot, encode_document_columns_snapshot,
         encode_index_bundle, encode_roaring_snapshot, inspect_snapshot_header,
         myers_edit_distance_jamo,
     };
-    use hwp2x::document_core::query_opt::{
+    use crate::document_core::query_opt::{
         ContainerKind, DocumentIndexV4, RadixTrie, RoaringBitSet,
     };
 
@@ -1279,15 +1279,15 @@ fn c2_07_query_opt_ext_korean_stemmer_bktree_and_h2ix_snapshot() {
 
 #[test]
 fn c2_08_corpus_sharded_bm25f_wand_facets_federated_hql_and_h2ci() {
-    use hwp2x::document_core::query_opt::corpus::bm25f_ranker::WeightedQueryTerm;
-    use hwp2x::document_core::query_opt::corpus::facets_snippets::HighlightQuery;
-    use hwp2x::document_core::query_opt::corpus::{
+    use crate::document_core::query_opt::corpus::bm25f_ranker::WeightedQueryTerm;
+    use crate::document_core::query_opt::corpus::facets_snippets::HighlightQuery;
+    use crate::document_core::query_opt::corpus::{
         Bm25fConfig, CorpusCodecError, CorpusDocFormat, CorpusDocInput, CorpusField, CorpusIndex,
         CorpusSearchRequest, FacetFilter, GlobalCorpusStats, H2CI_MAGIC, H2ciZeroCopyView,
         SnippetConfig, SnippetHighlighter, StoredDocText, block_max_wand_top_k, doc_flags,
         exhaustive_bm25f_top_k, parse_corpus_hql,
     };
-    use hwp2x::document_core::query_opt::ext::{HqlErrorKind, KoreanAnalyzer};
+    use crate::document_core::query_opt::ext::{HqlErrorKind, KoreanAnalyzer};
 
     let build_corpus = |shards: usize| -> CorpusIndex {
         let mut c = CorpusIndex::with_shards(shards);
@@ -1462,7 +1462,7 @@ fn c2_08_corpus_sharded_bm25f_wand_facets_federated_hql_and_h2ci() {
 
 #[test]
 fn c2_09_collab_crdt_sec_convergence_and_binary_delta_sync() {
-    use hwp2x::document_core::collab::{
+    use crate::document_core::collab::{
         CrdtDocument, CrdtText, FormatAttr, ReplicaId, StateVector, apply_update,
         encode_state_as_update, merge_updates,
     };
@@ -1546,7 +1546,7 @@ fn c2_09_collab_crdt_sec_convergence_and_binary_delta_sync() {
 
 #[test]
 fn c2_10_collab_ot_tp1_presence_and_sha256_revision_log() {
-    use hwp2x::document_core::collab::{
+    use crate::document_core::collab::{
         AwarenessDelta, AwarenessState, ChainVerificationError, CrdtDocument, CursorAnchor, DocOp,
         FormatAttr, ImeComposingState, OtDocument, OtParagraph, OtTable, PeerPresence, ReplicaId,
         RevisionHash, RevisionLog, SelectionRange, StateVector, encode_state_as_update, transform,
@@ -1688,7 +1688,7 @@ fn c2_10_collab_ot_tp1_presence_and_sha256_revision_log() {
 
 #[test]
 fn c2_11_workflow_redline_review_comments_and_xref_manager() {
-    use hwp2x::document_core::workflow::{
+    use crate::document_core::workflow::{
         AnchorEditEvent, CaptionRenumberOptions, CommentAnchor, CommentManager, DocumentRange,
         LogicalClock, RedlineOptions, accept_all, accept_all_lossless, accept_range,
         find_broken_references, generate_list_of_tables_lossless, generate_redline_lossless,
@@ -1816,7 +1816,7 @@ fn c2_11_workflow_redline_review_comments_and_xref_manager() {
 
 #[test]
 fn c2_12_workflow_enterprise_dlp_gates_ole_clsid_and_certificates() {
-    use hwp2x::document_core::workflow::{
+    use crate::document_core::workflow::{
         DlpGateKind, DlpPolicy, DlpVerdict, LogicalClock, OleRiskLevel, classify_hwp_script,
         classify_ole_clsid, evaluate_dlp_policy, evaluate_dlp_policy_lossless, parse_clsid_str,
     };
@@ -1933,7 +1933,7 @@ fn c2_12_workflow_enterprise_dlp_gates_ole_clsid_and_certificates() {
 
 #[test]
 fn c2_13_storage_piece_table_swar_interner_slab_arena_and_wal() {
-    use hwp2x::document_core::storage::{
+    use crate::document_core::storage::{
         GenIndex, LineCol, PieceTable, PieceTableError, SlabArena, StringInterner, StyleDescriptor,
         WAL_HEADER_LEN, WalError, WalJournal, crc32_ieee,
     };
@@ -2043,7 +2043,7 @@ fn c2_13_storage_piece_table_swar_interner_slab_arena_and_wal() {
 
 #[test]
 fn c2_14_forms_runtime_validation_calc_dag_xfdf_and_archival_flatten() {
-    use hwp2x::document_core::forms::{
+    use crate::document_core::forms::{
         FlattenOptions, FormRuntime, FormSchema, FormValue, ValidationRule,
         export_lossless_form_json, export_lossless_xfdf, flatten_lossless_forms,
         import_lossless_form_json, import_runtime_xfdf, validate_korean_brn, validate_korean_rrn,
@@ -2225,14 +2225,14 @@ fn c2_14_forms_runtime_validation_calc_dag_xfdf_and_archival_flatten() {
 
 #[test]
 fn c2_15_pipeline_stages_fail_fast_collect_all_and_dag_fanout() {
-    use hwp2x::document_core::pipeline::{
+    use crate::document_core::pipeline::{
         DEFAULT_PII_REPLACEMENT, DagError, DocumentPipeline, ErrorMode, PipelineDag, PipelineInput,
         PipelineStage, StageStatus,
     };
-    use hwp2x::document_core::rag::ChunkOptions;
-    use hwp2x::dx::template::TemplateContext;
-    use hwp2x::serializer::{SerializeFormat, serialize_hwpx};
-    use hwp2x::validator::pro::AutoFixOptions;
+    use crate::document_core::rag::ChunkOptions;
+    use crate::dx::template::TemplateContext;
+    use crate::serializer::{SerializeFormat, serialize_hwpx};
+    use crate::validator::pro::AutoFixOptions;
 
     // 1. Full 17-stage fluent pipeline
     let mut core = DocumentBuilder::new()
@@ -2355,12 +2355,12 @@ fn c2_15_pipeline_stages_fail_fast_collect_all_and_dag_fanout() {
 
 #[test]
 fn c2_16_pipeline_lpt_batch_pool_cancellation_and_sha256_stage_cache() {
-    use hwp2x::document_core::pipeline::{
+    use crate::document_core::pipeline::{
         BatchConfig, BatchItem, CachedPayload, DocumentPipeline, PipelineDag, PipelineStage,
         StageCache, StageCacheKey, run_batch_dag, run_batch_pipeline_with_cache,
         run_batch_pipeline_with_progress,
     };
-    use hwp2x::serializer::{SerializeFormat, serialize_hwpx};
+    use crate::serializer::{SerializeFormat, serialize_hwpx};
 
     // 1. LPT heaviest-first dispatch & original order restoration
     let items = vec![
@@ -2472,7 +2472,7 @@ fn c2_16_pipeline_lpt_batch_pool_cancellation_and_sha256_stage_cache() {
 
 #[test]
 fn c2_17_scripting_vm_language_closures_korean_nlp_and_sandbox() {
-    use hwp2x::document_core::scripting::{
+    use crate::document_core::scripting::{
         BytecodeChunk, ScriptError, Value, VmLimits, compile, run_script_standalone,
         run_script_transaction,
     };
@@ -2604,7 +2604,7 @@ fn c2_17_scripting_vm_language_closures_korean_nlp_and_sandbox() {
 
 #[test]
 fn c2_18_tables_pro_pivot_korean_sort_filter_cond_format_and_csv() {
-    use hwp2x::document_core::tables_pro::{
+    use crate::document_core::tables_pro::{
         CellRange, CellStyleOverride, ColorScale3, ColumnFilter, ConditionalFormatKind,
         ConditionalFormatRule, CsvOptions, DataBarRule, FilterPredicate, HighlightCondition,
         HighlightRule, IconGlyph, IconSetKind, IconSetRule, InferredColumnType, NumberFormatSpec,
@@ -2791,7 +2791,7 @@ fn c2_18_tables_pro_pivot_korean_sort_filter_cond_format_and_csv() {
 
 #[test]
 fn c2_19_rag_outline_merged_table_linearizer_and_atomic_chunking() {
-    use hwp2x::document_core::rag::{
+    use crate::document_core::rag::{
         ChunkKind, ChunkOptions, HeadingSource, LinearizeFormat, RagChunk, build_outline_tree,
         chunk_document, chunk_document_to_jsonl, extract_table_triples, linearize_table,
     };
@@ -2826,7 +2826,7 @@ fn c2_19_rag_outline_merged_table_linearizer_and_atomic_chunking() {
         width: HwpUnit::from_mm(120.0),
         height: HwpUnit::from_mm(30.0),
         cell_spacing: HwpUnit::ZERO,
-        page_break: hwp2x::model::TablePageBreak::Cell,
+        page_break: crate::model::TablePageBreak::Cell,
         repeat_header: true,
         treat_as_char: true,
         wrap_mode: TextWrapMode::TopAndBottom,
@@ -2922,7 +2922,7 @@ fn c2_19_rag_outline_merged_table_linearizer_and_atomic_chunking() {
 
 #[test]
 fn c2_20_rag_visual_citation_grounding_deep_links_and_coalescing() {
-    use hwp2x::document_core::rag::{
+    use crate::document_core::rag::{
         ChunkOptions, CitationBox, SourceSpan, build_citation_table, chunk_document,
         coalesce_citation_boxes, format_deep_link, ground_chunk, ground_deep_link, ground_span,
         parse_deep_link,
@@ -2990,9 +2990,9 @@ fn c2_20_rag_visual_citation_grounding_deep_links_and_coalescing() {
 
 #[test]
 fn c2_21_model_color_spaces_ciede2000_theme_wcag_and_style_cascade() {
-    use hwp2x::model::cascade::{DirectRunOverride, StyleCascade, compact_doc_info};
-    use hwp2x::model::color::{Color32, ColorTransform, ThemeColorSlot, ThemePalette, WcagLevel};
-    use hwp2x::model::visitor::{
+    use crate::model::cascade::{DirectRunOverride, StyleCascade, compact_doc_info};
+    use crate::model::color::{Color32, ColorTransform, ThemeColorSlot, ThemePalette, WcagLevel};
+    use crate::model::visitor::{
         BinDataRefCollector, DocumentFingerprint, FontUsageCollector, LinkCollector, TextCollector,
     };
 
@@ -3043,7 +3043,7 @@ fn c2_21_model_color_spaces_ciede2000_theme_wcag_and_style_cascade() {
             },
         );
         assert_ne!(
-            ov.flags & hwp2x::model::cascade::ResolvedCharStyle::FLAG_ITALIC,
+            ov.flags & crate::model::cascade::ResolvedCharStyle::FLAG_ITALIC,
             0
         );
     }
@@ -3063,7 +3063,7 @@ fn c2_21_model_color_spaces_ciede2000_theme_wcag_and_style_cascade() {
 
 #[test]
 fn c2_22_model_diff_patch_roundtrip_moves_granular_runs_and_tables() {
-    use hwp2x::model::diff_patch::{
+    use crate::model::diff_patch::{
         PatchError, PatchOp, apply_patch, diff_documents, document_revision_hash,
         documents_structurally_equal, invert_patch,
     };
@@ -3125,7 +3125,7 @@ fn c2_22_model_diff_patch_roundtrip_moves_granular_runs_and_tables() {
 
 #[test]
 fn c2_23_model_three_way_merge_conflicts_and_h2mp_rfc6902_codecs() {
-    use hwp2x::model::diff_patch::{
+    use crate::model::diff_patch::{
         ConflictKind, ConflictPolicy, H2MP_MAGIC, PatchError, Rfc6902Op, apply_patch, decode_h2mp,
         decode_json_patch, diff_documents, documents_structurally_equal, encode_h2mp,
         encode_json_patch, format_unified_diff, merge_documents_with_policy, peek_h2mp_header,
@@ -3222,7 +3222,7 @@ fn c2_23_model_three_way_merge_conflicts_and_h2mp_rfc6902_codecs() {
 
 #[test]
 fn c2_24_model_ast_canonicalizer_dedup_prune_and_nfc_idempotence() {
-    use hwp2x::model::diff_patch::{
+    use crate::model::diff_patch::{
         CanonicalizeConfig, canonicalize_document, canonicalize_document_with_config,
         normalize_nfc, verify_semantic_equivalence,
     };
@@ -3301,13 +3301,13 @@ fn c2_24_model_ast_canonicalizer_dedup_prune_and_nfc_idempotence() {
 
 #[test]
 fn c2_25_serializer_patch_surgical_hwpx_hwp5_encrypted_and_matrix() {
-    use hwp2x::parser::hwp5::parse_hwp5_with_password;
-    use hwp2x::parser::hwpx::parse_hwpx_with_password;
-    use hwp2x::parser::parse_bytes;
-    use hwp2x::serializer::SerializeFormat;
-    use hwp2x::serializer::hwp5::{Hwp5SerializeOptions, serialize_hwp5_lossless};
-    use hwp2x::serializer::hwpx::{HwpxSerializeOptions, serialize_hwpx_lossless};
-    use hwp2x::serializer::patch::{
+    use crate::parser::hwp5::parse_hwp5_with_password;
+    use crate::parser::hwpx::parse_hwpx_with_password;
+    use crate::parser::parse_bytes;
+    use crate::serializer::SerializeFormat;
+    use crate::serializer::hwp5::{Hwp5SerializeOptions, serialize_hwp5_lossless};
+    use crate::serializer::hwpx::{HwpxSerializeOptions, serialize_hwpx_lossless};
+    use crate::serializer::patch::{
         CipherAlgorithm, EncryptOptions, Hwp5BinDataPatch, Hwp5PatchPlan, HwpxMetadataPatch,
         HwpxPatchPlan, KdfHash, analyze_content_loss, build_encoder_matrix_document,
         check_hwpx_package, patch_hwp5_with_plan, patch_hwpx_in_place, serialize_hwp5_encrypted,
@@ -3428,8 +3428,8 @@ fn c2_25_serializer_patch_surgical_hwpx_hwp5_encrypted_and_matrix() {
 
 #[test]
 fn c2_26_serializer_pro_h2ast_streaming_zip64_record_builder_and_bundle() {
-    use hwp2x::serializer::hwp5::tags;
-    use hwp2x::serializer::pro::{
+    use crate::serializer::hwp5::tags;
+    use crate::serializer::pro::{
         BUNDLE_MIMETYPE, BundleOptions, H2AST_MAGIC, H2astOptions, Hwp5RecordBuilder,
         StreamingZipOptions, StreamingZipWriter, ZipCompression, decode_ast_binary,
         encode_ast_binary, encode_ast_binary_with_options, export_document_bundle_with_report,
@@ -3539,8 +3539,8 @@ fn c2_26_serializer_pro_h2ast_streaming_zip64_record_builder_and_bundle() {
 
 #[test]
 fn c2_27_serializer_office_pro_ksx6101_canonical_h2dp_and_cross_format_matrix() {
-    use hwp2x::serializer::hwpx::serialize_hwpx;
-    use hwp2x::serializer::office_pro::{
+    use crate::serializer::hwpx::serialize_hwpx;
+    use crate::serializer::office_pro::{
         CanonicalizeOptions, DeltaPatchOptions, H2DP_MAGIC, RoundtripFormat, SchemaViolationCode,
         apply_delta_patch, apply_delta_patch_in_place, canonical_document_hash,
         canonicalize_to_hwp5, canonicalize_to_hwpx_with_options, compute_delta_patch,
@@ -3635,18 +3635,18 @@ fn c2_27_serializer_office_pro_ksx6101_canonical_h2dp_and_cross_format_matrix() 
 
 #[test]
 fn c2_28_serializer_crypto_pro_and_archive_pro_end_to_end() {
-    use hwp2x::serializer::archive_pro::{
+    use crate::serializer::archive_pro::{
         ArchiveContainerKind, ArchiveOutputKind, ArchiveProEngine, CompressionProfile,
         repack_png_lossless, verify_reproducible_hwpx, xxhash32,
     };
-    use hwp2x::serializer::crypto_pro::{
+    use crate::serializer::crypto_pro::{
         AeadAlgorithm, EnvelopeSealOptions, H2SE_MAGIC, PackageKind, PackageSealOptions,
         SealMacAlgorithm, SealedPackageEnvelope, aes256_gcm_open, aes256_gcm_seal,
         canonicalize_xml_exc_c14n, chacha20_poly1305_open, chacha20_poly1305_seal, hex_encode,
         hkdf_sha512, hmac_sha512, open_envelope_aead, seal_envelope_aead, seal_package_hmac,
         sha384, sha512, verify_hmac_sha512, verify_package_seal,
     };
-    use hwp2x::serializer::{serialize_hwp5, serialize_hwpx};
+    use crate::serializer::{serialize_hwp5, serialize_hwpx};
 
     // 1. Crypto primitives: SHA-384/512, HMAC, HKDF, AES-256-GCM, ChaCha20-Poly1305, Exc-C14N
     assert_eq!(
@@ -3854,14 +3854,14 @@ fn c2_28_serializer_crypto_pro_and_archive_pro_end_to_end() {
 
 #[test]
 fn c2_29_interop_all_five_formats_and_parser_compat_streaming_quirks() {
-    use hwp2x::interop::{
+    use crate::interop::{
         EpubOptions, LatexOptions, export_docx, export_epub, export_latex, export_odt, export_rtf,
         parse_docx, parse_odt, parse_rtf,
     };
-    use hwp2x::parser::compat::{
+    use crate::parser::compat::{
         DetectedFormat, HancomEra, StreamingReader, fingerprint_bytes, normalize_document_quirks,
     };
-    use hwp2x::serializer::{serialize_hml, serialize_hwp5, serialize_hwpx};
+    use crate::serializer::{serialize_hml, serialize_hwp5, serialize_hwpx};
 
     let demo = Document::sample_demo();
 
@@ -3975,13 +3975,13 @@ fn c2_29_interop_all_five_formats_and_parser_compat_streaming_quirks() {
 
 #[test]
 fn c2_30_parser_binary_pro_and_forensics_pro_security_carving_johab() {
-    use hwp2x::parser::binary_pro::{
+    use crate::parser::binary_pro::{
         BitOrder, BitReader, BitWriter, CP_CP949, CP_UTF16LE, CanonicalHuffmanTable, Hwp2Version,
         PropertySetStream, decode_cp949, decode_uleb128, encode_cp949, encode_hwp2_legacy,
         encode_hwp15_kssm, encode_uleb128, parse_hwp2_legacy_detailed, utf8_to_utf16le_fast,
         utf16le_to_utf8_fast,
     };
-    use hwp2x::parser::forensics_pro::{
+    use crate::parser::forensics_pro::{
         DetectedContainerKind, FindingCategory, ForensicsConfig, ForensicsVerdict,
         ParserForensicsEngine, RiskSeverity, bounded_inflate_deflate, decode_kssm_johab_bytes,
         encode_johab_char, encode_kssm_johab_bytes, extract_legacy_hwp_text,
@@ -4116,11 +4116,11 @@ fn c2_30_parser_binary_pro_and_forensics_pro_security_carving_johab() {
 
 #[test]
 fn c2_31_emf_pro_and_codecs_svg_rop3_regions_eps_dxf_pdf_opt_cache() {
-    use hwp2x::emf::codecs::{
+    use crate::emf::codecs::{
         DxfImportOptions, MetaOptConfig, OutlineCache, douglas_peucker,
         optimize_scene_vector_geometry, parse_dxf_with_options, pdf_stream_to_scene,
     };
-    use hwp2x::emf::pro::{
+    use crate::emf::pro::{
         GdiRegion, ROP3_SRCCOPY, ROP3_SRCINVERT, RegionComplexity, RegionRect, apply_rop3_buffer,
         build_dos_eps, eval_rop3_u64, import_eps_bytes, import_svg_str, parse_svg_path_d,
     };
@@ -4220,13 +4220,13 @@ fn c2_31_emf_pro_and_codecs_svg_rop3_regions_eps_dxf_pdf_opt_cache() {
 
 #[test]
 fn c2_32_ooxml_chart_pro_render_pro_and_validator_pro_auto_fix_gov_audit() {
-    use hwp2x::ooxml_chart::pro::{
+    use crate::ooxml_chart::pro::{
         BinWidthRule, Camera3D, Face3D, FunnelConfig, FunnelStage, HierarchyNode, HistogramConfig,
         Scene3D, SparklineKind, SparklineSpec, SunburstConfig, TreemapConfig, Vec3,
         WaterfallConfig, WaterfallItem, render_funnel, render_histogram, render_sparkline_svg,
         render_sunburst, render_treemap, render_waterfall,
     };
-    use hwp2x::ooxml_chart::render_pro::{
+    use crate::ooxml_chart::render_pro::{
         CalendarDate, ChartRenderPro, ChartRenderProConfig, ComboAxisAssignment, ComboChartSpec,
         ComboSeriesSpec, DateLabelFormat, DualAxisSyncConfig, DualAxisSyncMode,
         ErrorBarComputationMode, ErrorBarProSpec, LogBase, LogTickConfig, NumberFormatStyle,
@@ -4235,8 +4235,8 @@ fn c2_32_ooxml_chart_pro_render_pro_and_validator_pro_auto_fix_gov_audit() {
         solve_datetime_ticks, solve_log_ticks, solve_pie_callouts, solve_wilkinson_ticks,
         synchronize_dual_axes,
     };
-    use hwp2x::ooxml_chart::theme::ChartTheme;
-    use hwp2x::validator::pro::{
+    use crate::ooxml_chart::theme::ChartTheme;
+    use crate::validator::pro::{
         AutoFixOptions, FontLicenseTier, KoreanGovConfig, audit_document_font_licenses,
         auto_fix_document, classify_font_license, run_pro_audit, validate_korean_gov_rules,
     };
@@ -4516,7 +4516,7 @@ fn c2_32_ooxml_chart_pro_render_pro_and_validator_pro_auto_fix_gov_audit() {
 
 #[test]
 fn c2_33_editor_pro_merged_cell_closure_and_smart_editing() {
-    use hwp2x::document_core::editor::{
+    use crate::document_core::editor::{
         EditorPosition, EditorSelection, EditorSession, NodePath, expand_cell_range_for_spans,
     };
 
@@ -4581,7 +4581,7 @@ fn c2_33_editor_pro_merged_cell_closure_and_smart_editing() {
 
 #[test]
 fn c2_34_query_opt_roaring_chunk_boundaries_set_algebra_and_serde() {
-    use hwp2x::document_core::query_opt::RoaringBitSet;
+    use crate::document_core::query_opt::RoaringBitSet;
 
     let mut bs = RoaringBitSet::from_range(65_530..=65_542);
     assert_eq!(bs.chunk_count(), 2);
@@ -4615,7 +4615,7 @@ fn c2_34_query_opt_roaring_chunk_boundaries_set_algebra_and_serde() {
 
 #[test]
 fn c2_35_corpus_bm25f_field_weight_ranking_and_tie_break_modes() {
-    use hwp2x::document_core::query_opt::corpus::{
+    use crate::document_core::query_opt::corpus::{
         Bm25fConfig, CorpusDocId, CorpusDocInput, CorpusField, CorpusIndex, CorpusSearchRequest,
         TieBreakMode,
     };
@@ -4729,9 +4729,9 @@ fn c2_35_corpus_bm25f_field_weight_ranking_and_tie_break_modes() {
 
 #[test]
 fn c2_36_dx_template_conditional_table_row_diagnostics_and_autosave() {
-    use hwp2x::dx::diagnostics::DiagnosticCode;
-    use hwp2x::dx::prelude::*;
-    use hwp2x::dx::template::shift_formula_string;
+    use crate::dx::diagnostics::DiagnosticCode;
+    use crate::dx::prelude::*;
+    use crate::dx::template::shift_formula_string;
 
     // 1. Absolute cell lock in formula shifting + table-row {{#if}} removal/retention
     assert_eq!(
@@ -4818,7 +4818,7 @@ fn c2_36_dx_template_conditional_table_row_diagnostics_and_autosave() {
 
 #[test]
 fn c2_37_collab_five_replica_chaos_sync_and_ot_document_core_roundtrip() {
-    use hwp2x::document_core::collab::{
+    use crate::document_core::collab::{
         CrdtText, DocOp, OtDocument, ReplicaId, StateVector, apply_text_update,
         encode_text_state_as_update,
     };
@@ -4868,7 +4868,7 @@ fn c2_37_collab_five_replica_chaos_sync_and_ot_document_core_roundtrip() {
 
 #[test]
 fn c2_38_workflow_selective_review_by_author_id_and_strict_dlp_track_changes() {
-    use hwp2x::document_core::workflow::{
+    use crate::document_core::workflow::{
         DlpGateKind, DlpPolicy, DlpVerdict, accept_all, accept_by_author, accept_by_id,
         evaluate_dlp, generate_redline_document, list_changes, reject_by_author, reject_by_id,
     };
@@ -4922,7 +4922,7 @@ fn c2_38_workflow_selective_review_by_author_id_and_strict_dlp_track_changes() {
 
 #[test]
 fn c2_39_storage_piece_table_prng_oracle_and_wal_uleb128_vectors() {
-    use hwp2x::document_core::storage::{PieceTable, WalError, decode_uleb128, encode_uleb128};
+    use crate::document_core::storage::{PieceTable, WalError, decode_uleb128, encode_uleb128};
 
     // 1. Deterministic 300-op PRNG oracle on PieceTable with multi-chunk Korean & emoji
     let mut seed: u64 = 0xCAFE_BABE_1234_5678;
@@ -4978,7 +4978,7 @@ fn c2_39_storage_piece_table_prng_oracle_and_wal_uleb128_vectors() {
 
 #[test]
 fn c2_40_forms_tab_order_focus_cycle_and_invalid_korean_id_rejection() {
-    use hwp2x::document_core::forms::{FormRuntime, FormSchema, ValidationRule};
+    use crate::document_core::forms::{FormRuntime, FormSchema, ValidationRule};
 
     let mut rt = FormRuntime::new();
     let make_edit = |name: &str, order: &str, enabled: bool, tab_stop: bool| {
@@ -5022,7 +5022,7 @@ fn c2_40_forms_tab_order_focus_cycle_and_invalid_korean_id_rejection() {
 
 #[test]
 fn c2_41_scripting_vm_error_spans_cyclic_array_and_stdlib() {
-    use hwp2x::document_core::scripting::{ScriptError, VmLimits, compile, run_script_standalone};
+    use crate::document_core::scripting::{ScriptError, VmLimits, compile, run_script_standalone};
 
     // Exact line/col error spans
     let syn_err = compile("let a = 1;\nlet b = \"unterminated").unwrap_err();
@@ -5073,7 +5073,7 @@ fn c2_41_scripting_vm_error_spans_cyclic_array_and_stdlib() {
 
 #[test]
 fn c2_42_tables_pro_cond_format_topn_stop_if_true_and_csv_errors() {
-    use hwp2x::document_core::tables_pro::{
+    use crate::document_core::tables_pro::{
         CellRange, CellStyleOverride, ColorScale2, ConditionalFormatKind, ConditionalFormatRule,
         CsvOptions, HighlightCondition, HighlightRule, IconGlyph, IconSetKind, IconSetRule,
         evaluate_conditional_formatting, parse_csv,
@@ -5128,11 +5128,11 @@ fn c2_42_tables_pro_cond_format_topn_stop_if_true_and_csv_errors() {
 
 #[test]
 fn c2_43_rag_cross_module_hwpx_roundtrip_to_outline_chunk_and_ground() {
-    use hwp2x::document_core::rag::{
+    use crate::document_core::rag::{
         ChunkOptions, build_citation_table, build_outline_tree, chunk_document, ground_chunk,
     };
-    use hwp2x::parser::parse_bytes;
-    use hwp2x::serializer::serialize_hwpx;
+    use crate::parser::parse_bytes;
+    use crate::serializer::serialize_hwpx;
 
     let doc = DocumentBuilder::new()
         .title("순수 Rust RAG 파이프라인")
@@ -5162,7 +5162,7 @@ fn c2_43_rag_cross_module_hwpx_roundtrip_to_outline_chunk_and_ground() {
 
 #[test]
 fn c2_44_model_rich_border_fill_char_para_errata_and_19_number_formats() {
-    use hwp2x::model::{
+    use crate::model::{
         BorderLineStyle, BreakNonLatinWord, CenterLineKind, DiagonalShape, DiagonalSpec,
         HatchStyle, ImageFillMode, NumberFormat, RichBorderFill, RichNumberingDef,
     };
@@ -5232,7 +5232,7 @@ fn c2_44_model_rich_border_fill_char_para_errata_and_19_number_formats() {
 
 #[test]
 fn c2_45_serializer_archive_pro_lz4_hc_xml_norm_and_bmp_slack() {
-    use hwp2x::serializer::archive_pro::{
+    use crate::serializer::archive_pro::{
         analyze_bmp_asset, lz4_compress_block_fast, lz4_compress_block_hc, lz4_decompress_block,
         normalize_hwpx_xml,
     };
@@ -5292,11 +5292,11 @@ fn c2_45_serializer_archive_pro_lz4_hc_xml_norm_and_bmp_slack() {
 
 #[test]
 fn c2_46_interop_cp949_11172_hangul_and_rich_merged_table_cross_office() {
-    use hwp2x::interop::{
+    use crate::interop::{
         EpubOptions, LatexOptions, export_docx, export_epub, export_latex, export_odt, export_rtf,
         parse_docx, parse_odt, parse_rtf,
     };
-    use hwp2x::parser::binary_pro::{decode_cp949, encode_cp949};
+    use crate::parser::binary_pro::{decode_cp949, encode_cp949};
 
     // 1. Exhaustive 11,172 modern Hangul syllables CP949 round-trip + legacy CP949 RTF parse
     let all_hangul: String = (0xAC00u32..=0xD7A3u32)
@@ -5405,14 +5405,14 @@ fn c2_46_interop_cp949_11172_hangul_and_rich_merged_table_cross_office() {
 
 #[test]
 fn c2_47_parser_compat_switch_eval_and_forensics_viewtext_privacy() {
-    use hwp2x::model::FileHeader;
-    use hwp2x::parser::compat::{CapabilityProfile, SwitchDecision, resolve_xml_switches};
-    use hwp2x::parser::forensics_pro::{
+    use crate::model::FileHeader;
+    use crate::parser::compat::{CapabilityProfile, SwitchDecision, resolve_xml_switches};
+    use crate::parser::forensics_pro::{
         EncryptVersionKind, ForensicsConfig, LicenseFlags, PrivacyLeakKind, audit_privacy_leaks,
         decode_hwp5_file_header, inspect_viewtext_envelope, is_valid_korean_rrn,
     };
-    use hwp2x::parser::hwp5::crypto::encrypt_distribution_stream;
-    use hwp2x::parser::hwp5::header::{FILE_HEADER_LEN, HWP5_SIGNATURE};
+    use crate::parser::hwp5::crypto::encrypt_distribution_stream;
+    use crate::parser::hwp5::header::{FILE_HEADER_LEN, HWP5_SIGNATURE};
 
     // 1. KS X 6101 <hp:switch> capability evaluation across full vs legacy vs partial profiles
     let switch_xml = r#"<hp:p xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core">
@@ -5500,18 +5500,18 @@ fn c2_47_parser_compat_switch_eval_and_forensics_viewtext_privacy() {
 
 #[test]
 fn c2_48_cross_domain_end_to_end_template_script_autofix_seal_forensics_corpus() {
-    use hwp2x::document_core::query_opt::corpus::CorpusIndex;
-    use hwp2x::document_core::scripting::{VmLimits, run_script_transaction};
-    use hwp2x::dx::prelude::*;
-    use hwp2x::parser::forensics_pro::{DetectedContainerKind, ParserForensicsEngine};
-    use hwp2x::parser::parse_bytes;
-    use hwp2x::serializer::archive_pro::{ArchiveProEngine, CompressionProfile};
-    use hwp2x::serializer::crypto_pro::{
+    use crate::document_core::query_opt::corpus::CorpusIndex;
+    use crate::document_core::scripting::{VmLimits, run_script_transaction};
+    use crate::dx::prelude::*;
+    use crate::parser::forensics_pro::{DetectedContainerKind, ParserForensicsEngine};
+    use crate::parser::parse_bytes;
+    use crate::serializer::archive_pro::{ArchiveProEngine, CompressionProfile};
+    use crate::serializer::crypto_pro::{
         AeadAlgorithm, EnvelopeSealOptions, PackageSealOptions, SealMacAlgorithm,
         open_envelope_aead, seal_envelope_aead, seal_package_hmac, verify_package_seal,
     };
-    use hwp2x::serializer::office_pro::validate_hwpx_schema;
-    use hwp2x::validator::pro::{AutoFixOptions, auto_fix_document};
+    use crate::serializer::office_pro::validate_hwpx_schema;
+    use crate::validator::pro::{AutoFixOptions, auto_fix_document};
 
     // 1. Author template via HwpDoc DX builder & bind variables
     let mut doc = HwpDoc::builder()

@@ -3,11 +3,16 @@
 //! 100% deterministic and WASM-safe (zero `SystemTime::now()` / `Instant::now()` calls, fixed
 //! DOS epoch `1980-01-01 00:00:00` for all ZIP-packaged formats).
 
-pub mod docx;
-pub mod epub;
-pub mod latex_doc;
-pub mod odt;
-pub mod rtf;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod docx;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod epub;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod latex_doc;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod odt;
+#[allow(dead_code, unused_imports)]
+pub(crate) mod rtf;
 
 #[cfg(test)]
 mod tests;

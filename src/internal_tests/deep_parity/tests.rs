@@ -1,23 +1,23 @@
-use hwp2x::document_core::{
+use crate::document_core::{
     DiffKind, DocumentBuilder, DocumentCore, EditCommand, ParagraphStyle, QueryExpr,
     diff_documents, run_linear_scan,
 };
-use hwp2x::error::{DiagnosticContext, Hwp2xError, Hwp2xResultExt};
-use hwp2x::model::{
+use crate::error::{DiagnosticContext, Hwp2xError, Hwp2xResultExt};
+use crate::model::{
     Alignment, ApplyPageTarget, BinDataItem, BorderEdge, BorderFill, BorderLineKind, CharShape,
     ColumnDef, Document, FootnoteObject, HeaderFooter, HeadingKind, InlineControl, LineSeg,
     MasterPage, Paragraph, PictureObject, Run, ShapeKind, ShapeObject, Table, TablePageBreak,
     TextBoxObject, TextWrapMode, UnderlineKind, VerticalAlign, VerticalTextMode,
 };
-use hwp2x::paint::{self, PaintOp};
-use hwp2x::parser;
-use hwp2x::parser::hwp5::record::{
+use crate::paint::{self, PaintOp};
+use crate::parser;
+use crate::parser::hwp5::record::{
     CharShapeAttrBits, ParaShapeAttrBits, RecordCursor, encode_utf16le, find_next_ctrl_u16,
     find_next_ctrl_utf16le_bytes, write_record,
 };
-use hwp2x::renderer::{equation, font_metrics, layout, pdf};
-use hwp2x::serializer;
-use hwp2x::units::{ColorRef, HwpUnit};
+use crate::renderer::{equation, font_metrics, layout, pdf};
+use crate::serializer;
+use crate::units::{ColorRef, HwpUnit};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -766,7 +766,7 @@ fn query_optimizer_stress_500_paragraphs_selectivity_and_linear_equivalence() {
     for q in &queries {
         let indexed = core.run_query(q).hits;
         let linear = run_linear_scan(core.document(), q);
-        let norm = |hits: &[hwp2x::SearchHit]| -> Vec<_> {
+        let norm = |hits: &[crate::SearchHit]| -> Vec<_> {
             let mut v: Vec<_> = hits
                 .iter()
                 .map(|h| (h.section, h.paragraph, h.table_cell, h.snippet.clone()))
@@ -892,7 +892,7 @@ fn document_builder_diagnostics_and_structural_diff() {
     assert!(diff.total_changes() >= 4);
 
     // DiagnosticContext + Hwp2xResultExt formatting check
-    let res: hwp2x::Result<()> = Err(Hwp2xError::InvalidFormat("corrupt header".into()))
+    let res: crate::Result<()> = Err(Hwp2xError::InvalidFormat("corrupt header".into()))
         .with_diagnostic(
             DiagnosticContext::new()
                 .with_file("sample.hwp")
@@ -926,11 +926,11 @@ fn wave2_strikeout_3d_placeholder_and_bounded_deflate_guard() {
 
     // Bounded deflate guard rejects payloads exceeding max_bytes.
     let payload = vec![b'A'; 4096];
-    let compressed = hwp2x::parser::hwp5::record::compress_stream(&payload).expect("compress");
-    let ok = hwp2x::parser::hwp5::record::decompress_stream_bounded(&compressed, 8192)
+    let compressed = crate::parser::hwp5::record::compress_stream(&payload).expect("compress");
+    let ok = crate::parser::hwp5::record::decompress_stream_bounded(&compressed, 8192)
         .expect("within cap");
     assert_eq!(ok.len(), 4096);
-    let err = hwp2x::parser::hwp5::record::decompress_stream_bounded(&compressed, 512)
+    let err = crate::parser::hwp5::record::decompress_stream_bounded(&compressed, 512)
         .expect_err("must reject payload over 512-byte cap");
     assert_eq!(err.exit_code(), 4);
 }
@@ -971,7 +971,7 @@ fn wave2_hwpx_inverted_landscape_and_hwp5_hwpx_1to1_paragraph_index_parity() {
 fn wave2_lenient_cfb_reads_valid_and_truncated_hwp5_container() {
     let sample = Document::sample_demo();
     let bytes = serializer::serialize_hwp5(&sample).expect("serialize hwp5");
-    let cfb = hwp2x::parser::hwp5::lenient_cfb::LenientCfb::parse(&bytes)
+    let cfb = crate::parser::hwp5::lenient_cfb::LenientCfb::parse(&bytes)
         .expect("LenientCfb parses valid HWP5");
     assert!(cfb.read_stream("/FileHeader").is_some());
     assert!(cfb.read_stream("/DocInfo").is_some());
@@ -979,15 +979,15 @@ fn wave2_lenient_cfb_reads_valid_and_truncated_hwp5_container() {
 
     // Truncate final 200 bytes (simulating a slightly truncated real-world Hancom file)
     let truncated = &bytes[..bytes.len().saturating_sub(200)];
-    let cfb_trunc = hwp2x::parser::hwp5::lenient_cfb::LenientCfb::parse(truncated)
+    let cfb_trunc = crate::parser::hwp5::lenient_cfb::LenientCfb::parse(truncated)
         .expect("LenientCfb survives truncated tail without panic");
     assert!(cfb_trunc.read_stream("/FileHeader").is_some());
 }
 
 #[test]
 fn wave2_print_vs_screen_clickhere_suppression_and_exact_tab_align() {
-    use hwp2x::model::{FieldControl, FieldKind, TabAlign, TabDef, TabStop};
-    use hwp2x::renderer::{layout::RenderProfile, svg};
+    use crate::model::{FieldControl, FieldKind, TabAlign, TabDef, TabStop};
+    use crate::renderer::{layout::RenderProfile, svg};
 
     let mut doc = Document::new_blank();
     doc.doc_info.tab_defs.push(TabDef {
@@ -1052,7 +1052,7 @@ fn wave2_print_vs_screen_clickhere_suppression_and_exact_tab_align() {
 
 #[test]
 fn wave2_security_inspect_redact_sanitize_and_exit_codes() {
-    use hwp2x::document_core::SanitizeOptions;
+    use crate::document_core::SanitizeOptions;
 
     let mut core = DocumentBuilder::new()
         .title("기밀 보고서")

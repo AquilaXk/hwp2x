@@ -6,20 +6,20 @@
 //! 3. Equation Script v6.0 & Drawing Shapes (`renderer::equation`, `renderer::shapes`)
 //! 4. Deep Pagination & Paint IR v2 Backends (`renderer::pagination`, `paint`, `svg`, `png`, `pdf`, `html_export`)
 
-use hwp2x::model::fills::{
+use crate::model::fills::{
     BorderLineStyle, CenterLineKind, DiagonalShape, DiagonalSpec, FillBrush, GradientFill,
     GradientKind, HatchStyle as ModelHatchStyle, ImageEffect, ImageFill, ImageFillMode,
     RichBorderEdge, RichBorderFill, SolidFill,
 };
-use hwp2x::model::shapes::{
+use crate::model::shapes::{
     ArrowSize, ArrowSpec, ArrowStyle, CaptionSide, CheckState, CommonObjAttr, ContainerShape,
     CurveSegmentType, CurveShape, DrawingGeometry, FormControlKind, FormObject, HorzObjAlign,
     HorzRelTo, PolygonShape, RectShape, RichShapeObject, ScrollBarOrientation, ShapeBorderLine,
     ShapeComponentAttr, ShapeShadow, ShapeShadowType, TextArtAlign, TextArtShape, TextArtShapeType,
     TextFlowSide, VertObjAlign, VertRelTo,
 };
-use hwp2x::model::table::{CellBreakMode, CellRotation, RichTable, RichTableCell};
-use hwp2x::model::{
+use crate::model::table::{CellBreakMode, CellRotation, RichTable, RichTableCell};
+use crate::model::{
     Alignment, ApplyPageTarget, BinDataItem, BookmarkControl, BreakLatinWord, BreakNonLatinWord,
     CharOverlap, CharOverlapBorder, CharShape, ColDef, ColumnDirection, ColumnType, DocInfo,
     DocInfoExt, Document, DocumentLossless, EndnoteShape, EquationObject, FieldControl, FieldKind,
@@ -33,30 +33,30 @@ use hwp2x::model::{
     TrackChangeKind, TrackChangeMarker, TrackChangeMarkerKind, TrackChangeViewMode, UnderlineKind,
     VerticalTextMode, WatermarkSpec,
 };
-use hwp2x::paint::{
+use crate::paint::{
     BorderLineStyle as PaintBorderStyle, EmbossMode, LayerNode, LinkTarget, PaintBrush, PaintColor,
     PaintCommand, PaintOp, PaintPlane, PaintValidator, PathVerb, ReplayPlane, ResourceArena,
     SemanticRole, TextShadowKind, UnderlinePosition,
 };
-use hwp2x::parser;
-use hwp2x::renderer::equation::{
+use crate::parser;
+use crate::renderer::equation::{
     BenzeneStyle, EqDecoration, EqFontStyle, MatrixKind, PhantomKind, layout_equation,
     layout_equation_to_commands, layout_equation_to_layer, parse_equation,
 };
-use hwp2x::renderer::float_placement::{
+use crate::renderer::float_placement::{
     AnchorContext, CaptionSpec, ContourPolygon, FloatBox, FloatExclusionField, FloatMargins,
     FloatPlacementEngine, FloatPlacementRequest, FloatWrapMode, compute_caption_layout,
     rects_overlap, resolve_float_rect, resolve_horz_align, union_rects,
 };
-use hwp2x::renderer::font_env::{FontCategory, FontEnvironment};
-use hwp2x::renderer::html_export::{
+use crate::renderer::font_env::{FontCategory, FontEnvironment};
+use crate::renderer::html_export::{
     FixedHtmlOptions, SemanticHtmlOptions, render_document_lossless_to_semantic_html,
     render_document_to_semantic_html, render_paint_document_to_fixed_html,
 };
-use hwp2x::renderer::layout::{
+use crate::renderer::layout::{
     RenderProfile, layout_document_to_paint_document, layout_lossless_to_paint_document,
 };
-use hwp2x::renderer::pagination::{
+use crate::renderer::pagination::{
     BodyLineNoteRef, ColumnBandItem, ColumnGeometry, EndnoteCollector, LineNumberState,
     MeasuredNote, MeasuredNoteLine, MemoCalloutInput, NoteCounterState, TRACK_CHANGE_ALL_MARKUP,
     TrackedSegmentKind, compute_page_border_and_fill_rects, converge_page_footnotes,
@@ -68,23 +68,23 @@ use hwp2x::renderer::pagination::{
     select_footer_for_page, select_header_for_page, select_master_pages_for_page,
     should_suppress_clickhere_field,
 };
-use hwp2x::renderer::pdf::{PdfRenderOptions, render_paint_document_to_pdf};
-use hwp2x::renderer::png::render_paint_document_to_pngs;
-use hwp2x::renderer::shapes::arrows::{
+use crate::renderer::pdf::{PdfRenderOptions, render_paint_document_to_pdf};
+use crate::renderer::png::render_paint_document_to_pngs;
+use crate::renderer::shapes::arrows::{
     arrow_dimensions, build_arrow_commands, compute_arrow_trim_px, trim_line_segment,
 };
-use hwp2x::renderer::shapes::forms::{FormTypography, render_form_object};
-use hwp2x::renderer::shapes::textart::{TextArtWarp, warp_point};
-use hwp2x::renderer::shapes::{ShapeRenderContext, render_shape, render_shape_to_commands};
-use hwp2x::renderer::svg::render_paint_document_to_svg;
-use hwp2x::renderer::table_layout::{
+use crate::renderer::shapes::forms::{FormTypography, render_form_object};
+use crate::renderer::shapes::textart::{TextArtWarp, warp_point};
+use crate::renderer::shapes::{ShapeRenderContext, render_shape, render_shape_to_commands};
+use crate::renderer::svg::render_paint_document_to_svg;
+use crate::renderer::table_layout::{
     CellContentMetrics, CellLineSlice, CellPadding, ColumnSizingMode, IrregularCellInput,
     MAX_NESTED_TABLE_DEPTH, ResolvedImageFillAsset, RowHeightDistribution, SplitConfig,
     TableDepthError, TableGrid, apply_hwp5_alpha, border_style_priority, build_gradient_brush,
     compute_cell_text_box, emit_border_edge_commands, emit_cell_diagonals, emit_fill_brush,
     emit_table_fills, layout_table, position_table, resolve_shared_edge, split_table_across_pages,
 };
-use hwp2x::renderer::typeset::{
+use crate::renderer::typeset::{
     BidiDirection, DecoratedRunGeometry, HANCOM_PRINT_QUANTUM_PX, KinsokuRules, LineBreakKind,
     TabSegmentInput, TypesetContext, VerticalGlyphOrientation, VerticalLayoutConfig,
     VerticalSegment, apply_condense_to_clusters, apply_line_alignment, break_into_lines,
@@ -94,7 +94,7 @@ use hwp2x::renderer::typeset::{
     model_to_paint_border_style, resolve_bidi_runs, resolve_script_style, shape_text_run,
     solve_char_overlap, solve_ruby_layout, solve_tab_stop, vertical_punctuation_substitute,
 };
-use hwp2x::units::{ColorRef, HwpUnit, Margins, RectPx};
+use crate::units::{ColorRef, HwpUnit, Margins, RectPx};
 use std::path::PathBuf;
 
 // ── Shared Helpers ────────────────────────────────────────────────────────────
@@ -1186,7 +1186,7 @@ fn typeset_symmark_character_decorations_and_char_overlap() {
             ..Default::default()
         };
         let dec = build_text_decorations(&cs, &geom);
-        assert_ne!(dec.outline, hwp2x::paint::TextOutlineStyle::None);
+        assert_ne!(dec.outline, crate::paint::TextOutlineStyle::None);
         let stroke = build_outline_stroke_style(dec.outline, 16.0);
         assert!(stroke.width >= HANCOM_PRINT_QUANTUM_PX);
         let cmds = emit_decoration_commands(&cs, &geom);
@@ -2246,7 +2246,7 @@ fn equation_v6_advanced_constructs_and_layout_geometry() {
     let benz_alt = parse_equation("BENZENE { 1=OH & 4=CH_3 }");
     assert!(matches!(
         benz_alt,
-        hwp2x::renderer::equation::EqNode::Benzene {
+        crate::renderer::equation::EqNode::Benzene {
             style: BenzeneStyle::AlternatingBonds,
             ..
         }
@@ -2254,7 +2254,7 @@ fn equation_v6_advanced_constructs_and_layout_geometry() {
     let benz_circ = parse_equation("BENZENE { CIRCLE & 1=NO_2 & 3=Cl }");
     assert!(matches!(
         benz_circ,
-        hwp2x::renderer::equation::EqNode::Benzene {
+        crate::renderer::equation::EqNode::Benzene {
             style: BenzeneStyle::Circle,
             ..
         }
@@ -2273,7 +2273,7 @@ fn equation_v6_advanced_constructs_and_layout_geometry() {
     let lad = parse_equation("LADDER { 2 & 12 # & 6 }");
     assert!(matches!(
         lad,
-        hwp2x::renderer::equation::EqNode::Ladder {
+        crate::renderer::equation::EqNode::Ladder {
             synthetic: false,
             ..
         }
@@ -2281,7 +2281,7 @@ fn equation_v6_advanced_constructs_and_layout_geometry() {
     let slad = parse_equation("SLADDER { 1 & 2 & 3 # & 1 & 3 }");
     assert!(matches!(
         slad,
-        hwp2x::renderer::equation::EqNode::Ladder {
+        crate::renderer::equation::EqNode::Ladder {
             synthetic: true,
             ..
         }
@@ -2299,7 +2299,7 @@ fn equation_v6_advanced_constructs_and_layout_geometry() {
     let eqa = parse_equation("EQALIGN { x + y &= 1 # 2x - y &= 3 }");
     assert!(matches!(
         eqa,
-        hwp2x::renderer::equation::EqNode::Matrix {
+        crate::renderer::equation::EqNode::Matrix {
             kind: MatrixKind::EqAlign,
             ..
         }
@@ -2307,7 +2307,7 @@ fn equation_v6_advanced_constructs_and_layout_geometry() {
     let cases = parse_equation("CASES { x & \"if \" x >= 0 # -x & \"if \" x < 0 }");
     assert!(matches!(
         cases,
-        hwp2x::renderer::equation::EqNode::Matrix {
+        crate::renderer::equation::EqNode::Matrix {
             kind: MatrixKind::Cases,
             ..
         }
@@ -2319,7 +2319,7 @@ fn equation_v6_advanced_constructs_and_layout_geometry() {
     let binom = parse_equation("{ n CHOOSE k }");
     assert!(matches!(
         binom,
-        hwp2x::renderer::equation::EqNode::Binom(_, _)
+        crate::renderer::equation::EqNode::Binom(_, _)
     ));
     let binom_box = layout_equation("{ n CHOOSE k }", fs, black);
     let plain_n = layout_equation("n", fs, black);
@@ -2328,44 +2328,44 @@ fn equation_v6_advanced_constructs_and_layout_geometry() {
     // 5. LSUB / LSUP (isotope pre-scripts: postfix and prefix forms + left-of-base geometry)
     let iso = parse_equation("C LSUB {6} LSUP {12}");
     match &iso {
-        hwp2x::renderer::equation::EqNode::PreScript {
+        crate::renderer::equation::EqNode::PreScript {
             base,
             lsub: Some(sub_node),
             lsup: Some(sup_node),
         } => {
             assert_eq!(
                 base.as_ref(),
-                &hwp2x::renderer::equation::EqNode::Symbol("C".to_string())
+                &crate::renderer::equation::EqNode::Symbol("C".to_string())
             );
             assert_eq!(
                 sub_node.as_ref(),
-                &hwp2x::renderer::equation::EqNode::Symbol("6".to_string())
+                &crate::renderer::equation::EqNode::Symbol("6".to_string())
             );
             assert_eq!(
                 sup_node.as_ref(),
-                &hwp2x::renderer::equation::EqNode::Symbol("12".to_string())
+                &crate::renderer::equation::EqNode::Symbol("12".to_string())
             );
         }
         other => panic!("expected PreScript with both lsub and lsup, got {other:?}"),
     }
     let iso_prefix = parse_equation("LSUB {6} LSUP {12} C");
     match &iso_prefix {
-        hwp2x::renderer::equation::EqNode::PreScript {
+        crate::renderer::equation::EqNode::PreScript {
             base,
             lsub: Some(sub_node),
             lsup: Some(sup_node),
         } => {
             assert_eq!(
                 base.as_ref(),
-                &hwp2x::renderer::equation::EqNode::Symbol("C".to_string())
+                &crate::renderer::equation::EqNode::Symbol("C".to_string())
             );
             assert_eq!(
                 sub_node.as_ref(),
-                &hwp2x::renderer::equation::EqNode::Symbol("6".to_string())
+                &crate::renderer::equation::EqNode::Symbol("6".to_string())
             );
             assert_eq!(
                 sup_node.as_ref(),
-                &hwp2x::renderer::equation::EqNode::Symbol("12".to_string())
+                &crate::renderer::equation::EqNode::Symbol("12".to_string())
             );
         }
         other => panic!("expected prefix PreScript with both lsub and lsup, got {other:?}"),
@@ -2373,7 +2373,7 @@ fn equation_v6_advanced_constructs_and_layout_geometry() {
     let iso_lsup = parse_equation("C LSUP {12}");
     assert!(matches!(
         iso_lsup,
-        hwp2x::renderer::equation::EqNode::PreScript { lsup: Some(_), .. }
+        crate::renderer::equation::EqNode::PreScript { lsup: Some(_), .. }
     ));
     let iso_box = layout_equation("C LSUB {6} LSUP {12}", fs, black);
     let plain_c = layout_equation("C", fs, black);
@@ -2400,7 +2400,7 @@ fn equation_v6_advanced_constructs_and_layout_geometry() {
     let rel = parse_equation("REL { -> } { f } { g }");
     assert!(matches!(
         rel,
-        hwp2x::renderer::equation::EqNode::Rel {
+        crate::renderer::equation::EqNode::Rel {
             over: Some(_),
             under: Some(_),
             ..
@@ -2409,7 +2409,7 @@ fn equation_v6_advanced_constructs_and_layout_geometry() {
     let buildrel = parse_equation("BUILDREL { = } { def }");
     assert!(matches!(
         buildrel,
-        hwp2x::renderer::equation::EqNode::Rel {
+        crate::renderer::equation::EqNode::Rel {
             over: Some(_),
             under: None,
             ..
@@ -2447,7 +2447,7 @@ fn equation_v6_advanced_constructs_and_layout_geometry() {
     let vph = layout_equation("VPHANTOM { x + y }", fs, black);
     assert!(matches!(
         parse_equation("PHANTOM { x }"),
-        hwp2x::renderer::equation::EqNode::Phantom {
+        crate::renderer::equation::EqNode::Phantom {
             kind: PhantomKind::Full,
             ..
         }
@@ -2499,7 +2499,7 @@ fn equation_v6_all_decorations_font_styles_delimiters_and_dos_resilience() {
         let script = format!("{kw} {{ x }}");
         let ast = parse_equation(&script);
         assert!(
-            matches!(ast, hwp2x::renderer::equation::EqNode::Decorated { kind, .. } if kind == expected),
+            matches!(ast, crate::renderer::equation::EqNode::Decorated { kind, .. } if kind == expected),
             "keyword {kw} must parse to EqDecoration::{expected:?}, got {ast:?}"
         );
         let b = layout_equation(&script, fs, black);
@@ -2524,7 +2524,7 @@ fn equation_v6_all_decorations_font_styles_delimiters_and_dos_resilience() {
         let script = format!("{kw} {{ R }}");
         let ast = parse_equation(&script);
         assert!(
-            matches!(ast, hwp2x::renderer::equation::EqNode::Styled { style, .. } if style == expected),
+            matches!(ast, crate::renderer::equation::EqNode::Styled { style, .. } if style == expected),
             "font keyword {kw} must parse to EqFontStyle::{expected:?}"
         );
         let b = layout_equation(&script, fs, black);

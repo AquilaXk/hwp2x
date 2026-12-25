@@ -294,13 +294,15 @@ impl VectorPath {
         Self { verbs }
     }
 
-    pub fn from_path_cmds(cmds: &[PathCmd]) -> Self {
+    #[allow(dead_code)]
+    pub(crate) fn from_path_cmds(cmds: &[PathCmd]) -> Self {
         Self {
             verbs: cmds.iter().copied().map(PathVerb::from).collect(),
         }
     }
 
-    pub fn to_path_cmds(&self) -> Vec<PathCmd> {
+    #[allow(dead_code)]
+    pub(crate) fn to_path_cmds(&self) -> Vec<PathCmd> {
         self.verbs.iter().copied().map(PathCmd::from).collect()
     }
 

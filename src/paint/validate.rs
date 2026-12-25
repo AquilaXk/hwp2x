@@ -145,7 +145,8 @@ impl PaintValidator {
         Self::default()
     }
 
-    pub fn validate_v1_page(&self, tree: &PageLayerTree) -> PaintValidationReport {
+    #[allow(dead_code)]
+    pub(crate) fn validate_v1_page(&self, tree: &PageLayerTree) -> PaintValidationReport {
         validate_page_tree(tree)
     }
 
@@ -806,7 +807,8 @@ impl PaintValidator {
 
 /// Validate a legacy v1 [`PageLayerTree`] for finite coordinates, non-negative dimensions,
 /// gradient stop bounds, and balanced `ClipRectPush`/`ClipPop` stacks.
-pub fn validate_page_tree(tree: &PageLayerTree) -> PaintValidationReport {
+#[allow(dead_code)]
+pub(crate) fn validate_page_tree(tree: &PageLayerTree) -> PaintValidationReport {
     let mut report = PaintValidationReport::new();
     let pidx = Some(tree.page_index);
 
