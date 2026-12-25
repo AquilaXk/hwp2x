@@ -50,7 +50,7 @@ if ! cargo public-api --version >/dev/null 2>&1; then
   exit 1
 fi
 
-if ! rustup toolchain list | awk '{print $1}' | grep -Eq "^${TOOLCHAIN}(-|$)"; then
+if ! rustup toolchain list | awk -v tc="$TOOLCHAIN" '($1 == tc || index($1, tc "-") == 1) { found = 1 } END { exit(found ? 0 : 1) }'; then
   echo "ERROR: Required Rust nightly toolchain '${TOOLCHAIN}' is not installed." >&2
   echo "Install it with: rustup toolchain install ${TOOLCHAIN} --profile minimal" >&2
   exit 1

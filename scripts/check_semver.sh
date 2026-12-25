@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 CRATE_NAME="hwp2x"
-CRATES_INDEX_URL="https://index.crates.io/hw/p2/hwp2x"
+CRATES_INDEX_URL="${SEMVER_CRATES_INDEX_URL:-https://index.crates.io/hw/p2/hwp2x}"
 BASELINE_REV="${SEMVER_BASELINE_REV:-}"
 BASELINE_VERSION="${SEMVER_BASELINE_VERSION:-}"
 EXTRA_ARGS=()
@@ -97,15 +97,38 @@ if [[ -n "$BASELINE_REV" ]]; then
   exit 0
 fi
 
-# Tier 1: Published crates.io release (non-yanked)
-if [[ "${SEMVER_OFFLINE:-0}" != "1" ]] && command -v curl >/dev/null 2>&1; then
+# Tier 1: Published crates.io release (non-yanked) — Fail-Closed on network/HTTP errors
+if [[ "${SEMVER_OFFLINE:-0}" != "1" ]]; then
+  if ! command -v curl >/dev/null 2>&1; then
+    echo "ERROR: curl is required to query crates.io sparse index (${CRATES_INDEX_URL})." >&2
+    echo "Install curl or set SEMVER_OFFLINE=1 to skip crates.io lookup explicitly." >&2
+    exit 1
+  fi
   TMP_INDEX="$(mktemp)"
   trap 'rm -f "$TMP_INDEX"' EXIT
-  HTTP_CODE="$(curl -sSL --max-time 5 -o "$TMP_INDEX" -w '%{http_code}' "$CRATES_INDEX_URL" 2>/dev/null || echo "000")"
-  if [[ "$HTTP_CODE" == "200" ]] && grep -q '"yanked":false' "$TMP_INDEX"; then
-    run_check "crates.io latest published release for ${CRATE_NAME}"
-    exit 0
+  CURL_EXIT=0
+  HTTP_CODE="$(curl -sSL --max-time 5 -o "$TMP_INDEX" -w '%{http_code}' "$CRATES_INDEX_URL" 2>/dev/null)" || CURL_EXIT=$?
+  if [[ "$CURL_EXIT" -ne 0 ]]; then
+    echo "ERROR: Failed to query crates.io index (${CRATES_INDEX_URL}, curl exit ${CURL_EXIT})." >&2
+    echo "Refusing to silently fall back to a local baseline; retry or set SEMVER_OFFLINE=1." >&2
+    exit 1
   fi
+  case "$HTTP_CODE" in
+    200)
+      if grep -q '"yanked":false' "$TMP_INDEX"; then
+        run_check "crates.io latest published release for ${CRATE_NAME}"
+        exit 0
+      fi
+      ;;
+    404)
+      # Crate is not yet published on crates.io; fall through to git baseline tiers.
+      ;;
+    *)
+      echo "ERROR: Unexpected HTTP ${HTTP_CODE} from crates.io index (${CRATES_INDEX_URL})." >&2
+      echo "Refusing to silently fall back to a local baseline; retry or set SEMVER_OFFLINE=1." >&2
+      exit 1
+      ;;
+  esac
 fi
 
 # Tier 2: Latest v* git tag
