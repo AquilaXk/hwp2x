@@ -471,17 +471,275 @@ def collect_inherent_impls(
                 lines.append(f"pub type {item_path}::{mname}{at_def}")
 
 
+def emit_item(
+    item_id: str,
+    item_path: str,
+    crate_ident: str,
+    index: dict[str, Any],
+    visited: set[tuple[str, str]],
+    lines: list[str],
+) -> None:
+    visit_key = (item_id, item_path)
+    if visit_key in visited:
+        return
+    visited.add(visit_key)
+
+    child = index.get(item_id)
+    if not child:
+        return
+    if child.get("crate_id") != 0:
+        return
+    if is_doc_hidden(child.get("attrs")):
+        return
+
+    inner = child.get("inner") or {}
+    if not isinstance(inner, dict) or not inner:
+        return
+
+    if "module" in inner:
+        sub_mod = inner["module"]
+        if sub_mod.get("is_stripped"):
+            return
+        lines.append(f"pub mod {item_path}")
+        walk_module(item_id, item_path, crate_ident, index, visited, lines)
+        return
+
+    if "use" in inner or "import" in inner:
+        u = inner.get("use") or inner.get("import")
+        expand_use(u, item_path.rsplit("::", 1)[0], crate_ident, index, visited, lines)
+        return
+
+    if "struct" in inner:
+        s = inner["struct"]
+        ne = "#[non_exhaustive] " if is_non_exhaustive(child.get("attrs")) else ""
+        gen_str = format_generics(s.get("generics"))
+        where_str = format_where_predicates(s.get("generics"))
+        kind = s.get("kind")
+        if kind == "unit":
+            lines.append(f"{ne}pub struct {item_path}{gen_str}{where_str}")
+        elif isinstance(kind, dict) and "tuple" in kind:
+            parts: list[str] = []
+            for fid in kind["tuple"]:
+                if fid is None:
+                    parts.append("_")
+                    continue
+                fitem = index.get(str(fid))
+                if (
+                    fitem
+                    and fitem.get("visibility") == "public"
+                    and not is_doc_hidden(fitem.get("attrs"))
+                ):
+                    parts.append(f"pub {format_type(fitem['inner']['struct_field'])}")
+                else:
+                    parts.append("_")
+            lines.append(
+                f"{ne}pub struct {item_path}{gen_str}({', '.join(parts)}){where_str}"
+            )
+        elif isinstance(kind, dict) and "plain" in kind:
+            plain = kind["plain"]
+            priv_note = " /* private fields */" if plain.get("has_stripped_fields") else ""
+            lines.append(f"{ne}pub struct {item_path}{gen_str}{where_str}{priv_note}")
+            for fid in plain.get("fields", []):
+                fitem = index.get(str(fid))
+                if (
+                    fitem
+                    and fitem.get("visibility") == "public"
+                    and not is_doc_hidden(fitem.get("attrs"))
+                ):
+                    ft = format_type(fitem["inner"]["struct_field"])
+                    lines.append(f"pub field {item_path}::{fitem['name']}: {ft}")
+        else:
+            lines.append(f"{ne}pub struct {item_path}{gen_str}{where_str}")
+        collect_inherent_impls(item_path, s.get("impls", []), index, lines)
+        return
+
+    if "enum" in inner:
+        e = inner["enum"]
+        ne = "#[non_exhaustive] " if is_non_exhaustive(child.get("attrs")) else ""
+        gen_str = format_generics(e.get("generics"))
+        where_str = format_where_predicates(e.get("generics"))
+        lines.append(f"{ne}pub enum {item_path}{gen_str}{where_str}")
+        for vid in e.get("variants", []):
+            vitem = index.get(str(vid))
+            if not vitem or is_doc_hidden(vitem.get("attrs")):
+                continue
+            vne = "#[non_exhaustive] " if is_non_exhaustive(vitem.get("attrs")) else ""
+            vname = vitem.get("name", "")
+            vdata = (vitem.get("inner") or {}).get("variant") or {}
+            vk = vdata.get("kind")
+            if vk == "plain":
+                lines.append(f"{vne}pub variant {item_path}::{vname}")
+            elif isinstance(vk, dict) and "tuple" in vk:
+                tparts: list[str] = []
+                for fid in vk["tuple"]:
+                    if fid is None:
+                        tparts.append("_")
+                        continue
+                    fitem = index.get(str(fid))
+                    if fitem and not is_doc_hidden(fitem.get("attrs")):
+                        tparts.append(format_type(fitem["inner"]["struct_field"]))
+                    else:
+                        tparts.append("_")
+                lines.append(
+                    f"{vne}pub variant {item_path}::{vname}({', '.join(tparts)})"
+                )
+            elif isinstance(vk, dict) and "struct" in vk:
+                sdata = vk["struct"]
+                fparts: list[tuple[str, str]] = []
+                for fid in sdata.get("fields", []):
+                    fitem = index.get(str(fid))
+                    if fitem and not is_doc_hidden(fitem.get("attrs")):
+                        fparts.append(
+                            (fitem["name"], format_type(fitem["inner"]["struct_field"]))
+                        )
+                fparts.sort(key=lambda pair: pair[0])
+                rendered = ", ".join(f"{fn}: {ft}" for fn, ft in fparts)
+                lines.append(
+                    f"{vne}pub variant {item_path}::{vname} {{ {rendered} }}"
+                )
+            else:
+                lines.append(f"{vne}pub variant {item_path}::{vname}")
+        collect_inherent_impls(item_path, e.get("impls", []), index, lines)
+        return
+
+    if "trait" in inner:
+        t = inner["trait"]
+        unsafe_kw = "unsafe " if t.get("is_unsafe") else ""
+        auto_kw = "auto " if t.get("is_auto") else ""
+        gen_str = format_generics(t.get("generics"))
+        bounds = format_generic_bounds(t.get("bounds"))
+        colon_bounds = f": {bounds}" if bounds else ""
+        where_str = format_where_predicates(t.get("generics"))
+        lines.append(
+            f"pub {unsafe_kw}{auto_kw}trait {item_path}{gen_str}{colon_bounds}{where_str}"
+        )
+        for tid in t.get("items", []):
+            titem = index.get(str(tid))
+            if not titem or is_doc_hidden(titem.get("attrs")):
+                continue
+            tinner = titem.get("inner") or {}
+            tname = titem.get("name", "")
+            if "function" in tinner:
+                fn_data = tinner["function"]
+                hdr = format_fn_header(fn_data)
+                lines.append(
+                    f"pub trait {hdr}fn {item_path}::{format_fn_sig(tname, fn_data)}"
+                )
+            elif "assoc_type" in tinner:
+                at = tinner["assoc_type"]
+                at_bounds = format_generic_bounds(at.get("bounds"))
+                at_b = f": {at_bounds}" if at_bounds else ""
+                at_def = (
+                    f" = {format_type(at['type'])}" if at.get("type") is not None else ""
+                )
+                lines.append(f"pub trait type {item_path}::{tname}{at_b}{at_def}")
+            elif "assoc_const" in tinner:
+                ac = tinner["assoc_const"]
+                lines.append(
+                    f"pub trait const {item_path}::{tname}: {format_type(ac['type'])}"
+                )
+        return
+
+    if "function" in inner:
+        fn_data = inner["function"]
+        hdr = format_fn_header(fn_data)
+        lines.append(f"pub {hdr}fn {format_fn_sig(item_path, fn_data)}")
+        return
+
+    if "type_alias" in inner:
+        ta = inner["type_alias"]
+        gen_str = format_generics(ta.get("generics"))
+        where_str = format_where_predicates(ta.get("generics"))
+        lines.append(
+            f"pub type {item_path}{gen_str}{where_str} = {format_type(ta['type'])}"
+        )
+        return
+
+    if "constant" in inner:
+        c = inner["constant"]
+        lines.append(f"pub const {item_path}: {format_type(c['type'])}")
+        return
+
+    if "static" in inner:
+        st = inner["static"]
+        mut_kw = "mut " if st.get("is_mutable") else ""
+        lines.append(f"pub static {mut_kw}{item_path}: {format_type(st['type'])}")
+        return
+
+    if "union" in inner:
+        u = inner["union"]
+        gen_str = format_generics(u.get("generics"))
+        where_str = format_where_predicates(u.get("generics"))
+        lines.append(f"pub union {item_path}{gen_str}{where_str}")
+        collect_inherent_impls(item_path, u.get("impls", []), index, lines)
+        return
+
+    if "macro" in inner or "proc_macro" in inner:
+        lines.append(f"pub macro {item_path}!")
+        return
+
+
+def expand_use(
+    u: dict[str, Any],
+    path_prefix: str,
+    crate_ident: str,
+    index: dict[str, Any],
+    visited: set[tuple[str, str]],
+    lines: list[str],
+) -> None:
+    source = str(u.get("source") or "")
+    name = str(u.get("name") or "")
+    is_glob = bool(u.get("is_glob", False))
+    target_id = u.get("id")
+    target = index.get(str(target_id)) if target_id is not None else None
+
+    if target and target.get("crate_id") == 0 and not is_doc_hidden(target.get("attrs")):
+        tinner = target.get("inner") or {}
+        if is_glob:
+            if "module" in tinner:
+                walk_module(str(target_id), path_prefix, crate_ident, index, visited, lines)
+                return
+            if "enum" in tinner:
+                for vid in tinner["enum"].get("variants", []):
+                    vitem = index.get(str(vid))
+                    if vitem and not is_doc_hidden(vitem.get("attrs")):
+                        vname = vitem.get("name", "")
+                        lines.append(f"pub variant {path_prefix}::{vname}")
+                return
+        else:
+            reexport_name = name or str(target.get("name") or "")
+            if reexport_name:
+                emit_item(
+                    str(target_id),
+                    f"{path_prefix}::{reexport_name}",
+                    crate_ident,
+                    index,
+                    visited,
+                    lines,
+                )
+                return
+
+    scope_prefix = "" if path_prefix == crate_ident else f"{path_prefix}: "
+    if is_glob:
+        lines.append(f"{scope_prefix}pub use {source}::*")
+    elif source.rsplit("::", 1)[-1] == name:
+        lines.append(f"{scope_prefix}pub use {source}")
+    else:
+        lines.append(f"{scope_prefix}pub use {source} as {name}")
+
+
 def walk_module(
     mod_id: str,
     path_prefix: str,
     crate_ident: str,
     index: dict[str, Any],
-    visited: set[str],
+    visited: set[tuple[str, str]],
     lines: list[str],
 ) -> None:
-    if mod_id in visited:
+    visit_key = (f"mod:{mod_id}", path_prefix)
+    if visit_key in visited:
         return
-    visited.add(mod_id)
+    visited.add(visit_key)
     mod_item = index.get(mod_id)
     if not mod_item:
         return
@@ -505,200 +763,14 @@ def walk_module(
         if not isinstance(inner, dict) or not inner:
             continue
 
-        if "module" in inner:
-            sub_mod = inner["module"]
-            if sub_mod.get("is_stripped"):
-                continue
-            sub_path = f"{path_prefix}::{child['name']}"
-            lines.append(f"pub mod {sub_path}")
-            walk_module(cid, sub_path, crate_ident, index, visited, lines)
-            continue
-
         if "use" in inner or "import" in inner:
             u = inner.get("use") or inner.get("import")
-            source = str(u.get("source") or "")
-            name = str(u.get("name") or "")
-            is_glob = bool(u.get("is_glob", False))
-            scope_prefix = "" if path_prefix == crate_ident else f"{path_prefix}: "
-            if is_glob:
-                lines.append(f"{scope_prefix}pub use {source}::*")
-            elif source.rsplit("::", 1)[-1] == name:
-                lines.append(f"{scope_prefix}pub use {source}")
-            else:
-                lines.append(f"{scope_prefix}pub use {source} as {name}")
+            expand_use(u, path_prefix, crate_ident, index, visited, lines)
             continue
 
         cname = child.get("name", "")
         item_path = f"{path_prefix}::{cname}"
-
-        if "struct" in inner:
-            s = inner["struct"]
-            ne = "#[non_exhaustive] " if is_non_exhaustive(child.get("attrs")) else ""
-            gen_str = format_generics(s.get("generics"))
-            where_str = format_where_predicates(s.get("generics"))
-            kind = s.get("kind")
-            if kind == "unit":
-                lines.append(f"{ne}pub struct {item_path}{gen_str}{where_str}")
-            elif isinstance(kind, dict) and "tuple" in kind:
-                parts: list[str] = []
-                for fid in kind["tuple"]:
-                    if fid is None:
-                        parts.append("_")
-                        continue
-                    fitem = index.get(str(fid))
-                    if (
-                        fitem
-                        and fitem.get("visibility") == "public"
-                        and not is_doc_hidden(fitem.get("attrs"))
-                    ):
-                        parts.append(f"pub {format_type(fitem['inner']['struct_field'])}")
-                    else:
-                        parts.append("_")
-                lines.append(
-                    f"{ne}pub struct {item_path}{gen_str}({', '.join(parts)}){where_str}"
-                )
-            elif isinstance(kind, dict) and "plain" in kind:
-                plain = kind["plain"]
-                priv_note = " /* private fields */" if plain.get("has_stripped_fields") else ""
-                lines.append(f"{ne}pub struct {item_path}{gen_str}{where_str}{priv_note}")
-                for fid in plain.get("fields", []):
-                    fitem = index.get(str(fid))
-                    if (
-                        fitem
-                        and fitem.get("visibility") == "public"
-                        and not is_doc_hidden(fitem.get("attrs"))
-                    ):
-                        ft = format_type(fitem["inner"]["struct_field"])
-                        lines.append(f"pub field {item_path}::{fitem['name']}: {ft}")
-            else:
-                lines.append(f"{ne}pub struct {item_path}{gen_str}{where_str}")
-            collect_inherent_impls(item_path, s.get("impls", []), index, lines)
-            continue
-
-        if "enum" in inner:
-            e = inner["enum"]
-            ne = "#[non_exhaustive] " if is_non_exhaustive(child.get("attrs")) else ""
-            gen_str = format_generics(e.get("generics"))
-            where_str = format_where_predicates(e.get("generics"))
-            lines.append(f"{ne}pub enum {item_path}{gen_str}{where_str}")
-            for vid in e.get("variants", []):
-                vitem = index.get(str(vid))
-                if not vitem or is_doc_hidden(vitem.get("attrs")):
-                    continue
-                vne = "#[non_exhaustive] " if is_non_exhaustive(vitem.get("attrs")) else ""
-                vname = vitem.get("name", "")
-                vdata = (vitem.get("inner") or {}).get("variant") or {}
-                vk = vdata.get("kind")
-                if vk == "plain":
-                    lines.append(f"{vne}pub variant {item_path}::{vname}")
-                elif isinstance(vk, dict) and "tuple" in vk:
-                    tparts: list[str] = []
-                    for fid in vk["tuple"]:
-                        if fid is None:
-                            tparts.append("_")
-                            continue
-                        fitem = index.get(str(fid))
-                        if fitem and not is_doc_hidden(fitem.get("attrs")):
-                            tparts.append(format_type(fitem["inner"]["struct_field"]))
-                        else:
-                            tparts.append("_")
-                    lines.append(
-                        f"{vne}pub variant {item_path}::{vname}({', '.join(tparts)})"
-                    )
-                elif isinstance(vk, dict) and "struct" in vk:
-                    sdata = vk["struct"]
-                    fparts: list[tuple[str, str]] = []
-                    for fid in sdata.get("fields", []):
-                        fitem = index.get(str(fid))
-                        if fitem and not is_doc_hidden(fitem.get("attrs")):
-                            fparts.append(
-                                (fitem["name"], format_type(fitem["inner"]["struct_field"]))
-                            )
-                    fparts.sort(key=lambda pair: pair[0])
-                    rendered = ", ".join(f"{fn}: {ft}" for fn, ft in fparts)
-                    lines.append(
-                        f"{vne}pub variant {item_path}::{vname} {{ {rendered} }}"
-                    )
-                else:
-                    lines.append(f"{vne}pub variant {item_path}::{vname}")
-            collect_inherent_impls(item_path, e.get("impls", []), index, lines)
-            continue
-
-        if "trait" in inner:
-            t = inner["trait"]
-            unsafe_kw = "unsafe " if t.get("is_unsafe") else ""
-            auto_kw = "auto " if t.get("is_auto") else ""
-            gen_str = format_generics(t.get("generics"))
-            bounds = format_generic_bounds(t.get("bounds"))
-            colon_bounds = f": {bounds}" if bounds else ""
-            where_str = format_where_predicates(t.get("generics"))
-            lines.append(
-                f"pub {unsafe_kw}{auto_kw}trait {item_path}{gen_str}{colon_bounds}{where_str}"
-            )
-            for tid in t.get("items", []):
-                titem = index.get(str(tid))
-                if not titem or is_doc_hidden(titem.get("attrs")):
-                    continue
-                tinner = titem.get("inner") or {}
-                tname = titem.get("name", "")
-                if "function" in tinner:
-                    fn_data = tinner["function"]
-                    hdr = format_fn_header(fn_data)
-                    lines.append(
-                        f"pub trait {hdr}fn {item_path}::{format_fn_sig(tname, fn_data)}"
-                    )
-                elif "assoc_type" in tinner:
-                    at = tinner["assoc_type"]
-                    at_bounds = format_generic_bounds(at.get("bounds"))
-                    at_b = f": {at_bounds}" if at_bounds else ""
-                    at_def = (
-                        f" = {format_type(at['type'])}" if at.get("type") is not None else ""
-                    )
-                    lines.append(f"pub trait type {item_path}::{tname}{at_b}{at_def}")
-                elif "assoc_const" in tinner:
-                    ac = tinner["assoc_const"]
-                    lines.append(
-                        f"pub trait const {item_path}::{tname}: {format_type(ac['type'])}"
-                    )
-            continue
-
-        if "function" in inner:
-            fn_data = inner["function"]
-            hdr = format_fn_header(fn_data)
-            lines.append(f"pub {hdr}fn {format_fn_sig(item_path, fn_data)}")
-            continue
-
-        if "type_alias" in inner:
-            ta = inner["type_alias"]
-            gen_str = format_generics(ta.get("generics"))
-            where_str = format_where_predicates(ta.get("generics"))
-            lines.append(
-                f"pub type {item_path}{gen_str}{where_str} = {format_type(ta['type'])}"
-            )
-            continue
-
-        if "constant" in inner:
-            c = inner["constant"]
-            lines.append(f"pub const {item_path}: {format_type(c['type'])}")
-            continue
-
-        if "static" in inner:
-            st = inner["static"]
-            mut_kw = "mut " if st.get("is_mutable") else ""
-            lines.append(f"pub static {mut_kw}{item_path}: {format_type(st['type'])}")
-            continue
-
-        if "union" in inner:
-            u = inner["union"]
-            gen_str = format_generics(u.get("generics"))
-            where_str = format_where_predicates(u.get("generics"))
-            lines.append(f"pub union {item_path}{gen_str}{where_str}")
-            collect_inherent_impls(item_path, u.get("impls", []), index, lines)
-            continue
-
-        if "macro" in inner or "proc_macro" in inner:
-            lines.append(f"pub macro {item_path}!")
-            continue
+        emit_item(cid, item_path, crate_ident, index, visited, lines)
 
 
 def extract_crate_api(crate_pkg: str, crate_lib: str, target_dir: pathlib.Path) -> list[str]:
@@ -744,20 +816,66 @@ def extract_crate_api(crate_pkg: str, crate_lib: str, target_dir: pathlib.Path) 
     return sorted(set(lines))
 
 
+def summarize_items(items: list[str]) -> str:
+    counts = {
+        "mod": 0,
+        "struct": 0,
+        "enum": 0,
+        "field": 0,
+        "variant": 0,
+        "fn": 0,
+        "trait": 0,
+        "type": 0,
+        "const": 0,
+        "static": 0,
+        "reexport": 0,
+    }
+    for line in items:
+        s = line
+        if s.startswith("#[non_exhaustive] "):
+            s = s[len("#[non_exhaustive] ") :]
+        if s.startswith("pub mod "):
+            counts["mod"] += 1
+        elif s.startswith("pub struct "):
+            counts["struct"] += 1
+        elif s.startswith("pub enum "):
+            counts["enum"] += 1
+        elif s.startswith("pub field "):
+            counts["field"] += 1
+        elif s.startswith("pub variant "):
+            counts["variant"] += 1
+        elif s.startswith("pub trait ") or s.startswith("pub unsafe trait ") or s.startswith("pub auto trait "):
+            counts["trait"] += 1
+        elif s.startswith("pub type "):
+            counts["type"] += 1
+        elif s.startswith("pub const "):
+            counts["const"] += 1
+        elif s.startswith("pub static "):
+            counts["static"] += 1
+        elif " fn " in s or s.startswith("pub fn "):
+            counts["fn"] += 1
+        elif "pub use " in s:
+            counts["reexport"] += 1
+    return " ".join(f"{k}={v}" for k, v in counts.items())
+
+
 def generate_snapshot() -> str:
     target_dir, crates = load_publishable_lib_crates()
     per_crate: list[tuple[str, list[str]]] = []
+    all_items: list[str] = []
     total_items = 0
     for pkg_name, lib_name in crates:
         items = extract_crate_api(pkg_name, lib_name, target_dir)
         per_crate.append((pkg_name, items))
+        all_items.extend(items)
         total_items += len(items)
 
     counts = ", ".join(f"{name}={len(items)}" for name, items in per_crate)
     out: list[str] = [
-        "# hwp2x Public API Snapshot",
+        "# hwp2x Public API Snapshot (full recursive re-export & glob expansion)",
         "# Generated by scripts/public_api_snapshot.py -- do not edit manually.",
         f"# Summary: crates={len(per_crate)} total_items={total_items}",
+        f"# Breakdown: {summarize_items(all_items)}",
         f"# Crates: {counts}",
         "",
     ]
@@ -794,7 +912,9 @@ def main() -> int:
     summary_lines = [
         line
         for line in rendered.splitlines()
-        if line.startswith("# Summary:") or line.startswith("# Crates:")
+        if line.startswith("# Summary:")
+        or line.startswith("# Breakdown:")
+        or line.startswith("# Crates:")
     ]
 
     if args.dry_run:

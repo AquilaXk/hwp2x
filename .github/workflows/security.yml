@@ -124,3 +124,82 @@ jobs:
           path: semgrep-results.sarif
           if-no-files-found: ignore
           retention-days: 14
+
+  fuzz-smoke:
+    name: libFuzzer Smoke Run (All 5 Targets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust nightly toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # nightly
+        with:
+          toolchain: nightly
+
+      - name: Cache Cargo fuzz artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: |
+            . -> target
+            fuzz -> fuzz/target
+          key: fuzz-smoke
+
+      - name: Install cargo-fuzz
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2
+        with:
+          tool: cargo-fuzz
+
+      - name: Run seeded libFuzzer smoke checks
+        run: |
+          HOST_TRIPLE="$(rustc +nightly -vV | awk '/^host:/ { print $2 }')"
+          echo "Using HOST_TRIPLE=${HOST_TRIPLE}"
+          for target in fuzz_hwp5_parse fuzz_hwpx_parse fuzz_hml_parse fuzz_pdf_import fuzz_layout_render; do
+            echo "=== Fuzz smoke: ${target} ==="
+            cargo +nightly fuzz run "${target}" --target "${HOST_TRIPLE}" -- \
+              -max_total_time=10 \
+              -rss_limit_mb=4096
+          done
+
+  fuzz-extended:
+    name: Scheduled Extended libFuzzer Run
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust nightly toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # nightly
+        with:
+          toolchain: nightly
+
+      - name: Cache Cargo fuzz artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: |
+            . -> target
+            fuzz -> fuzz/target
+          key: fuzz-extended
+
+      - name: Install cargo-fuzz
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2
+        with:
+          tool: cargo-fuzz
+
+      - name: Run extended libFuzzer pass (120s per target)
+        run: |
+          HOST_TRIPLE="$(rustc +nightly -vV | awk '/^host:/ { print $2 }')"
+          echo "Using HOST_TRIPLE=${HOST_TRIPLE}"
+          for target in fuzz_hwp5_parse fuzz_hwpx_parse fuzz_hml_parse fuzz_pdf_import fuzz_layout_render; do
+            echo "=== Extended fuzz: ${target} ==="
+            cargo +nightly fuzz run "${target}" --target "${HOST_TRIPLE}" -- \
+              -max_total_time=120 \
+              -rss_limit_mb=4096
+          done

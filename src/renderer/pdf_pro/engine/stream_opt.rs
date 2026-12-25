@@ -1863,9 +1863,11 @@ fn pass_compact_text_runs(
                                                 ops[i + 1],
                                                 PdfOp::ShowText(_) | PdfOp::ShowTextArray(_)
                                             )
-                                            && let Some(m) = metrics_opt
                                             && denom.abs() > 1e-6 =>
                                     {
+                                        let Some(m) = metrics_opt else {
+                                            break;
+                                        };
                                         let target_x = run_tlm_x + *dx;
                                         let gap_pts = target_x - run_pen_x;
                                         let kern_units = -(gap_pts * 1000.0) / denom;

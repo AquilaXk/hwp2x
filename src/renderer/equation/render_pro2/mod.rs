@@ -723,47 +723,51 @@ impl EqRenderPro2Engine {
                 }
             }
 
-            EqNode::Decorated { kind, body }
+            EqNode::Decorated { kind, body } => {
                 if self.config.prefer_vector_constructs
-                    && let Some(accent_kind) = map_decoration_to_wide_accent(*kind) =>
-            {
-                let body_box = self.layout_node_pro2(body, base_size_px, style, color, depth + 1);
-                let accent = synthesize_wide_accent(
-                    &WideAccentSpec::new(accent_kind, body_box.width_px).with_color(color),
-                    &vmetrics,
-                );
-                let total_w = body_box.width_px.max(accent.width_px);
-                let body_x = (total_w - body_box.width_px) * 0.5;
-                let accent_x = (total_w - accent.width_px) * 0.5;
+                    && let Some(accent_kind) = map_decoration_to_wide_accent(*kind)
+                {
+                    let body_box =
+                        self.layout_node_pro2(body, base_size_px, style, color, depth + 1);
+                    let accent = synthesize_wide_accent(
+                        &WideAccentSpec::new(accent_kind, body_box.width_px).with_color(color),
+                        &vmetrics,
+                    );
+                    let total_w = body_box.width_px.max(accent.width_px);
+                    let body_x = (total_w - body_box.width_px) * 0.5;
+                    let accent_x = (total_w - accent.width_px) * 0.5;
 
-                let mut cmds = Vec::new();
-                if accent_kind.is_under() {
-                    let accent_y = body_box.height_px() + accent.vertical_gap_px;
-                    cmds.extend(translate_paint_commands(&body_box.commands, body_x, 0.0));
-                    cmds.extend(translate_paint_commands(
-                        &accent.commands,
-                        accent_x,
-                        accent_y,
-                    ));
-                    Pro2Box {
-                        width_px: total_w,
-                        ascent_px: body_box.ascent_px,
-                        descent_px: body_box.descent_px + accent.vertical_gap_px + accent.height_px,
-                        commands: cmds,
-                        vector_constructs: body_box.vector_constructs + 1,
+                    let mut cmds = Vec::new();
+                    if accent_kind.is_under() {
+                        let accent_y = body_box.height_px() + accent.vertical_gap_px;
+                        cmds.extend(translate_paint_commands(&body_box.commands, body_x, 0.0));
+                        cmds.extend(translate_paint_commands(
+                            &accent.commands,
+                            accent_x,
+                            accent_y,
+                        ));
+                        return Pro2Box {
+                            width_px: total_w,
+                            ascent_px: body_box.ascent_px,
+                            descent_px: body_box.descent_px
+                                + accent.vertical_gap_px
+                                + accent.height_px,
+                            commands: cmds,
+                            vector_constructs: body_box.vector_constructs + 1,
+                        };
                     }
-                } else {
                     let body_y = accent.height_px + accent.vertical_gap_px;
                     cmds.extend(translate_paint_commands(&accent.commands, accent_x, 0.0));
                     cmds.extend(translate_paint_commands(&body_box.commands, body_x, body_y));
-                    Pro2Box {
+                    return Pro2Box {
                         width_px: total_w,
                         ascent_px: body_y + body_box.ascent_px,
                         descent_px: body_box.descent_px,
                         commands: cmds,
                         vector_constructs: body_box.vector_constructs + 1,
-                    }
+                    };
                 }
+                self.fallback_tex_box(node, base_size_px, style, color)
             }
 
             EqNode::BraceAnnotation {
@@ -926,21 +930,23 @@ impl EqRenderPro2Engine {
                 self.fallback_tex_box(node, base_size_px, style, color)
             }
 
-            EqNode::Symbol(sym)
+            EqNode::Symbol(sym) => {
                 if self.config.prefer_vector_constructs
-                    && let Some(big_kind) = BigOperatorKind::from_symbol(sym) =>
-            {
-                let op_geom = synthesize_big_operator(
-                    &BigOperatorSpec::new(big_kind, style.is_display()).with_color(color),
-                    &vmetrics,
-                );
-                Pro2Box {
-                    width_px: op_geom.width_px,
-                    ascent_px: op_geom.baseline_y_px,
-                    descent_px: (op_geom.height_px - op_geom.baseline_y_px).max(0.0),
-                    commands: op_geom.commands,
-                    vector_constructs: 1,
+                    && let Some(big_kind) = BigOperatorKind::from_symbol(sym)
+                {
+                    let op_geom = synthesize_big_operator(
+                        &BigOperatorSpec::new(big_kind, style.is_display()).with_color(color),
+                        &vmetrics,
+                    );
+                    return Pro2Box {
+                        width_px: op_geom.width_px,
+                        ascent_px: op_geom.baseline_y_px,
+                        descent_px: (op_geom.height_px - op_geom.baseline_y_px).max(0.0),
+                        commands: op_geom.commands,
+                        vector_constructs: 1,
+                    };
                 }
+                self.fallback_tex_box(node, base_size_px, style, color)
             }
 
             EqNode::Colored { color: c, body } => {

@@ -8,31 +8,68 @@
 pub(crate) mod cascade;
 #[allow(dead_code, unused_imports)]
 pub(crate) mod color;
+#[allow(dead_code, unused_imports)]
 pub(crate) mod controls;
 #[allow(dead_code, unused_imports)]
 pub(crate) mod diff_patch;
+#[allow(dead_code, unused_imports)]
 pub(crate) mod docinfo;
+#[allow(dead_code, unused_imports)]
 pub(crate) mod fills;
+#[allow(dead_code, unused_imports)]
 pub(crate) mod paragraph;
+#[allow(dead_code, unused_imports)]
 pub(crate) mod preservation;
+#[allow(dead_code, unused_imports)]
 pub(crate) mod section;
+#[allow(dead_code, unused_imports)]
 pub(crate) mod shapes;
+#[allow(dead_code, unused_imports)]
 pub(crate) mod table;
+#[allow(dead_code, unused_imports)]
 pub(crate) mod track_change;
 #[allow(dead_code, unused_imports)]
 pub(crate) mod units_ext;
 #[allow(dead_code, unused_imports)]
 pub(crate) mod visitor;
 
-pub use controls::*;
-pub use docinfo::*;
-pub use fills::*;
-pub use paragraph::*;
-pub use preservation::*;
-pub use section::*;
-pub use shapes::*;
-pub use table::*;
-pub use track_change::*;
+#[allow(unused_imports)]
+pub(crate) use controls::*;
+#[allow(unused_imports)]
+pub(crate) use docinfo::*;
+#[allow(unused_imports)]
+pub(crate) use fills::*;
+#[allow(unused_imports)]
+pub(crate) use paragraph::*;
+#[allow(unused_imports)]
+pub(crate) use preservation::*;
+#[allow(unused_imports)]
+pub(crate) use section::*;
+#[allow(unused_imports)]
+pub(crate) use shapes::*;
+#[allow(unused_imports)]
+pub(crate) use table::*;
+#[allow(unused_imports)]
+pub(crate) use track_change::*;
+
+pub use docinfo::{
+    Alignment, BinDataItem, BorderEdge, BorderFill, BorderLineKind, BreakLatinWord,
+    BreakNonLatinWord, BulletDef, CharShape, DocInfo, DocumentFormat, DocumentSummary,
+    DocumentVersion, FontFace, FontMetricsHint, FontType, HeadingKind, HwpUnitCharProvenance,
+    LineSpacingKind, NumberingDef, OutlineType, PanoseInfo, ParaShape, ParaVerticalAlign,
+    ScriptGroup, ShadowType, StyleDef, SubstFont, SymMark, TabAlign, TabDef, TabStop,
+    UnderlineKind,
+};
+pub use fills::BorderLineStyle;
+pub use paragraph::{
+    ChartKind, ChartObject, ChartSeries, EmfObject, EquationObject, FieldControl, FieldKind,
+    FootnoteObject, InlineControl, LineSeg, Paragraph, PictureObject, Run, ShapeKind, ShapeObject,
+    TextBoxObject,
+};
+pub use section::{
+    ApplyPageTarget, ColumnDef, HeaderFooter, MasterPage, PageDef, Section, VerticalTextMode,
+};
+pub use table::{Table, TableCell, TablePageBreak, TableRow, TextWrapMode, VerticalAlign};
 
 use crate::units::{ColorRef, HwpUnit};
 use serde::{Deserialize, Serialize};
@@ -205,23 +242,23 @@ impl Document {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct DocumentLossless {
     pub document: Document,
-    pub file_header: FileHeader,
-    pub doc_properties: DocProperties,
-    pub summary_info: SummaryInformation,
+    pub(crate) file_header: FileHeader,
+    pub(crate) doc_properties: DocProperties,
+    pub(crate) summary_info: SummaryInformation,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub preview: Option<Preview>,
-    pub doc_info_ext: DocInfoExt,
+    pub(crate) preview: Option<Preview>,
+    pub(crate) doc_info_ext: DocInfoExt,
     /// Per-section rich `SectionDef` keyed by 0-based section index.
     #[serde(default)]
-    pub section_defs: BTreeMap<usize, SectionDef>,
+    pub(crate) section_defs: BTreeMap<usize, SectionDef>,
     /// Per-paragraph lossless extensions keyed by `(section_idx, para_idx)`.
     #[serde(default)]
-    pub paragraph_exts: BTreeMap<(usize, usize), ParagraphExt>,
+    pub(crate) paragraph_exts: BTreeMap<(usize, usize), ParagraphExt>,
     /// Rich table extensions keyed by `Table.id`.
     #[serde(default)]
-    pub rich_tables: BTreeMap<u32, RichTable>,
-    pub provenance: SourceProvenance,
-    pub preservation: UnknownPreservation,
+    pub(crate) rich_tables: BTreeMap<u32, RichTable>,
+    pub(crate) provenance: SourceProvenance,
+    pub(crate) preservation: UnknownPreservation,
 }
 
 impl DocumentLossless {
@@ -306,6 +343,39 @@ impl DocumentLossless {
             },
             preservation: UnknownPreservation::default(),
         }
+    }
+
+    /// Borrow the underlying canonical [`Document`].
+    pub fn document(&self) -> &Document {
+        &self.document
+    }
+
+    /// Mutably borrow the underlying canonical [`Document`].
+    pub fn document_mut(&mut self) -> &mut Document {
+        &mut self.document
+    }
+
+    /// Attach a top-centered Ruby/Dutmal annotation to a paragraph in the lossless envelope.
+    pub fn attach_ruby_annotation(
+        &mut self,
+        section_idx: usize,
+        para_idx: usize,
+        main_text: impl Into<String>,
+        ruby_text: impl Into<String>,
+    ) {
+        let ext = self
+            .paragraph_exts
+            .entry((section_idx, para_idx))
+            .or_default();
+        ext.rich_controls.push(RichInlineControl::Ruby(RubyText {
+            main_text: main_text.into(),
+            ruby_text: ruby_text.into(),
+            pos_type: RubyPosition::Top,
+            align: RubyAlign::Center,
+            sz_ratio: 50,
+            option: 0,
+            style_id_ref: None,
+        }));
     }
 }
 

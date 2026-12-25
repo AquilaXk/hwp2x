@@ -1,12 +1,11 @@
-//! Backend-agnostic Paint IR v2 (`PaintDocument` / `SceneLayerTree`).
+//! Backend-agnostic Paint IR v2 (`PaintDocument` / `PaintPage`).
 //!
-//! Exposes the hierarchical scene graph, vector path & brush primitives, content-addressed
-//! [`ResourceArena`], bidirectional [`TextSourceTable`], [`BackendCapabilities`] lowering,
-//! and structural [`PaintValidator`].
+//! Exposes the multi-page [`PaintDocument`] scene container, [`BackendCapabilities`]
+//! lowering, and structural [`validate_paint_document`] checks.
 
 #[allow(dead_code, unused_imports)]
 pub(crate) mod capabilities;
-#[allow(dead_code, unused_imports)]
+#[allow(dead_code, unused_imports, private_interfaces)]
 pub(crate) mod commands;
 #[allow(dead_code, unused_imports)]
 pub(crate) mod engine;
@@ -42,17 +41,15 @@ pub use capabilities::{
 };
 #[allow(unused_imports)]
 pub(crate) use capabilities::{lower_commands_for_backend, lower_scene_tree_for_backend};
-pub use commands::{
-    ArcMode, BookmarkNode, BorderLineStyle, ControlMarkKind, EmbossMode, FillRule, GradientStop,
-    ImageEffectKind, ImageEffectSpec, ImageFillMode, LineCap, LineJoin, LinkAnnotation, LinkTarget,
-    OverlineSpec, PaintBrush, PaintColor, PaintCommand, PathVerb, RotatedText, RubyAlign,
-    RubyPosition, RubyRun, SpreadMode, StrikeoutSpec, StrikeoutStyle, StrokeStyle, SymMarkKind,
-    SymMarkPosition, TextDecorations, TextOutlineStyle, TextShadow, TextShadowKind,
-    UnderlinePosition, UnderlineSpec, UnderlineStyle, VectorPath,
-};
 #[allow(unused_imports)]
 pub(crate) use commands::{
-    PlannedStroke, StrokeGeometry, StrokePlan, is_safe_uri_str, sample_gradient_stops,
+    ArcMode, BookmarkNode, BorderLineStyle, ControlMarkKind, EmbossMode, FillRule, GradientStop,
+    ImageEffectKind, ImageEffectSpec, ImageFillMode, LineCap, LineJoin, LinkAnnotation, LinkTarget,
+    OverlineSpec, PaintBrush, PaintColor, PaintCommand, PathVerb, PlannedStroke, RotatedText,
+    RubyAlign, RubyPosition, RubyRun, SpreadMode, StrikeoutSpec, StrikeoutStyle, StrokeGeometry,
+    StrokePlan, StrokeStyle, SymMarkKind, SymMarkPosition, TextDecorations, TextOutlineStyle,
+    TextShadow, TextShadowKind, UnderlinePosition, UnderlineSpec, UnderlineStyle, VectorPath,
+    is_safe_uri_str, sample_gradient_stops,
 };
 #[allow(unused_imports)]
 pub(crate) use glyph_atlas::{
@@ -63,13 +60,15 @@ pub(crate) use optimize::{
     OptimizeLevel, OptimizeOptions, OptimizeStats, optimize_scene_tree,
     optimize_scene_tree_with_level,
 };
-pub use resources::{
+pub use resources::ResourceArena;
+#[allow(unused_imports)]
+pub(crate) use resources::{
     ClipResource, ClipResourceId, FontResource, FontResourceId, GradientResource,
-    GradientResourceId, ImageResource, ImageResourceId, ResourceArena, ResourceArenaStats,
+    GradientResourceId, ImageResource, ImageResourceId, ResourceArenaStats, fnv1a_64, sha256,
+    sha256_hex,
 };
 #[allow(unused_imports)]
-pub(crate) use resources::{fnv1a_64, sha256, sha256_hex};
-pub use text_source::{
+pub(crate) use text_source::{
     HitTestResult, LogicalPos, SelectionRect, TextSourceId, TextSourceTable, VisualGlyphBox,
 };
 #[allow(unused_imports)]
@@ -78,17 +77,19 @@ pub(crate) use tiles::{
     ViewportTileSchedule, diff_grids, replay_dirty_tiles, replay_dirty_tiles_with_scale,
 };
 #[allow(unused_imports)]
-pub(crate) use tree::paint_ops_to_commands;
-pub use tree::{
+pub(crate) use tree::{
     BlendMode, ClipShape, GroupMetadata, LayerNode, PaintPlane, PlaneLayer, SceneLayerTree,
-    SemanticRole, Transform2D,
-};
-pub use validate::{
-    MAX_LAYER_NESTING_DEPTH, PaintValidationIssue, PaintValidationReport, PaintValidator,
-    ValidationCode, ValidationSeverity, validate_paint_document,
+    SemanticRole, Transform2D, paint_ops_to_commands,
 };
 #[allow(unused_imports)]
-pub(crate) use validate::{validate_capabilities, validate_page_tree, validate_scene_tree};
+pub(crate) use validate::{
+    MAX_LAYER_NESTING_DEPTH, PaintValidator, validate_capabilities, validate_page_tree,
+    validate_scene_tree,
+};
+pub use validate::{
+    PaintValidationIssue, PaintValidationReport, ValidationCode, ValidationSeverity,
+    validate_paint_document,
+};
 #[allow(unused_imports)]
 pub(crate) use z_order::{
     ZOrderCompileStats, ZOrderCompiler, ZOrderEntry, ZOrderNodeId, compile_scene_z_order,
@@ -147,10 +148,10 @@ pub(crate) enum PathCmd {
     Close,
 }
 
-/// Hatch fill pattern styles matching Hancom HWP5/HWPX fill specifications.
+/// Hatch fill pattern styles matching HWP 5.0 / HWPX fill specifications.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum HatchStyle {
+pub(crate) enum HatchStyle {
     Horizontal,
     Vertical,
     BackSlash,
@@ -310,9 +311,9 @@ pub struct PaintPage {
     pub page_index: usize,
     pub width_px: f64,
     pub height_px: f64,
-    pub tree: SceneLayerTree,
+    pub(crate) tree: SceneLayerTree,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub links: Vec<LinkAnnotation>,
+    pub(crate) links: Vec<LinkAnnotation>,
 }
 
 impl PaintPage {
@@ -338,8 +339,8 @@ impl PaintPage {
     }
 }
 
-/// Complete multi-page Paint IR v2 document pairing hierarchical page trees with a shared
-/// deduplicating [`ResourceArena`], bidirectional [`TextSourceTable`], and bookmark outline tree.
+/// Complete multi-page Paint IR v2 document pairing page scenes with shared
+/// deduplicated resources, text-source mappings, and bookmark outlines.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PaintDocument {
@@ -351,9 +352,9 @@ pub struct PaintDocument {
     #[serde(default)]
     pub resources: ResourceArena,
     #[serde(default)]
-    pub text_sources: TextSourceTable,
+    pub(crate) text_sources: TextSourceTable,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub bookmarks: Vec<BookmarkNode>,
+    pub(crate) bookmarks: Vec<BookmarkNode>,
 }
 
 impl PaintDocument {

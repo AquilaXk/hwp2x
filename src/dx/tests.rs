@@ -11,6 +11,7 @@ use crate::model::{
     CharShape, FieldControl, FieldKind, InlineControl, Paragraph, PictureObject, Run, Table,
     TextWrapMode,
 };
+use crate::{ConflictPolicy, ImageSlotFit, TemplateOptions};
 use std::collections::BTreeMap;
 
 /// Builds a valid minimal RGBA PNG byte buffer of exact dimensions `(width, height)`.

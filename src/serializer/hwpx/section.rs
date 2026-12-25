@@ -420,6 +420,22 @@ pub(crate) fn render_para_xml(
     }
 
     let mut next_field_id = 1u32;
+    let rich_controls_slice: &[RichInlineControl] = para_ext
+        .map(|ext| ext.rich_controls.as_slice())
+        .unwrap_or(&[]);
+    let mut consumed_rich = vec![false; rich_controls_slice.len()];
+
+    let consume_rich =
+        |consumed: &mut [bool], pred: &dyn Fn(&RichInlineControl) -> bool| -> Option<usize> {
+            for (idx, rc) in rich_controls_slice.iter().enumerate() {
+                if !consumed[idx] && pred(rc) {
+                    consumed[idx] = true;
+                    return Some(idx);
+                }
+            }
+            None
+        };
+
     for run in &p.runs {
         out.push_str(&format!("<hp:run charPrIDRef=\"{}\">", run.char_shape_id));
         if !run.text.is_empty() {
@@ -430,13 +446,35 @@ pub(crate) fn render_para_xml(
         if let Some(ctrl) = &run.control {
             match ctrl {
                 InlineControl::Table(tbl) => {
-                    let rich = RichTable::from(tbl.as_ref());
-                    render_rich_table_xml(out, &rich, bin_data, charts);
+                    if let Some(idx) = consume_rich(&mut consumed_rich, &|rc| {
+                        matches!(rc, RichInlineControl::Table(_))
+                    }) && let RichInlineControl::Table(rt) = &rich_controls_slice[idx]
+                    {
+                        render_rich_table_xml(out, rt, bin_data, charts);
+                    } else {
+                        let rich = RichTable::from(tbl.as_ref());
+                        render_rich_table_xml(out, &rich, bin_data, charts);
+                    }
                 }
                 InlineControl::Equation(eq) => {
+                    let _ = consume_rich(&mut consumed_rich, &|rc| {
+                        matches!(
+                            rc,
+                            RichInlineControl::Shape(sh)
+                                if matches!(sh.geometry, crate::model::DrawingGeometry::Equation(_))
+                        )
+                    });
                     render_legacy_equation_xml(out, eq);
                 }
                 InlineControl::Field(f) => {
+                    let _ = consume_rich(&mut consumed_rich, &|rc| {
+                        matches!(
+                            rc,
+                            RichInlineControl::Field(_)
+                                | RichInlineControl::Hyperlink(_)
+                                | RichInlineControl::Bookmark(_)
+                        )
+                    });
                     let fid = next_field_id;
                     next_field_id += 1;
                     let ftype = match &f.kind {
@@ -476,18 +514,68 @@ pub(crate) fn render_para_xml(
                     ));
                 }
                 InlineControl::Picture(pic) => {
+                    let _ = consume_rich(&mut consumed_rich, &|rc| {
+                        matches!(
+                            rc,
+                            RichInlineControl::Shape(sh)
+                                if matches!(sh.geometry, crate::model::DrawingGeometry::Picture(_))
+                        )
+                    });
                     render_legacy_picture_xml(out, pic, bin_data);
                 }
                 InlineControl::Emf(emf) => {
+                    let _ = consume_rich(&mut consumed_rich, &|rc| {
+                        matches!(
+                            rc,
+                            RichInlineControl::Shape(sh)
+                                if matches!(
+                                    sh.geometry,
+                                    crate::model::DrawingGeometry::Picture(_)
+                                        | crate::model::DrawingGeometry::Ole(_)
+                                )
+                        )
+                    });
                     render_legacy_emf_xml(out, emf, bin_data);
                 }
                 InlineControl::TextBox(tb) => {
+                    let _ = consume_rich(&mut consumed_rich, &|rc| {
+                        matches!(
+                            rc,
+                            RichInlineControl::Shape(sh)
+                                if matches!(sh.geometry, crate::model::DrawingGeometry::Rect(_))
+                        )
+                    });
                     render_legacy_textbox_xml(out, tb, bin_data, charts);
                 }
                 InlineControl::Shape(sh) => {
+                    let _ = consume_rich(&mut consumed_rich, &|rc| {
+                        matches!(
+                            rc,
+                            RichInlineControl::Shape(rsh)
+                                if matches!(
+                                    rsh.geometry,
+                                    crate::model::DrawingGeometry::Line(_)
+                                        | crate::model::DrawingGeometry::Rect(_)
+                                        | crate::model::DrawingGeometry::Ellipse(_)
+                                        | crate::model::DrawingGeometry::Arc(_)
+                                        | crate::model::DrawingGeometry::Polygon(_)
+                                        | crate::model::DrawingGeometry::Curve(_)
+                                        | crate::model::DrawingGeometry::ConnectLine(_)
+                                        | crate::model::DrawingGeometry::Container(_)
+                                        | crate::model::DrawingGeometry::TextArt(_)
+                                )
+                        )
+                    });
                     render_legacy_shape_xml(out, sh, bin_data, charts);
                 }
                 InlineControl::Chart(ch) => {
+                    let _ = consume_rich(&mut consumed_rich, &|rc| {
+                        matches!(
+                            rc,
+                            RichInlineControl::Shape(sh)
+                                if matches!(sh.geometry, crate::model::DrawingGeometry::Chart(_))
+                        )
+                    });
                     render_legacy_chart_xml(out, ch, bin_data, charts);
                 }
                 InlineControl::Footnote(fn_obj) => {
@@ -513,9 +601,10 @@ pub(crate) fn render_para_xml(
         out.push_str("</hp:run>");
     }
 
-    // Lossless ParagraphExt rich controls, track-change markers, markpen, title marks, unknown XML
+    // Lossless ParagraphExt rich controls (unconsumed only), track-change markers, markpen, title marks, unknown XML
     if let Some(ext) = para_ext {
-        if !ext.rich_controls.is_empty()
+        let has_unconsumed_rich = consumed_rich.iter().any(|&used| !used);
+        if has_unconsumed_rich
             || !ext.track_change_markers.is_empty()
             || !ext.markpen_marks.is_empty()
             || !ext.title_marks.is_empty()
@@ -546,8 +635,10 @@ pub(crate) fn render_para_xml(
                     if tcm.para_end { "1" } else { "0" }
                 ));
             }
-            for rc in &ext.rich_controls {
-                render_rich_inline_control_xml(out, rc, bin_data, charts, &mut next_field_id);
+            for (idx, rc) in ext.rich_controls.iter().enumerate() {
+                if !consumed_rich[idx] {
+                    render_rich_inline_control_xml(out, rc, bin_data, charts, &mut next_field_id);
+                }
             }
             out.push_str("</hp:run>");
         }

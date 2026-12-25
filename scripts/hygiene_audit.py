@@ -56,7 +56,9 @@ ALLOWED_FIXTURE_CATEGORIES = {
 }
 
 MAX_CORPUS_TOTAL_BYTES = 1024 * 1024  # 1 MiB ceiling for tracked corpus
-MIN_CORPUS_FILES = 19
+MIN_CORPUS_FILES = 29
+MIN_EXTERNAL_CORPUS_FILES = 10
+EXTERNAL_SOURCE_RE = re.compile(r"^github:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}:.+$")
 
 # Stored as split fragments so this audit script itself stays free of raw forbidden tokens.
 AI_TRACE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
@@ -280,6 +282,7 @@ def verify_corpus_manifest() -> tuple[int, int, list[str]]:
     manifest_paths: set[pathlib.Path] = set()
     seen_sha: dict[str, str] = {}
     verified = 0
+    external_verified = 0
     total_bytes = 0
 
     for lineno, line in enumerate(raw_lines[1:], start=2):
@@ -313,6 +316,18 @@ def verify_corpus_manifest() -> tuple[int, int, list[str]]:
             issues.append(
                 f"fixtures/samples/MANIFEST.sha256.tsv:{lineno}: empty source for {rel_path}"
             )
+        elif rel_path.startswith("external/"):
+            if not EXTERNAL_SOURCE_RE.match(source.strip()):
+                issues.append(
+                    f"fixtures/samples/MANIFEST.sha256.tsv:{lineno}: external fixture '{rel_path}' "
+                    "must pin source as 'github:<owner>/<repo>@<40-char-sha>:<path>'"
+                )
+        elif rel_path.startswith(("valid/", "malformed/")):
+            if not source.strip().startswith("self-authored:"):
+                issues.append(
+                    f"fixtures/samples/MANIFEST.sha256.tsv:{lineno}: synthetic fixture '{rel_path}' "
+                    "must declare 'self-authored:...' provenance"
+                )
         if not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
             issues.append(
                 f"fixtures/samples/MANIFEST.sha256.tsv:{lineno}: "
@@ -359,6 +374,8 @@ def verify_corpus_manifest() -> tuple[int, int, list[str]]:
             continue
         seen_sha[actual_sha] = rel_path
         verified += 1
+        if rel_path.startswith("external/"):
+            external_verified += 1
 
     for disk_file in sorted(CORPUS_DIR.rglob("*")):
         if disk_file.is_file() and disk_file.resolve() != MANIFEST_PATH.resolve():
@@ -372,6 +389,11 @@ def verify_corpus_manifest() -> tuple[int, int, list[str]]:
         issues.append(
             f"fixtures/samples/MANIFEST.sha256.tsv: expected >= {MIN_CORPUS_FILES} fixtures, "
             f"found {verified}"
+        )
+    if external_verified < MIN_EXTERNAL_CORPUS_FILES:
+        issues.append(
+            f"fixtures/samples/MANIFEST.sha256.tsv: expected >= {MIN_EXTERNAL_CORPUS_FILES} "
+            f"external permissive fixtures under external/, found {external_verified}"
         )
     if total_bytes > MAX_CORPUS_TOTAL_BYTES:
         issues.append(

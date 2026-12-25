@@ -260,7 +260,7 @@ impl Transform2D {
     }
 
     /// Serialize as deterministic SVG `matrix(a b c d e f)`.
-    pub fn to_svg_matrix(&self) -> String {
+    pub fn to_svg_matrix(self) -> String {
         format!(
             "matrix({} {} {} {} {} {})",
             fmt_svg_num(self.a),

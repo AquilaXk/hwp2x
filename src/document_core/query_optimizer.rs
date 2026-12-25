@@ -3641,8 +3641,8 @@ impl<'a> QueryBuilder<'a> {
         }
     }
 
-    /// Produces the cost-estimated [`QueryPlan`] (after algebraic rewrite) without executing.
-    pub fn plan(&self) -> QueryPlan {
+    /// Produces the cost-estimated `QueryPlan` (after algebraic rewrite) without executing.
+    pub(crate) fn plan(&self) -> QueryPlan {
         let expr = self.build_expr();
         self.core.plan_query(&expr)
     }

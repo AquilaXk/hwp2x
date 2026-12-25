@@ -63,6 +63,12 @@ jobs:
           HWP2X_REQUIRE_CORPUS: "1"
         run: cargo test --all-targets
 
+      - name: Compile and run consumer examples
+        run: |
+          cargo check --examples
+          cargo run --example quickstart
+          cargo run --example convert_and_render
+
       - name: Run doc tests
         run: cargo test --doc
 
@@ -71,11 +77,41 @@ jobs:
           RUSTDOCFLAGS: "-D warnings"
         run: cargo doc --no-deps
 
-      - name: Verify deterministic Public API snapshot
-        run: python3 scripts/public_api_snapshot.py --check
+      - name: Verify deterministic Public API snapshot (full recursive expansion)
+        run: bash scripts/check_public_api.sh
 
       - name: Verify crate packaging
         run: cargo package --no-verify
+
+  coverage-floor:
+    name: Unconditional Line Coverage Floor (>=55%)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable toolchain with llvm-tools-preview
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: llvm-tools-preview
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: coverage-floor
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2
+        with:
+          tool: cargo-llvm-cov
+
+      - name: Enforce unconditional line coverage floor (>= 55%)
+        env:
+          HWP2X_REQUIRE_CORPUS: "1"
+        run: cargo llvm-cov --all-targets --fail-under-lines 55 --summary-only
 
   semver-checks:
     name: SemVer Compatibility Checks
@@ -105,7 +141,7 @@ jobs:
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
-        run: bash scripts/run_semver_checks.sh
+        run: bash scripts/check_semver.sh
 
   msrv-check:
     name: MSRV Check (Rust 1.88.0)
@@ -227,8 +263,19 @@ jobs:
         with:
           key: release-cli
 
+      - name: Install Poppler PDF rasterizer (pdftoppm)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+
       - name: Build release hwp2x CLI
         run: cargo build --release --bin hwp2x
+
+      - name: Verify Feature x Sample Corpus Matrix
+        run: python3 scripts/corpus_feature_matrix.py --check
+
+      - name: Run Independent Reference Visual Parity & Quality Ratchet
+        run: python3 scripts/check_visual_ratchet.py --check --require-pdftoppm
 
       - name: Run Tracked Corpus Visual Diff & Fail-Closed Gate
         run: bash scripts/visual_diff_corpus.sh
@@ -306,28 +353,9 @@ jobs:
       - name: Build release hwp2x CLI
         run: cargo build --release --bin hwp2x
 
-      - name: Run hwp2x bench on tracked multipage_report.hwp and write GitHub Step Summary
+      - name: Run Release Benchmark Ratchet (<= 2.0x) and Write GitHub Step Summary
         run: |
-          mkdir -p ci_bench_out
-          ./target/release/hwp2x bench fixtures/samples/valid/multipage_report.hwp --iterations 10 > ci_bench_out/bench.json
-          cat ci_bench_out/bench.json
-
-          {
-            echo "## hwp2x Benchmark Summary (\`fixtures/samples/valid/multipage_report.hwp\`)"
-            echo ""
-            echo "- **Fixture size**: $(jq -r '.fileBytes' ci_bench_out/bench.json) bytes ($(jq -r '.pages' ci_bench_out/bench.json) pages, $(jq -r '.iterations' ci_bench_out/bench.json) iterations)"
-            echo ""
-            echo "| Stage | Metric | Value |"
-            echo "| --- | --- | ---: |"
-            echo "| Parse | Average | $(jq -r '.parse.avgMs' ci_bench_out/bench.json) ms ($(jq -r '.parse.avgUs' ci_bench_out/bench.json) µs) |"
-            echo "| Layout (Cold) | Average | $(jq -r '.layout.coldAvgMs' ci_bench_out/bench.json) ms |"
-            echo "| Layout (Cached) | Average | $(jq -r '.layout.cachedAvgMs' ci_bench_out/bench.json) ms ($(jq -r '.layout.speedup' ci_bench_out/bench.json)x speedup) |"
-            echo "| Query (Linear) | Average | $(jq -r '.query.linearAvgUs' ci_bench_out/bench.json) µs |"
-            echo "| Query (Indexed) | Average | $(jq -r '.query.indexedAvgUs' ci_bench_out/bench.json) µs ($(jq -r '.query.speedup' ci_bench_out/bench.json)x speedup) |"
-            echo "| Export SVG | Page 0 | $(jq -r '.export.svg.avgMs' ci_bench_out/bench.json) ms ($(jq -r '.export.svg.bytes' ci_bench_out/bench.json) B) |"
-            echo "| Export PNG (96 DPI) | Page 0 | $(jq -r '.export.png96dpi.avgMs' ci_bench_out/bench.json) ms ($(jq -r '.export.png96dpi.bytes' ci_bench_out/bench.json) B) |"
-            echo "| Export PDF | Full Doc | $(jq -r '.export.pdf.avgMs' ci_bench_out/bench.json) ms ($(jq -r '.export.pdf.bytes' ci_bench_out/bench.json) B) |"
-          } >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/check_bench_regression.py --check --max-ratio 2.0 --summary-out "$GITHUB_STEP_SUMMARY"
 
   sonar:
     name: SonarCloud Coverage & Quality Gate

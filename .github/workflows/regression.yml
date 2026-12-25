@@ -65,34 +65,26 @@ jobs:
         with:
           key: regression-visual
 
+      - name: Install Poppler (pdftoppm), Headless Office Engine (soffice), and CJK Fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils libreoffice-writer fonts-noto-cjk
+
       - name: Build release hwp2x CLI
         run: cargo build --release --bin hwp2x
+
+      - name: Verify Feature x Sample Corpus Matrix
+        run: python3 scripts/corpus_feature_matrix.py --check
+
+      - name: Run Independent Reference Visual Parity & Per-Page Quality Ratchet
+        run: python3 scripts/check_visual_ratchet.py --check --require-pdftoppm --require-soffice
 
       - name: Run Tracked Corpus Visual Parity & Fail-Closed Regression Suite
         run: bash scripts/visual_diff_corpus.sh
 
-      - name: Benchmark Tracked multipage_report.hwp & Write Step Summary
+      - name: Enforce Release Benchmark Ratchet (<= 2.0x) & Write Step Summary
         run: |
-          mkdir -p target/visual-regression
-          ./target/release/hwp2x bench fixtures/samples/valid/multipage_report.hwp --iterations 10 > target/visual-regression/bench_multipage_report.json
-          cat target/visual-regression/bench_multipage_report.json
-
-          {
-            echo "## hwp2x Tracked Corpus Regression Benchmark (\`fixtures/samples/valid/multipage_report.hwp\`)"
-            echo ""
-            echo "- **Fixture size**: $(jq -r '.fileBytes' target/visual-regression/bench_multipage_report.json) bytes ($(jq -r '.pages' target/visual-regression/bench_multipage_report.json) pages, $(jq -r '.iterations' target/visual-regression/bench_multipage_report.json) iterations)"
-            echo ""
-            echo "| Stage | Metric | Value |"
-            echo "| --- | --- | ---: |"
-            echo "| Parse | Average | $(jq -r '.parse.avgMs' target/visual-regression/bench_multipage_report.json) ms ($(jq -r '.parse.avgUs' target/visual-regression/bench_multipage_report.json) µs) |"
-            echo "| Layout (Cold) | Average | $(jq -r '.layout.coldAvgMs' target/visual-regression/bench_multipage_report.json) ms |"
-            echo "| Layout (Cached) | Average | $(jq -r '.layout.cachedAvgMs' target/visual-regression/bench_multipage_report.json) ms ($(jq -r '.layout.speedup' target/visual-regression/bench_multipage_report.json)x speedup) |"
-            echo "| Query (Linear) | Average | $(jq -r '.query.linearAvgUs' target/visual-regression/bench_multipage_report.json) µs |"
-            echo "| Query (Indexed) | Average | $(jq -r '.query.indexedAvgUs' target/visual-regression/bench_multipage_report.json) µs ($(jq -r '.query.speedup' target/visual-regression/bench_multipage_report.json)x speedup) |"
-            echo "| Export SVG | Page 0 | $(jq -r '.export.svg.avgMs' target/visual-regression/bench_multipage_report.json) ms ($(jq -r '.export.svg.bytes' target/visual-regression/bench_multipage_report.json) B) |"
-            echo "| Export PNG (96 DPI) | Page 0 | $(jq -r '.export.png96dpi.avgMs' target/visual-regression/bench_multipage_report.json) ms ($(jq -r '.export.png96dpi.bytes' target/visual-regression/bench_multipage_report.json) B) |"
-            echo "| Export PDF | Full Doc | $(jq -r '.export.pdf.avgMs' target/visual-regression/bench_multipage_report.json) ms ($(jq -r '.export.pdf.bytes' target/visual-regression/bench_multipage_report.json) B) |"
-          } >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/check_bench_regression.py --check --max-ratio 2.0 --summary-out "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Visual Regression Artifacts
         if: always()

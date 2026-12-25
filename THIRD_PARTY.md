@@ -45,12 +45,14 @@ This project depends only on permissive open-source packages (MIT, Apache-2.0, a
 
 ## Tracked Sample Fixtures (`fixtures/samples/`)
 
-All regression, visual parity, and fail-closed adversarial sample documents tracked under `fixtures/samples/` are 100% self-authored and deterministic (`Apache-2.0`, `Copyright 2026 AquilaXk`). No third-party proprietary or copyrighted documents are committed to this repository.
+Tracked regression, visual parity, and fail-closed adversarial fixtures under `fixtures/samples/` are strictly separated into self-authored synthetic fixtures (`valid/`, `malformed/`) and pinned permissive-licensed external real-world fixtures (`external/`). No proprietary or unlicensed documents are committed to this repository.
 
-| Directory | Contents | Generator | License (SPDX) | Verification |
+| Directory | Contents | Source / Provenance | License (SPDX) | Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| `fixtures/samples/valid/` | Deterministic HWP 5.0, HWP 3.x, HWPX, HML, encrypted (`123456`), ViewText distribution, chart/shape, and PDF fixtures | `examples/gen_tracked_fixtures.rs` | `Apache-2.0` | `fixtures/samples/MANIFEST.sha256.tsv` |
-| `fixtures/samples/malformed/` | Truncated CFB/HWP3, corrupt ZIP/PDF, XXE `<!DOCTYPE>` HML, and tiny DEFLATE bomb adversarial inputs | `examples/gen_tracked_fixtures.rs` | `Apache-2.0` | `fixtures/samples/MANIFEST.sha256.tsv` |
+| `fixtures/samples/valid/` | 14 self-authored deterministic HWP 5.0, HWP 3.x, HWPX, HML, encrypted (`123456`), ViewText distribution, chart/shape, and PDF fixtures | `self-authored:examples/gen_tracked_fixtures.rs` | `Apache-2.0` | `fixtures/samples/MANIFEST.sha256.tsv` |
+| `fixtures/samples/malformed/` | 6 self-authored adversarial inputs (truncated CFB/HWP3, corrupt ZIP/PDF, XXE `<!DOCTYPE>` HML, tiny DEFLATE bomb) | `self-authored:examples/gen_tracked_fixtures.rs` | `Apache-2.0` | `fixtures/samples/MANIFEST.sha256.tsv` |
+| `fixtures/samples/external/` (5 HWP 5.0) | `hwplib_table.hwp`, `hwplib_equation.hwp`, `hwplib_header_footer.hwp`, `hwplib_merging_cell.hwp`, `hwplib_footnote_endnote.hwp` | [`neolord0/hwplib`](https://github.com/neolord0/hwplib) @ commit `db5269ff723e88626403e3f2b7335ef77213b4f9` | `Apache-2.0` | `fixtures/samples/MANIFEST.sha256.tsv` |
+| `fixtures/samples/external/` (5 HWPX) | `hwpxlib_simple_table.hwpx`, `hwpxlib_simple_equation.hwpx`, `hwpxlib_header_footer.hwpx`, `hwpxlib_pagesize_margin.hwpx`, `hwpxlib_change_track.hwpx` | [`neolord0/hwpxlib`](https://github.com/neolord0/hwpxlib) @ commit `5c41a49b6af635cc2e9fa36f3b85f737e69ffb2b` | `Apache-2.0` | `fixtures/samples/MANIFEST.sha256.tsv` |
 
 Every tracked file's exact byte size, SHA-256 digest, provenance source, license, and category are pinned in [`fixtures/samples/MANIFEST.sha256.tsv`](fixtures/samples/MANIFEST.sha256.tsv) and enforced by `python3 scripts/hygiene_audit.py --verify-corpus` and `tests/tracked_corpus_suite.rs`. See [`PROVENANCE.md`](PROVENANCE.md) for the specification boundary attestation.
 
