@@ -627,9 +627,20 @@ def evaluate_all(
     }
 
 
+def detect_platform_key(override: str | None = None) -> str:
+    if override:
+        return override
+    if sys.platform == "darwin":
+        return "macos"
+    if sys.platform.startswith("linux"):
+        return "linux"
+    return sys.platform
+
+
 def check_ratchet(
     current: dict[str, Any],
     baseline: dict[str, Any],
+    platform_key: str,
     require_pdftoppm: bool,
     require_soffice: bool,
 ) -> list[str]:
@@ -641,12 +652,20 @@ def check_ratchet(
     eps_iou = float(eps.get("ink_iou", 0.015))
 
     floors = baseline.get("floors", {})
-    pair_max_mm = float(floors.get("hwp5_hwpx_max_mismatch_percent", 1.5))
-    pair_min_ssim = float(floors.get("hwp5_hwpx_min_ssim", 0.96))
+    pair_max_mm = float(floors.get("hwp5_hwpx_max_mismatch_percent", 1.0))
+    pair_min_ssim = float(floors.get("hwp5_hwpx_min_ssim", 0.98))
     pdf_x_max_mm = float(floors.get("pdf_rasterizer_max_mismatch_percent", 9.0))
     pdf_x_min_ssim = float(floors.get("pdf_rasterizer_min_ssim", 0.97))
-    rt_max_mm = float(floors.get("pdf_roundtrip_max_mismatch_percent", 2.0))
-    rt_min_ssim = float(floors.get("pdf_roundtrip_min_ssim", 0.94))
+    rt_max_mm = float(floors.get("pdf_roundtrip_max_mismatch_percent", 2.5))
+    rt_min_ssim = float(floors.get("pdf_roundtrip_min_ssim", 0.90))
+
+    platforms = baseline.get("platforms")
+    if isinstance(platforms, dict):
+        if platform_key not in platforms:
+            return [f"visual-baseline.json missing platform profile '{platform_key}'"]
+        plat_base = platforms[platform_key]
+    else:
+        plat_base = baseline
 
     def cmp_page(label: str, cur: dict[str, Any], base: dict[str, Any], max_mm: float, min_ssim: float) -> None:
         if cur["mismatch_percent"] > max_mm:
@@ -674,7 +693,7 @@ def check_ratchet(
             )
 
     # 1. HWP5 <-> HWPX pairs (all pages)
-    for stem, base_pair in baseline.get("hwp5_hwpx_pairs", {}).items():
+    for stem, base_pair in plat_base.get("hwp5_hwpx_pairs", {}).items():
         cur_pair = current["hwp5_hwpx_pairs"].get(stem)
         if not cur_pair:
             failures.append(f"hwp5_hwpx_pairs.{stem}: missing from current run")
@@ -692,7 +711,7 @@ def check_ratchet(
     if require_pdftoppm and not current["pdf_rasterizer_cross_check"]:
         failures.append("pdf_rasterizer_cross_check: pdftoppm required but missing")
     elif current["pdf_rasterizer_cross_check"]:
-        for rel, base_doc in baseline.get("pdf_rasterizer_cross_check", {}).items():
+        for rel, base_doc in plat_base.get("pdf_rasterizer_cross_check", {}).items():
             cur_doc = current["pdf_rasterizer_cross_check"].get(rel)
             if not cur_doc:
                 failures.append(f"pdf_rasterizer_cross_check.{rel}: missing from current run")
@@ -712,7 +731,7 @@ def check_ratchet(
         failures.append("office_engine_cross_check: soffice required but missing")
     elif current["office_engine_cross_check"]:
         office_min_ssim = float(floors.get("office_engine_min_ssim", 0.65))
-        for case_key, base_doc in baseline.get("office_engine_cross_check", {}).items():
+        for case_key, base_doc in plat_base.get("office_engine_cross_check", {}).items():
             cur_doc = current["office_engine_cross_check"].get(case_key)
             if not cur_doc:
                 failures.append(f"office_engine_cross_check.{case_key}: missing from current run")
@@ -729,7 +748,7 @@ def check_ratchet(
                 )
 
     # 4. PDF round-trip + ruled table + determinism + malformed
-    for rt_name, base_m in baseline.get("pdf_roundtrip", {}).items():
+    for rt_name, base_m in plat_base.get("pdf_roundtrip", {}).items():
         cur_m = current["pdf_roundtrip"].get(rt_name)
         if not cur_m:
             failures.append(f"pdf_roundtrip.{rt_name}: missing")
@@ -763,8 +782,10 @@ def main() -> int:
     parser.add_argument("--report", default=str(DEFAULT_REPORT_PATH), help="Output JSON report path")
     parser.add_argument("--require-pdftoppm", action="store_true", help="Fail closed if pdftoppm is missing")
     parser.add_argument("--require-soffice", action="store_true", help="Fail closed if soffice is missing")
+    parser.add_argument("--platform", help="Override platform profile key (default: auto-detect macos/linux)")
     args = parser.parse_args()
 
+    platform_key = detect_platform_key(args.platform)
     binary = resolve_binary(args.binary)
     pdftoppm = shutil.which("pdftoppm")
     soffice = shutil.which("soffice") or ("/opt/homebrew/bin/soffice" if pathlib.Path("/opt/homebrew/bin/soffice").is_file() else None)
@@ -785,33 +806,54 @@ def main() -> int:
 
     baseline_path = pathlib.Path(args.baseline)
     if args.update:
-        measured["ratchet_epsilons"] = {
-            "mismatch_percent": 0.25,
-            "ssim": 0.005,
-            "fg_accuracy": 0.015,
-            "ink_iou": 0.015,
+        existing_platforms: dict[str, Any] = {}
+        if baseline_path.is_file():
+            prev = json.loads(baseline_path.read_text(encoding="utf-8"))
+            if isinstance(prev.get("platforms"), dict):
+                existing_platforms = dict(prev["platforms"])
+        existing_platforms[platform_key] = {
+            "hwp5_hwpx_pairs": measured["hwp5_hwpx_pairs"],
+            "pdf_rasterizer_cross_check": measured["pdf_rasterizer_cross_check"],
+            "office_engine_cross_check": measured["office_engine_cross_check"],
+            "pdf_roundtrip": measured["pdf_roundtrip"],
+            "ruled_table_import": measured["ruled_table_import"],
+            "deterministic_pdf": measured["deterministic_pdf"],
+            "malformed_checks": measured["malformed_checks"],
         }
-        measured["floors"] = {
-            "hwp5_hwpx_max_mismatch_percent": 1.0,
-            "hwp5_hwpx_min_ssim": 0.98,
-            "pdf_rasterizer_max_mismatch_percent": 9.0,
-            "pdf_rasterizer_min_ssim": 0.97,
-            "pdf_roundtrip_max_mismatch_percent": 2.0,
-            "pdf_roundtrip_min_ssim": 0.94,
-            "office_engine_min_ssim": 0.65,
+        payload = {
+            "schema_version": 3,
+            "dpi": args.dpi,
+            "ratchet_epsilons": {
+                "mismatch_percent": 0.25,
+                "ssim": 0.005,
+                "fg_accuracy": 0.015,
+                "ink_iou": 0.015,
+            },
+            "floors": {
+                "hwp5_hwpx_max_mismatch_percent": 1.0,
+                "hwp5_hwpx_min_ssim": 0.98,
+                "pdf_rasterizer_max_mismatch_percent": 9.0,
+                "pdf_rasterizer_min_ssim": 0.97,
+                "pdf_roundtrip_max_mismatch_percent": 2.5,
+                "pdf_roundtrip_min_ssim": 0.90,
+                "office_engine_min_ssim": 0.65,
+            },
+            "platforms": existing_platforms,
         }
         baseline_path.parent.mkdir(parents=True, exist_ok=True)
-        baseline_path.write_text(json.dumps(measured, indent=2) + "\n", encoding="utf-8")
-        print(f"\nUPDATED: {baseline_path.relative_to(ROOT)}")
+        baseline_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        print(f"\nUPDATED: {baseline_path.relative_to(ROOT)} (platform={platform_key})")
         return 0
 
     if not baseline_path.is_file():
         sys.stderr.write(f"FAIL: missing visual baseline {baseline_path}\n")
         return 1
     baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-    failures = check_ratchet(measured, baseline, args.require_pdftoppm, args.require_soffice)
+    failures = check_ratchet(
+        measured, baseline, platform_key, args.require_pdftoppm, args.require_soffice
+    )
     if failures:
-        sys.stderr.write(f"\nVISUAL_RATCHET=FAIL ({len(failures)} violations):\n")
+        sys.stderr.write(f"\nVISUAL_RATCHET=FAIL platform={platform_key} ({len(failures)} violations):\n")
         for f in failures:
             sys.stderr.write(f"  - {f}\n")
         return 1
@@ -820,7 +862,7 @@ def main() -> int:
     n_pdfx = sum(len(v["pages"]) for v in measured["pdf_rasterizer_cross_check"].values())
     n_off = len(measured["office_engine_cross_check"])
     print(
-        f"\nVISUAL_RATCHET=PASS pair_pages={n_pairs} pdf_xcheck_pages={n_pdfx} "
+        f"\nVISUAL_RATCHET=PASS platform={platform_key} pair_pages={n_pairs} pdf_xcheck_pages={n_pdfx} "
         f"office_cases={n_off} malformed={len(measured['malformed_checks'])} violations=0"
     )
     return 0

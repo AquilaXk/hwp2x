@@ -118,14 +118,25 @@ def measure_fixture(
     }
 
 
+def detect_platform_key(override: str | None = None) -> str:
+    if override:
+        return override
+    if sys.platform == "darwin":
+        return "macos"
+    if sys.platform.startswith("linux"):
+        return "linux"
+    return sys.platform
+
+
 def write_summary_markdown(
     summary_path: pathlib.Path,
     measured: dict[str, Any],
-    baseline: dict[str, Any] | None,
+    baseline_fixtures: dict[str, Any] | None,
     max_ratio: float,
+    platform_key: str,
 ) -> None:
     lines = [
-        "## hwp2x Release Benchmark Regression Ratchet",
+        f"## hwp2x Release Benchmark Regression Ratchet (`{platform_key}`)",
         "",
         f"- **Threshold**: median-of-N `<= {max_ratio:.2f}x` baseline (with sub-ms noise floor)",
         "",
@@ -133,7 +144,7 @@ def write_summary_markdown(
         "| :--- | :--- | ---: | ---: | ---: | :---: |",
     ]
     for rel_fixture, entry in measured.items():
-        base_entry = (baseline or {}).get("fixtures", {}).get(rel_fixture, {})
+        base_entry = (baseline_fixtures or {}).get(rel_fixture, {})
         base_meds = base_entry.get("medians_us", {})
         for key, label, floor_us in STAGES:
             cur_v = entry["medians_us"][key]
@@ -166,20 +177,33 @@ def main() -> int:
     parser.add_argument("--warmup", type=int, default=1, help="Warm-up runs before timing (default: 1)")
     parser.add_argument("--max-ratio", type=float, default=2.0, help="Max allowed regression ratio (default: 2.0)")
     parser.add_argument("--baseline", default=str(BASELINE_PATH), help="Baseline JSON path")
+    parser.add_argument("--platform", help="Override platform profile key (default: auto-detect macos/linux)")
     parser.add_argument("--summary-out", help="Optional Markdown file (e.g. $GITHUB_STEP_SUMMARY) to append")
     args = parser.parse_args()
 
+    platform_key = detect_platform_key(args.platform)
     binary = resolve_binary(args.binary)
     baseline_path = pathlib.Path(args.baseline)
 
     fixtures = list(DEFAULT_FIXTURES)
     existing_baseline: dict[str, Any] | None = None
+    baseline_fixtures: dict[str, Any] = {}
     if args.check:
         if not baseline_path.is_file():
             sys.stderr.write(f"FAIL: missing benchmark baseline {baseline_path}\n")
             return 1
         existing_baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-        fixtures = list(existing_baseline.get("fixtures", {}).keys())
+        platforms = existing_baseline.get("platforms")
+        if isinstance(platforms, dict):
+            if platform_key not in platforms:
+                sys.stderr.write(
+                    f"FAIL: missing platform profile '{platform_key}' in {baseline_path}\n"
+                )
+                return 1
+            baseline_fixtures = platforms[platform_key].get("fixtures", {})
+        else:
+            baseline_fixtures = existing_baseline.get("fixtures", {})
+        fixtures = list(baseline_fixtures.keys())
         if not fixtures:
             sys.stderr.write(f"FAIL: empty fixture list in {baseline_path}\n")
             return 1
@@ -191,19 +215,25 @@ def main() -> int:
         )
 
     if args.update:
+        existing_platforms: dict[str, Any] = {}
+        if baseline_path.is_file():
+            prev = json.loads(baseline_path.read_text(encoding="utf-8"))
+            if isinstance(prev.get("platforms"), dict):
+                existing_platforms = dict(prev["platforms"])
+        existing_platforms[platform_key] = {"fixtures": measured}
         payload = {
-            "schema_version": 1,
+            "schema_version": 2,
             "methodology": "release build, warm-up + median-of-N via `hwp2x bench`",
             "max_regression_ratio": args.max_ratio,
             "iterations": args.iterations,
             "runs": args.runs,
             "warmup": args.warmup,
             "stage_noise_floors_us": {k: floor for k, _, floor in STAGES},
-            "fixtures": measured,
+            "platforms": existing_platforms,
         }
         baseline_path.parent.mkdir(parents=True, exist_ok=True)
         baseline_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-        print(f"UPDATED: {baseline_path.relative_to(ROOT)} ({len(measured)} fixtures)")
+        print(f"UPDATED: {baseline_path.relative_to(ROOT)} (platform={platform_key}, {len(measured)} fixtures)")
         for rel_fixture, entry in measured.items():
             m = entry["medians_us"]
             print(
@@ -217,9 +247,11 @@ def main() -> int:
     floors = existing_baseline.get("stage_noise_floors_us", {})
     failures: list[str] = []
 
-    print(f"=== hwp2x Benchmark Regression Ratchet (max_ratio={max_ratio:.2f}x, runs={args.runs}) ===")
+    print(
+        f"=== hwp2x Benchmark Regression Ratchet (platform={platform_key}, max_ratio={max_ratio:.2f}x, runs={args.runs}) ==="
+    )
     for rel_fixture, entry in measured.items():
-        base_meds = existing_baseline["fixtures"][rel_fixture]["medians_us"]
+        base_meds = baseline_fixtures[rel_fixture]["medians_us"]
         for key, label, default_floor in STAGES:
             cur_v = entry["medians_us"][key]
             base_v = float(base_meds[key])
@@ -239,15 +271,20 @@ def main() -> int:
                 )
 
     if args.summary_out:
-        write_summary_markdown(pathlib.Path(args.summary_out), measured, existing_baseline, max_ratio)
+        write_summary_markdown(
+            pathlib.Path(args.summary_out), measured, baseline_fixtures, max_ratio, platform_key
+        )
 
     if failures:
-        sys.stderr.write(f"\nBENCH_RATCHET=FAIL ({len(failures)} regressions):\n")
+        sys.stderr.write(f"\nBENCH_RATCHET=FAIL platform={platform_key} ({len(failures)} regressions):\n")
         for f in failures:
             sys.stderr.write(f"  - {f}\n")
         return 1
 
-    print(f"\nBENCH_RATCHET=PASS fixtures={len(measured)} stages={len(measured) * len(STAGES)} regressions=0")
+    print(
+        f"\nBENCH_RATCHET=PASS platform={platform_key} fixtures={len(measured)} "
+        f"stages={len(measured) * len(STAGES)} regressions=0"
+    )
     return 0
 
 

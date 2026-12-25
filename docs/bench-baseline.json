@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "methodology": "release build, warm-up + median-of-N via `hwp2x bench`",
   "max_regression_ratio": 2.0,
   "iterations": 10,
@@ -15,61 +15,125 @@
     "export_png_us": 1000.0,
     "export_pdf_us": 500.0
   },
-  "fixtures": {
-    "fixtures/samples/valid/multipage_report.hwp": {
-      "file_bytes": 9728,
-      "pages": 5,
-      "medians_us": {
-        "parse_us": 1176.95,
-        "layout_cold_us": 781.0,
-        "layout_cached_us": 0.0,
-        "query_linear_us": 80.39,
-        "query_indexed_us": 2.51,
-        "export_svg_us": 16.0,
-        "export_png_us": 4037.0,
-        "export_pdf_us": 583.0
+  "platforms": {
+    "macos": {
+      "fixtures": {
+        "fixtures/samples/valid/multipage_report.hwp": {
+          "file_bytes": 9728,
+          "pages": 5,
+          "medians_us": {
+            "parse_us": 1176.95,
+            "layout_cold_us": 781.0,
+            "layout_cached_us": 0.0,
+            "query_linear_us": 80.39,
+            "query_indexed_us": 2.51,
+            "export_svg_us": 16.0,
+            "export_png_us": 4037.0,
+            "export_pdf_us": 583.0
+          }
+        },
+        "fixtures/samples/valid/sample_demo.hwpx": {
+          "file_bytes": 5662,
+          "pages": 1,
+          "medians_us": {
+            "parse_us": 803.48,
+            "layout_cold_us": 74.0,
+            "layout_cached_us": 0.0,
+            "query_linear_us": 9.24,
+            "query_indexed_us": 2.59,
+            "export_svg_us": 9.0,
+            "export_png_us": 1530.0,
+            "export_pdf_us": 38.0
+          }
+        },
+        "fixtures/samples/external/hwplib_table.hwp": {
+          "file_bytes": 17408,
+          "pages": 1,
+          "medians_us": {
+            "parse_us": 662.35,
+            "layout_cold_us": 42.0,
+            "layout_cached_us": 0.0,
+            "query_linear_us": 7.38,
+            "query_indexed_us": 1.78,
+            "export_svg_us": 6.0,
+            "export_png_us": 1104.0,
+            "export_pdf_us": 5.0
+          }
+        },
+        "fixtures/samples/external/hwpxlib_simple_table.hwpx": {
+          "file_bytes": 13315,
+          "pages": 1,
+          "medians_us": {
+            "parse_us": 603.84,
+            "layout_cold_us": 22.0,
+            "layout_cached_us": 0.0,
+            "query_linear_us": 3.75,
+            "query_indexed_us": 1.84,
+            "export_svg_us": 3.0,
+            "export_png_us": 991.0,
+            "export_pdf_us": 3.0
+          }
+        }
       }
     },
-    "fixtures/samples/valid/sample_demo.hwpx": {
-      "file_bytes": 5662,
-      "pages": 1,
-      "medians_us": {
-        "parse_us": 803.48,
-        "layout_cold_us": 74.0,
-        "layout_cached_us": 0.0,
-        "query_linear_us": 9.24,
-        "query_indexed_us": 2.59,
-        "export_svg_us": 9.0,
-        "export_png_us": 1530.0,
-        "export_pdf_us": 38.0
-      }
-    },
-    "fixtures/samples/external/hwplib_table.hwp": {
-      "file_bytes": 17408,
-      "pages": 1,
-      "medians_us": {
-        "parse_us": 662.35,
-        "layout_cold_us": 42.0,
-        "layout_cached_us": 0.0,
-        "query_linear_us": 7.38,
-        "query_indexed_us": 1.78,
-        "export_svg_us": 6.0,
-        "export_png_us": 1104.0,
-        "export_pdf_us": 5.0
-      }
-    },
-    "fixtures/samples/external/hwpxlib_simple_table.hwpx": {
-      "file_bytes": 13315,
-      "pages": 1,
-      "medians_us": {
-        "parse_us": 603.84,
-        "layout_cold_us": 22.0,
-        "layout_cached_us": 0.0,
-        "query_linear_us": 3.75,
-        "query_indexed_us": 1.84,
-        "export_svg_us": 3.0,
-        "export_png_us": 991.0,
-        "export_pdf_us": 3.0
+    "linux": {
+      "fixtures": {
+        "fixtures/samples/valid/multipage_report.hwp": {
+          "file_bytes": 9728,
+          "pages": 5,
+          "medians_us": {
+            "parse_us": 1190.5,
+            "layout_cold_us": 1028.0,
+            "layout_cached_us": 0.0,
+            "query_linear_us": 104.4,
+            "query_indexed_us": 3.6,
+            "export_svg_us": 17.0,
+            "export_png_us": 10308.0,
+            "export_pdf_us": 2427.0
+          }
+        },
+        "fixtures/samples/valid/sample_demo.hwpx": {
+          "file_bytes": 5662,
+          "pages": 1,
+          "medians_us": {
+            "parse_us": 569.8,
+            "layout_cold_us": 164.0,
+            "layout_cached_us": 0.0,
+            "query_linear_us": 11.3,
+            "query_indexed_us": 3.8,
+            "export_svg_us": 10.0,
+            "export_png_us": 4125.0,
+            "export_pdf_us": 91.0
+          }
+        },
+        "fixtures/samples/external/hwplib_table.hwp": {
+          "file_bytes": 17408,
+          "pages": 1,
+          "medians_us": {
+            "parse_us": 357.0,
+            "layout_cold_us": 90.0,
+            "layout_cached_us": 0.0,
+            "query_linear_us": 7.5,
+            "query_indexed_us": 1.7,
+            "export_svg_us": 7.0,
+            "export_png_us": 2451.0,
+            "export_pdf_us": 27.0
+          }
+        },
+        "fixtures/samples/external/hwpxlib_simple_table.hwpx": {
+          "file_bytes": 13315,
+          "pages": 1,
+          "medians_us": {
+            "parse_us": 772.9,
+            "layout_cold_us": 70.0,
+            "layout_cached_us": 0.0,
+            "query_linear_us": 4.1,
+            "query_indexed_us": 2.1,
+            "export_svg_us": 4.0,
+            "export_png_us": 3110.0,
+            "export_pdf_us": 5.0
+          }
+        }
       }
     }
   }

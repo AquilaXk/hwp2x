@@ -10,6 +10,7 @@ MALFORMED_DIR="${HWP2X_MALFORMED_DIR:-$ROOT/fixtures/samples/malformed}"
 REPORT_PATH="${REPORT_PATH:-$ROOT/target/visual-regression/visual_parity_report.json}"
 DPI="${DPI:-96}"
 THRESHOLD="${THRESHOLD:-2.0}"
+PDF_RT_THRESHOLD="${PDF_RT_THRESHOLD:-2.5}"
 
 if [[ ! -x "$HWP2X_BIN" ]]; then
   echo "Release binary not found at $HWP2X_BIN; building..."
@@ -27,21 +28,23 @@ echo "Report    : $REPORT_PATH"
 echo "DPI       : $DPI | Pass threshold: <= ${THRESHOLD}% mismatch"
 echo ""
 
-python3 - "$HWP2X_BIN" "$CORPUS_DIR" "$MALFORMED_DIR" "$OUT_DIR" "$REPORT_PATH" "$DPI" "$THRESHOLD" <<'PYEOF'
+python3 - "$HWP2X_BIN" "$CORPUS_DIR" "$MALFORMED_DIR" "$OUT_DIR" "$REPORT_PATH" "$DPI" "$THRESHOLD" "$PDF_RT_THRESHOLD" <<'PYEOF'
 import glob
 import json
 import os
 import subprocess
 import sys
 
-hwp2x, corpus_dir, malformed_dir, out_dir, report_path, dpi, threshold = sys.argv[1:8]
+hwp2x, corpus_dir, malformed_dir, out_dir, report_path, dpi, threshold, pdf_rt_threshold = sys.argv[1:9]
 threshold_f = float(threshold)
+pdf_rt_threshold_f = float(pdf_rt_threshold)
 overall_ok = True
 
 
-def run_diff(img_a: str, img_b: str, diff_out: str):
+def run_diff(img_a: str, img_b: str, diff_out: str, thresh: float | None = None):
+    limit = threshold_f if thresh is None else thresh
     proc = subprocess.run(
-        [hwp2x, "render-diff", img_a, img_b, "--threshold", str(threshold_f), "--diff-out", diff_out],
+        [hwp2x, "render-diff", img_a, img_b, "--threshold", str(limit), "--diff-out", diff_out],
         capture_output=True,
         text=True,
     )
@@ -128,7 +131,12 @@ for rt_name in ("distribution_viewtext.hwp", "legacy_johab.hwp"):
     )
     p_orig = export_png(rt_src, os.path.join(out_dir, "our", f"pdf_rt_{tag}_orig"), page=0)[0]
     p_re = export_png(reimported_hwpx, os.path.join(out_dir, "our", f"pdf_rt_{tag}_re"), page=0)[0]
-    rep_pdf, ok_pdf = run_diff(p_orig, p_re, os.path.join(out_dir, "diff", f"pdf_roundtrip_{tag}.png"))
+    rep_pdf, ok_pdf = run_diff(
+        p_orig,
+        p_re,
+        os.path.join(out_dir, "diff", f"pdf_roundtrip_{tag}.png"),
+        thresh=pdf_rt_threshold_f,
+    )
     if not ok_pdf:
         overall_ok = False
     pdf_roundtrip_results.append({

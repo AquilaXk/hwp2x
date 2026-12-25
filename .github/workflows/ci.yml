@@ -263,10 +263,10 @@ jobs:
         with:
           key: release-cli
 
-      - name: Install Poppler PDF rasterizer (pdftoppm)
+      - name: Install Poppler PDF rasterizer (pdftoppm) and CJK fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils
+          sudo apt-get install -y --no-install-recommends poppler-utils fonts-noto-cjk
 
       - name: Build release hwp2x CLI
         run: cargo build --release --bin hwp2x
