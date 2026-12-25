@@ -36,6 +36,12 @@ All participants are expected to follow our [Code of Conduct](CODE_OF_CONDUCT.md
   cargo install --locked wasm-bindgen-cli --version "$WB_VER"
   ```
 - **Node.js 22+** (for WASM Node E2E tests and `hwp2x-studio`).
+- **Public API & SemVer guard tools** (optional locally; enforced in CI):
+  ```bash
+  rustup toolchain install nightly-2026-12-01 --profile minimal
+  cargo install --locked cargo-public-api --version 0.53.0
+  cargo install --locked cargo-semver-checks --version 0.52.0
+  ```
 
 ## Local Verification Checklist
 
@@ -52,6 +58,15 @@ cargo test --all-targets
 cargo test --doc
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 cargo package --no-verify
+./scripts/check_public_api.sh
+./scripts/check_semver.sh
+```
+
+If an intentional, SemVer-compatible change alters the core library public API, refresh the committed snapshot and review the diff before committing:
+
+```bash
+./scripts/check_public_api.sh --update
+git diff api/public-api.txt
 ```
 
 ### 2. WebAssembly & Studio Playground
