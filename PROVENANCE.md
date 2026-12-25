@@ -1,0 +1,31 @@
+# Engineering Provenance & Specification Boundary (`hwp2x`)
+
+## 1. Independent Specification-Driven Implementation
+
+`hwp2x` is an independent pure-Rust document engine licensed under the [Apache License, Version 2.0](LICENSE) (`Copyright 2026 AquilaXk`).
+
+- **Pure-Rust, Zero Native C/C++ Bindings**: All parsing, serialization, layout, pagination, rasterization, and PDF/SVG/HTML5/EPUB rendering run in memory-safe Rust (`#![forbid(unsafe_code)]` on the native library target) with zero C/C++ `-sys` crates and zero copyleft dependencies (enforced by [`deny.toml`](deny.toml)).
+- **Specification-First Methodology**:
+  1. **Specification Stage**: Binary record tags, stream framing, container limits, typography rules, formula DAG semantics, and round-trip invariants are derived from public file format standards and empirical black-box conformance tests.
+  2. **Implementation Stage**: All library, CLI, and WASM code is authored from scratch with zero code copying, translation, or mechanical porting from external implementations.
+  3. **Excluded Copyleft Codebases**: All `GPL-*`, `LGPL-*`, `AGPL-*`, and `MPL-*` office suite engines, converters, and document viewers are strictly excluded and never copied or ported.
+
+## 2. Public Format Specifications Referenced
+
+- **HWP 5.0 Binary Format**: MS-CFB v3 OLE2 compound binary container (`[MS-CFB]`), tagged record stream framing, zlib/DEFLATE stream compression, AES-128-ECB `ViewText` distribution streams, and PBKDF2/AES-CBC password encryption.
+- **Legacy HWP 3.x Binary Format**: `HWP Document File V3.00` container framing, KSSM Johab Hangul & KSC 5601 code tables, and legacy compressed body streams.
+- **HWPX (KS X 6101 / OWPML)**: Open XML Word Processor Markup Language over PKWARE ZIP / OCF containers, ODF 1.2 PBKDF2-SHA256 AES-CBC entry encryption, and namespace-validated XML schemas.
+- **HML 2.x (HWPML 2.91)**: Single-file XML document interchange structure with strict fail-closed DTD/XXE rejection.
+- **ISO 32000-1 (PDF 1.4–1.7)**: Deterministic PDF export and bounded PDF import (`editable` and `fidelity` profiles).
+- **Interchange & Typography Standards**: ECMA-376 OOXML (DOCX / DrawingML Charts), ODF 1.3 (ODT), RTF 1.9, EPUB 3.3, `[MS-EMF]` / `[MS-WMF]`, ISO/IEC 14496-22 OpenType / OFF, and Unicode UAX #14 / UAX #29 / UAX #50.
+
+## 3. Tracked Sample Corpus (`fixtures/samples/`)
+
+All tracked regression and parity fixtures under `fixtures/samples/` are 100% self-authored, deterministic, and licensed under `Apache-2.0`.
+
+- **Generator**: [`examples/gen_tracked_fixtures.rs`](examples/gen_tracked_fixtures.rs) reproduces every valid and adversarial fixture byte-for-byte.
+- **Integrity Manifest**: [`fixtures/samples/MANIFEST.sha256.tsv`](fixtures/samples/MANIFEST.sha256.tsv) pins exact byte size, SHA-256 digest, generator source, license (`Apache-2.0`), and category for every tracked file.
+- **Automated Verification**:
+  - `python3 scripts/hygiene_audit.py --verify-corpus` enforces exact manifest checksums, byte sizes, allowed permissive licenses, zero duplicate hashes, and zero untracked files.
+  - `HWP2X_REQUIRE_CORPUS=1 cargo test --test tracked_corpus_suite` validates every fixture end-to-end (parsing, rendering, cross-format visual parity `<= 2.0%`, password decryption, and fail-closed adversarial rejection).
+- **Attribution**: See [`THIRD_PARTY.md`](THIRD_PARTY.md) for direct dependency licenses and tracked corpus attribution.

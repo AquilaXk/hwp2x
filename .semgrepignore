@@ -1,3 +1,4 @@
+# Semgrep ignore patterns for hwp2x
 target/
 node_modules/
 **/node_modules/
@@ -7,4 +8,13 @@ ci_gate_out/
 ci_bench_out/
 output/
 coverage/
+fixtures/samples/
 *.wasm
+*.hwp
+*.hwpx
+*.hml
+*.pdf
+*.png
+*.zip
+*.tgz
+*.tar.gz

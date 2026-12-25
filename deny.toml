@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+# Dependency, license, and supply-chain policy for hwp2x (cargo-deny).
+# Allows permissive crates.io dependencies compatible with Apache-2.0 while
+# rejecting copyleft licenses (GPL/LGPL/AGPL/MPL), yanked crates, wildcard
+# versions, unknown registries/git sources, and C/C++ native `-sys` bindings.
+
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+ignore = []
+
+[licenses]
+confidence-threshold = 0.93
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+deny = [
+    { name = "freetype-sys" },
+    { name = "harfbuzz-sys" },
+    { name = "fontconfig-sys" },
+    { name = "libz-sys" },
+    { name = "bzip2-sys" },
+    { name = "openssl-sys" },
+    { name = "cairo-sys-rs" },
+    { name = "poppler-sys-rs" },
+    { name = "pdfium-render" },
+    { name = "expat-sys" },
+    { name = "libxml2-sys" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

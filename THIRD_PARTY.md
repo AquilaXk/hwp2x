@@ -43,6 +43,17 @@ This project depends only on permissive open-source packages (MIT, Apache-2.0, a
 | [`typescript`](https://github.com/microsoft/TypeScript) | `^5.7.0` | `Apache-2.0` | TypeScript type-checking for `hwp2x-studio` and `hwp2x-shared` |
 | [`vite`](https://github.com/vitejs/vite) | `^6.0.0` | `MIT` | Development server and static bundler for the `hwp2x-studio` web playground |
 
+## Tracked Sample Fixtures (`fixtures/samples/`)
+
+All regression, visual parity, and fail-closed adversarial sample documents tracked under `fixtures/samples/` are 100% self-authored and deterministic (`Apache-2.0`, `Copyright 2026 AquilaXk`). No third-party proprietary or copyrighted documents are committed to this repository.
+
+| Directory | Contents | Generator | License (SPDX) | Verification |
+| :--- | :--- | :--- | :--- | :--- |
+| `fixtures/samples/valid/` | Deterministic HWP 5.0, HWP 3.x, HWPX, HML, encrypted (`123456`), ViewText distribution, chart/shape, and PDF fixtures | `examples/gen_tracked_fixtures.rs` | `Apache-2.0` | `fixtures/samples/MANIFEST.sha256.tsv` |
+| `fixtures/samples/malformed/` | Truncated CFB/HWP3, corrupt ZIP/PDF, XXE `<!DOCTYPE>` HML, and tiny DEFLATE bomb adversarial inputs | `examples/gen_tracked_fixtures.rs` | `Apache-2.0` | `fixtures/samples/MANIFEST.sha256.tsv` |
+
+Every tracked file's exact byte size, SHA-256 digest, provenance source, license, and category are pinned in [`fixtures/samples/MANIFEST.sha256.tsv`](fixtures/samples/MANIFEST.sha256.tsv) and enforced by `python3 scripts/hygiene_audit.py --verify-corpus` and `tests/tracked_corpus_suite.rs`. See [`PROVENANCE.md`](PROVENANCE.md) for the specification boundary attestation.
+
 ## License Compatibility
 
-All direct and transitive runtime dependencies use permissive open-source licenses (`MIT`, `Apache-2.0`, `BSD-3-Clause`, `ISC`, `Unicode-3.0`, or `Zlib`) compatible with distribution under the Apache License, Version 2.0. Full transitive license metadata can be audited locally via `cargo metadata` and `Cargo.lock`.
+All direct and transitive runtime dependencies use permissive open-source licenses (`MIT`, `Apache-2.0`, `BSD-3-Clause`, `ISC`, `Unicode-3.0`, or `Zlib`) compatible with distribution under the Apache License, Version 2.0. Full transitive license metadata can be audited locally via `cargo metadata`, `cargo deny check`, and `Cargo.lock`.
