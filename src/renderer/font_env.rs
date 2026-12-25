@@ -1,0 +1,1072 @@
+use std::collections::HashMap;
+use std::sync::OnceLock;
+use ttf_parser::Face;
+
+/// High-level typographic family category for deterministic system font fallback.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(usize)]
+pub enum FontCategory {
+    CjkSerif = 0,
+    CjkSans = 1,
+    LatinSerif = 2,
+    LatinSans = 3,
+    Monospace = 4,
+}
+
+impl FontCategory {
+    #[inline(always)]
+    const fn cache_index(self, bold: bool) -> usize {
+        (self as usize) * 2 + (bold as usize)
+    }
+}
+
+/// Exact OpenType vertical & em-square metrics extracted from a loaded font face (`OS/2` / `hhea` / `head`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OpenTypeFontMetrics {
+    pub ascender: i16,
+    pub descender: i16,
+    pub line_gap: i16,
+    pub units_per_em: u16,
+    pub ascender_ratio: f64,
+    pub descender_ratio: f64,
+    pub line_gap_ratio: f64,
+}
+
+impl OpenTypeFontMetrics {
+    /// Extract exact OpenType vertical metrics directly from a parsed `ttf_parser::Face`,
+    /// honoring OpenType `OS/2` `USE_TYPO_METRICS` (`fsSelection` bit 7) and CJK `sTypoAscender`
+    /// when `hhea.ascender` stores WinAscent-style extended bounding boxes.
+    pub fn from_face(face: &Face<'_>) -> Self {
+        let units_per_em = face.units_per_em().max(1);
+        let upem = f64::from(units_per_em);
+        let hhea_asc = face.ascender();
+        let use_typo_flag = face
+            .tables()
+            .os2
+            .is_some_and(|os2| os2.use_typographic_metrics());
+        let prefer_typo = use_typo_flag || f64::from(hhea_asc) > upem * 1.05;
+
+        let ascender = if prefer_typo {
+            face.typographic_ascender()
+                .filter(|&a| a > 0)
+                .unwrap_or(hhea_asc)
+        } else {
+            hhea_asc
+        };
+        let descender = if prefer_typo {
+            face.typographic_descender()
+                .filter(|&d| d < 0)
+                .unwrap_or_else(|| face.descender())
+        } else {
+            face.descender()
+        };
+        let line_gap = if prefer_typo {
+            face.typographic_line_gap()
+                .unwrap_or_else(|| face.line_gap())
+        } else {
+            face.line_gap()
+        };
+
+        Self {
+            ascender,
+            descender,
+            line_gap,
+            units_per_em,
+            ascender_ratio: f64::from(ascender) / upem,
+            descender_ratio: f64::from(descender) / upem,
+            line_gap_ratio: f64::from(line_gap) / upem,
+        }
+    }
+
+    /// Fallback typographic metrics matching typical Korean/Latin 1000-UPEM OpenType faces
+    /// when no system font file is installed in the environment.
+    pub fn fallback_for(category: FontCategory) -> Self {
+        match category {
+            FontCategory::CjkSerif | FontCategory::CjkSans => Self {
+                ascender: 880,
+                descender: -120,
+                line_gap: 0,
+                units_per_em: 1000,
+                ascender_ratio: 0.88,
+                descender_ratio: -0.12,
+                line_gap_ratio: 0.0,
+            },
+            FontCategory::LatinSerif => Self {
+                ascender: 891,
+                descender: -216,
+                line_gap: 0,
+                units_per_em: 1000,
+                ascender_ratio: 0.891,
+                descender_ratio: -0.216,
+                line_gap_ratio: 0.0,
+            },
+            FontCategory::LatinSans | FontCategory::Monospace => Self {
+                ascender: 905,
+                descender: -212,
+                line_gap: 0,
+                units_per_em: 1000,
+                ascender_ratio: 0.905,
+                descender_ratio: -0.212,
+                line_gap_ratio: 0.0,
+            },
+        }
+    }
+
+    /// Exact baseline offset from the top of the glyph box in CSS px (`ascender / upem * font_size_px`),
+    /// clamped to `[0.70, 1.05] * font_size_px` to guard against pathological font headers.
+    #[inline]
+    pub fn baseline_offset_px(&self, font_size_px: f64) -> f64 {
+        font_size_px * self.ascender_ratio.clamp(0.70, 1.05)
+    }
+
+    /// Total natural line-height ratio `(ascender - descender + line_gap) / units_per_em`.
+    #[inline]
+    pub fn line_height_ratio(&self) -> f64 {
+        (f64::from(self.ascender) - f64::from(self.descender) + f64::from(self.line_gap))
+            / f64::from(self.units_per_em.max(1))
+    }
+}
+
+/// Loaded system font face paired with its exact OpenType metrics and source path.
+pub struct SystemFaceSlot {
+    pub path: &'static str,
+    pub face_index: u32,
+    pub face: Face<'static>,
+    pub metrics: OpenTypeFontMetrics,
+}
+
+/// Process-wide **lazy** system font catalog used by `FontEnvironment` and `font_metrics`.
+/// Each category/weight slot loads its `.ttf`/`.ttc`/`.otf` file on demand via its own `OnceLock`,
+/// eliminating cold CLI startup latency from unused font families.
+pub struct SystemFontCatalog {
+    cjk_serif_regular: OnceLock<Option<SystemFaceSlot>>,
+    cjk_serif_bold: OnceLock<Option<SystemFaceSlot>>,
+    cjk_sans_regular: OnceLock<Option<SystemFaceSlot>>,
+    cjk_sans_bold: OnceLock<Option<SystemFaceSlot>>,
+    latin_serif_regular: OnceLock<Option<SystemFaceSlot>>,
+    latin_serif_bold: OnceLock<Option<SystemFaceSlot>>,
+    latin_sans_regular: OnceLock<Option<SystemFaceSlot>>,
+    latin_sans_bold: OnceLock<Option<SystemFaceSlot>>,
+    mono_regular: OnceLock<Option<SystemFaceSlot>>,
+    mono_bold: OnceLock<Option<SystemFaceSlot>>,
+    unicode_fallback: OnceLock<Option<SystemFaceSlot>>,
+}
+
+static SYSTEM_CATALOG: SystemFontCatalog = SystemFontCatalog {
+    cjk_serif_regular: OnceLock::new(),
+    cjk_serif_bold: OnceLock::new(),
+    cjk_sans_regular: OnceLock::new(),
+    cjk_sans_bold: OnceLock::new(),
+    latin_serif_regular: OnceLock::new(),
+    latin_serif_bold: OnceLock::new(),
+    latin_sans_regular: OnceLock::new(),
+    latin_sans_bold: OnceLock::new(),
+    mono_regular: OnceLock::new(),
+    mono_bold: OnceLock::new(),
+    unicode_fallback: OnceLock::new(),
+};
+
+/// Cached `(FontCategory, bold) -> OpenTypeFontMetrics` table for zero-allocation hot lookups.
+static METRICS_CACHE: [OnceLock<OpenTypeFontMetrics>; 10] = [const { OnceLock::new() }; 10];
+
+fn load_first_slot(candidates: &[(&'static str, u32)]) -> Option<SystemFaceSlot> {
+    for &(path, face_index) in candidates {
+        if let Ok(data) = std::fs::read(path)
+            && Face::parse(&data, face_index).is_ok()
+        {
+            let leaked: &'static [u8] = Box::leak(data.into_boxed_slice());
+            if let Ok(face) = Face::parse(leaked, face_index) {
+                let metrics = OpenTypeFontMetrics::from_face(&face);
+                return Some(SystemFaceSlot {
+                    path,
+                    face_index,
+                    face,
+                    metrics,
+                });
+            }
+        }
+    }
+    None
+}
+
+impl SystemFontCatalog {
+    #[inline]
+    pub fn cjk_serif_regular(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .cjk_serif_regular
+            .get_or_init(|| {
+                load_first_slot(&[
+                    ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", 2),
+                    ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", 0),
+                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
+                    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                ])
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub fn cjk_serif_bold(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .cjk_serif_bold
+            .get_or_init(|| {
+                load_first_slot(&[
+                    ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 2),
+                    ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 0),
+                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
+                    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                ])
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub fn cjk_sans_regular(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .cjk_sans_regular
+            .get_or_init(|| {
+                load_first_slot(&[
+                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
+                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
+                    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
+                ])
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub fn cjk_sans_bold(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .cjk_sans_bold
+            .get_or_init(|| {
+                load_first_slot(&[
+                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
+                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 0),
+                    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                ])
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub fn latin_serif_regular(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .latin_serif_regular
+            .get_or_init(|| {
+                load_first_slot(&[
+                    (
+                        "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+                        0,
+                    ),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 0),
+                    ("/usr/share/fonts/truetype/freefont/FreeSerif.ttf", 0),
+                ])
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub fn latin_serif_bold(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .latin_serif_bold
+            .get_or_init(|| {
+                load_first_slot(&[
+                    (
+                        "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",
+                        0,
+                    ),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 0),
+                    ("/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf", 0),
+                ])
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub fn latin_sans_regular(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .latin_sans_regular
+            .get_or_init(|| {
+                load_first_slot(&[
+                    (
+                        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+                        0,
+                    ),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+                    ("/usr/share/fonts/truetype/freefont/FreeSans.ttf", 0),
+                ])
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub fn latin_sans_bold(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .latin_sans_bold
+            .get_or_init(|| {
+                load_first_slot(&[
+                    (
+                        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+                        0,
+                    ),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
+                    ("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf", 0),
+                ])
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub fn mono_regular(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .mono_regular
+            .get_or_init(|| {
+                load_first_slot(&[
+                    (
+                        "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+                        0,
+                    ),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
+                    ("/usr/share/fonts/truetype/freefont/FreeMono.ttf", 0),
+                ])
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub fn mono_bold(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .mono_bold
+            .get_or_init(|| {
+                load_first_slot(&[
+                    (
+                        "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf",
+                        0,
+                    ),
+                    (
+                        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+                        0,
+                    ),
+                    ("/usr/share/fonts/truetype/freefont/FreeMonoBold.ttf", 0),
+                ])
+            })
+            .as_ref()
+    }
+
+    /// Broad-coverage BMP/Old-Hangul/CJK fallback face (e.g. GNU Unifont), loaded lazily only on glyph miss.
+    #[inline]
+    pub fn unicode_fallback(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .unicode_fallback
+            .get_or_init(|| {
+                load_first_slot(&[
+                    ("/usr/share/fonts/opentype/unifont/unifont.otf", 0),
+                    ("/usr/share/fonts/opentype/unifont/unifont_csur.otf", 0),
+                ])
+            })
+            .as_ref()
+    }
+
+    /// Count how many font slots have actually been initialized so far (useful for lazy-loading diagnostics).
+    pub fn initialized_slot_count(&self) -> usize {
+        [
+            self.cjk_serif_regular.get().is_some(),
+            self.cjk_serif_bold.get().is_some(),
+            self.cjk_sans_regular.get().is_some(),
+            self.cjk_sans_bold.get().is_some(),
+            self.latin_serif_regular.get().is_some(),
+            self.latin_serif_bold.get().is_some(),
+            self.latin_sans_regular.get().is_some(),
+            self.latin_sans_bold.get().is_some(),
+            self.mono_regular.get().is_some(),
+            self.mono_bold.get().is_some(),
+            self.unicode_fallback.get().is_some(),
+        ]
+        .into_iter()
+        .filter(|&b| b)
+        .count()
+    }
+}
+
+/// Access the process-wide lazy system font catalog.
+#[inline(always)]
+pub fn system_catalog() -> &'static SystemFontCatalog {
+    &SYSTEM_CATALOG
+}
+
+/// Deterministically resolved font descriptor including canonical Hancom alias,
+/// system font path (if installed), and exact OpenType baseline/ascender metrics.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedFontFace {
+    pub requested_name: String,
+    pub canonical_alias: &'static str,
+    pub category: FontCategory,
+    pub css_stack: &'static str,
+    pub system_path: Option<&'static str>,
+    pub face_index: u32,
+    pub bold: bool,
+    pub metrics: OpenTypeFontMetrics,
+}
+
+/// Explicit font resolution environment mapping proprietary Hancom/Windows Korean & Latin
+/// font names deterministically to installed OpenType/TrueType system faces and metrics.
+#[derive(Debug, Clone, Default)]
+pub struct FontEnvironment {
+    /// Custom per-session substitution rules (lowercased requested name -> target alias).
+    substitutions: HashMap<String, String>,
+    /// When `true`, preserve source typographic metrics where known.
+    pub preserve_source_metrics: bool,
+}
+
+impl FontEnvironment {
+    pub fn new() -> Self {
+        Self {
+            substitutions: HashMap::new(),
+            preserve_source_metrics: true,
+        }
+    }
+
+    /// Return the shared default system `FontEnvironment`.
+    #[inline]
+    pub fn default_system() -> &'static Self {
+        static DEFAULT_ENV: OnceLock<FontEnvironment> = OnceLock::new();
+        DEFAULT_ENV.get_or_init(FontEnvironment::new)
+    }
+
+    /// Register an explicit font name substitution (e.g. `"CustomCorpFont"` -> `"함초롬돋움"`).
+    pub fn add_substitution(&mut self, from: impl Into<String>, to: impl Into<String>) {
+        self.substitutions
+            .insert(normalize_font_key(&from.into()), to.into());
+    }
+
+    /// Zero-allocation fast lookup of `OpenTypeFontMetrics` for `(font_name, bold)`.
+    #[inline]
+    pub fn metrics_for(&self, font_name: &str, bold: bool) -> OpenTypeFontMetrics {
+        let (_, category, _) = if self.substitutions.is_empty() {
+            classify_hancom_alias(font_name)
+        } else {
+            let key = normalize_font_key(font_name);
+            let effective = self
+                .substitutions
+                .get(&key)
+                .map(String::as_str)
+                .unwrap_or(font_name);
+            classify_hancom_alias(effective)
+        };
+        *METRICS_CACHE[category.cache_index(bold)].get_or_init(|| {
+            select_system_slot(category, bold)
+                .map(|s| s.metrics)
+                .unwrap_or_else(|| OpenTypeFontMetrics::fallback_for(category))
+        })
+    }
+
+    /// Resolve a Hancom/Korean/Latin/CSS font name deterministically to an installed system face
+    /// and its exact OpenType metrics.
+    pub fn resolve(&self, font_name: &str, bold: bool) -> ResolvedFontFace {
+        let (canonical_alias, category, css_stack) = if self.substitutions.is_empty() {
+            classify_hancom_alias(font_name)
+        } else {
+            let key = normalize_font_key(font_name);
+            let effective = self
+                .substitutions
+                .get(&key)
+                .map(String::as_str)
+                .unwrap_or(font_name);
+            classify_hancom_alias(effective)
+        };
+        let slot = select_system_slot(category, bold);
+        let (system_path, face_index, metrics) = match slot {
+            Some(s) => (Some(s.path), s.face_index, s.metrics),
+            None => (None, 0, OpenTypeFontMetrics::fallback_for(category)),
+        };
+
+        ResolvedFontFace {
+            requested_name: font_name.to_string(),
+            canonical_alias,
+            category,
+            css_stack,
+            system_path,
+            face_index,
+            bold,
+            metrics,
+        }
+    }
+
+    /// Return the exact baseline offset from line-box top in CSS px for `font_name` at `font_size_px`
+    /// with zero heap allocations in the common (default environment) layout hot path.
+    #[inline]
+    pub fn baseline_offset_px(&self, font_name: &str, font_size_px: f64, bold: bool) -> f64 {
+        self.metrics_for(font_name, bold)
+            .baseline_offset_px(font_size_px)
+    }
+
+    /// Return the loaded `SystemFaceSlot` for `(font_name, bold)` if available.
+    pub fn face_slot(&self, font_name: &str, bold: bool) -> Option<&'static SystemFaceSlot> {
+        let (_, category, _) = if self.substitutions.is_empty() {
+            classify_hancom_alias(font_name)
+        } else {
+            let key = normalize_font_key(font_name);
+            let effective = self
+                .substitutions
+                .get(&key)
+                .map(String::as_str)
+                .unwrap_or(font_name);
+            classify_hancom_alias(effective)
+        };
+        select_system_slot(category, bold)
+    }
+
+    /// Resolve a font name for a specific Hancom `ScriptGroup` slot, applying script-appropriate
+    /// default category fallback when the requested name is empty or generic.
+    pub fn resolve_for_script(
+        &self,
+        font_name: &str,
+        script: crate::model::ScriptGroup,
+        bold: bool,
+    ) -> ResolvedFontFace {
+        let trimmed = font_name.trim();
+        if trimmed.is_empty() {
+            let default_name = default_font_name_for_script(script);
+            return self.resolve(default_name, bold);
+        }
+        let mut resolved = self.resolve(trimmed, bold);
+        // If an unrecognized font name defaulted to CjkSerif for a Latin/Other/Symbol script,
+        // select a script-appropriate category when the requested name has no CJK hint.
+        if resolved.requested_name.trim() != resolved.canonical_alias
+            && !contains_cjk_or_hancom_hint(trimmed)
+        {
+            match script {
+                crate::model::ScriptGroup::Latin | crate::model::ScriptGroup::Other => {
+                    if matches!(resolved.category, FontCategory::CjkSerif) {
+                        resolved.category = FontCategory::LatinSerif;
+                        if let Some(slot) = select_system_slot(resolved.category, bold) {
+                            resolved.system_path = Some(slot.path);
+                            resolved.face_index = slot.face_index;
+                            resolved.metrics = slot.metrics;
+                        } else {
+                            resolved.metrics = OpenTypeFontMetrics::fallback_for(resolved.category);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        resolved
+    }
+
+    /// Resolve a document `FontFace` following the deterministic fallback chain:
+    /// (a) document-declared `subst_font` / `alternate`, (b) primary `name` via Hancom alias table,
+    /// (c) script-matched system fallback font.
+    pub fn resolve_face_for_script(
+        &self,
+        face: &crate::model::FontFace,
+        script: crate::model::ScriptGroup,
+        bold: bool,
+    ) -> ResolvedFontFace {
+        let primary = self.resolve_for_script(&face.name, script, bold);
+        if primary.system_path.is_some() {
+            return primary;
+        }
+        if let Some(ref subst) = face.subst_font
+            && !subst.face.trim().is_empty()
+        {
+            let sub_res = self.resolve_for_script(&subst.face, script, bold);
+            if sub_res.system_path.is_some() {
+                return sub_res;
+            }
+        }
+        if let Some(ref alt) = face.alternate
+            && !alt.trim().is_empty()
+        {
+            let alt_res = self.resolve_for_script(alt, script, bold);
+            if alt_res.system_path.is_some() {
+                return alt_res;
+            }
+        }
+        primary
+    }
+
+    /// Determine whether synthetic bold dilation or synthetic italic horizontal shear
+    /// is required because no native bold/italic system face is loaded for `(category, bold, italic)`.
+    pub fn synthetic_style(
+        &self,
+        category: FontCategory,
+        bold: bool,
+        italic: bool,
+    ) -> SyntheticFontStyle {
+        let has_native_bold = if bold {
+            let reg = select_system_slot(category, false).map(|s| (s.path, s.face_index));
+            let bld = select_system_slot(category, true).map(|s| (s.path, s.face_index));
+            bld.is_some() && bld != reg
+        } else {
+            true
+        };
+        SyntheticFontStyle {
+            synthetic_bold: bold && !has_native_bold,
+            synthetic_italic: italic,
+            italic_shear_deg: if italic { 12.0 } else { 0.0 },
+        }
+    }
+}
+
+/// Synthetic bold/italic fallback instructions when a native font variant is unavailable.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SyntheticFontStyle {
+    /// Emit stroke dilation / multi-pass offset when native bold face is absent.
+    pub synthetic_bold: bool,
+    /// Apply horizontal baseline shear when native italic face is absent.
+    pub synthetic_italic: bool,
+    /// Horizontal shear angle in degrees (typically 12.0°).
+    pub italic_shear_deg: f64,
+}
+
+/// Default canonical font family name for each of Hancom's 7 script slots.
+pub const fn default_font_name_for_script(script: crate::model::ScriptGroup) -> &'static str {
+    match script {
+        crate::model::ScriptGroup::Hangul
+        | crate::model::ScriptGroup::Hanja
+        | crate::model::ScriptGroup::Japanese
+        | crate::model::ScriptGroup::Symbol
+        | crate::model::ScriptGroup::User => "함초롬바탕",
+        crate::model::ScriptGroup::Latin | crate::model::ScriptGroup::Other => "Times New Roman",
+    }
+}
+
+fn contains_cjk_or_hancom_hint(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    name.chars().any(|c| (c as u32) >= 0x1100)
+        || lower.contains("batang")
+        || lower.contains("dotum")
+        || lower.contains("gulim")
+        || lower.contains("malgun")
+        || lower.contains("myeongjo")
+        || lower.contains("myungjo")
+        || lower.contains("gungsuh")
+        || lower.contains("gothic")
+        || lower.contains("noto")
+        || lower.contains("nanum")
+        || lower.contains("hcr")
+        || lower.contains("cjk")
+}
+
+fn normalize_font_key(name: &str) -> String {
+    let primary = name.split(',').next().unwrap_or(name);
+    primary
+        .trim()
+        .trim_matches(|c| c == '\'' || c == '"')
+        .to_lowercase()
+}
+
+/// Normalize primary CSS/HWP font name into a stack buffer (ASCII-lowercased, spaces stripped)
+/// without heap allocation for typical font names (`<= 128` UTF-8 bytes).
+#[inline]
+fn compact_primary_into<'a>(name: &str, buf: &'a mut [u8; 128]) -> Option<&'a str> {
+    let primary = name
+        .split(',')
+        .next()
+        .unwrap_or(name)
+        .trim()
+        .trim_matches(|c| c == '\'' || c == '"');
+    let mut len = 0usize;
+    for ch in primary.chars() {
+        if ch.is_whitespace() {
+            continue;
+        }
+        if ch.is_ascii() {
+            if len >= buf.len() {
+                return None;
+            }
+            buf[len] = (ch as u8).to_ascii_lowercase();
+            len += 1;
+        } else {
+            let mut enc = [0u8; 4];
+            let s = ch.encode_utf8(&mut enc);
+            if len + s.len() > buf.len() {
+                return None;
+            }
+            buf[len..len + s.len()].copy_from_slice(s.as_bytes());
+            len += s.len();
+        }
+    }
+    std::str::from_utf8(&buf[..len]).ok()
+}
+
+/// Deterministically map Hancom Korean & standard Latin font aliases to
+/// `(canonical_alias, FontCategory, css_stack)` with zero heap allocations on hot paths.
+#[inline]
+pub fn classify_hancom_alias(name: &str) -> (&'static str, FontCategory, &'static str) {
+    // Ultra-fast exact match on common canonical Hancom / Windows font names (0 allocations)
+    match name.trim() {
+        "함초롬바탕" | "HCR Batang" | "함초롬바탕 확장" | "함초롬바탕 확장B" => {
+            return (
+                "함초롬바탕",
+                FontCategory::CjkSerif,
+                "'Noto Serif KR', 'NanumMyeongjo', 'HCR Batang', serif",
+            );
+        }
+        "함초롬돋움" | "HCR Dotum" | "함초롬돋움 확장" => {
+            return (
+                "함초롬돋움",
+                FontCategory::CjkSans,
+                "'Noto Sans KR', 'NanumGothic', 'HCR Dotum', sans-serif",
+            );
+        }
+        "맑은 고딕" | "Malgun Gothic" => {
+            return (
+                "맑은 고딕",
+                FontCategory::CjkSans,
+                "'Noto Sans KR', 'Malgun Gothic', sans-serif",
+            );
+        }
+        "바탕" | "바탕체" | "Batang" => {
+            return (
+                "바탕",
+                FontCategory::CjkSerif,
+                "'Noto Serif KR', 'NanumMyeongjo', 'Batang', serif",
+            );
+        }
+        "돋움" | "돋움체" | "Dotum" => {
+            return (
+                "돋움",
+                FontCategory::CjkSans,
+                "'Noto Sans KR', 'Dotum', sans-serif",
+            );
+        }
+        "굴림" | "굴림체" | "Gulim" => {
+            return (
+                "굴림",
+                FontCategory::CjkSans,
+                "'Noto Sans KR', 'Gulim', sans-serif",
+            );
+        }
+        "휴먼명조" => {
+            return (
+                "휴먼명조",
+                FontCategory::CjkSerif,
+                "'Noto Serif KR', 'NanumMyeongjo', serif",
+            );
+        }
+        "신명조" | "HY신명조" => {
+            return (
+                "신명조",
+                FontCategory::CjkSerif,
+                "'Noto Serif KR', 'NanumMyeongjo', serif",
+            );
+        }
+        "궁서" | "궁서체" | "Gungsuh" => {
+            return (
+                "궁서",
+                FontCategory::CjkSerif,
+                "'Noto Serif KR', 'Gungsuh', serif",
+            );
+        }
+        "D2Coding" => {
+            return (
+                "D2Coding",
+                FontCategory::Monospace,
+                "'D2Coding', 'Liberation Mono', 'DejaVu Sans Mono', monospace",
+            );
+        }
+        "Times New Roman" => {
+            return (
+                "Times New Roman",
+                FontCategory::LatinSerif,
+                "'Liberation Serif', 'Times New Roman', serif",
+            );
+        }
+        "Arial" | "Helvetica" => {
+            return (
+                "Arial",
+                FontCategory::LatinSans,
+                "'Liberation Sans', 'Arial', sans-serif",
+            );
+        }
+        _ => {}
+    }
+
+    let mut stack_buf = [0u8; 128];
+    let owned_fallback: String;
+    let compact: &str = match compact_primary_into(name, &mut stack_buf) {
+        Some(s) => s,
+        None => {
+            owned_fallback = normalize_font_key(name)
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect();
+            &owned_fallback
+        }
+    };
+
+    if compact.contains("함초롬바탕") || compact.contains("hcrbatang") || compact == "batang" {
+        return (
+            "함초롬바탕",
+            FontCategory::CjkSerif,
+            "'Noto Serif KR', 'NanumMyeongjo', 'HCR Batang', serif",
+        );
+    }
+    if compact.contains("함초롬돋움") || compact.contains("hcrdotum") {
+        return (
+            "함초롬돋움",
+            FontCategory::CjkSans,
+            "'Noto Sans KR', 'NanumGothic', 'HCR Dotum', sans-serif",
+        );
+    }
+    if compact.contains("맑은고딕")
+        || compact.contains("malgungothic")
+        || compact.contains("malgun")
+    {
+        return (
+            "맑은 고딕",
+            FontCategory::CjkSans,
+            "'Noto Sans KR', 'Malgun Gothic', sans-serif",
+        );
+    }
+    if compact.contains("휴먼명조") || compact.contains("humanmyeongjo") {
+        return (
+            "휴먼명조",
+            FontCategory::CjkSerif,
+            "'Noto Serif KR', 'NanumMyeongjo', serif",
+        );
+    }
+    if compact.contains("신명조") || compact.contains("shinmyeongjo") || compact.contains("신명")
+    {
+        return (
+            "신명조",
+            FontCategory::CjkSerif,
+            "'Noto Serif KR', 'NanumMyeongjo', serif",
+        );
+    }
+    if compact.contains("궁서") || compact.contains("gungsuh") || compact.contains("gungseo") {
+        return (
+            "궁서",
+            FontCategory::CjkSerif,
+            "'Noto Serif KR', 'Gungsuh', serif",
+        );
+    }
+    if compact.contains("바탕")
+        || compact.contains("batang")
+        || compact.contains("명조")
+        || compact.contains("myeongjo")
+        || compact.contains("myungjo")
+    {
+        return (
+            "바탕",
+            FontCategory::CjkSerif,
+            "'Noto Serif KR', 'NanumMyeongjo', 'Batang', serif",
+        );
+    }
+    if compact.contains("돋움") || compact.contains("dotum") {
+        return (
+            "돋움",
+            FontCategory::CjkSans,
+            "'Noto Sans KR', 'Dotum', sans-serif",
+        );
+    }
+    if compact.contains("굴림") || compact.contains("gulim") {
+        return (
+            "굴림",
+            FontCategory::CjkSans,
+            "'Noto Sans KR', 'Gulim', sans-serif",
+        );
+    }
+    if compact.contains("d2coding") {
+        return (
+            "D2Coding",
+            FontCategory::Monospace,
+            "'D2Coding', 'Liberation Mono', 'DejaVu Sans Mono', monospace",
+        );
+    }
+    if compact.contains("timesnewroman") || compact == "times" {
+        return (
+            "Times New Roman",
+            FontCategory::LatinSerif,
+            "'Liberation Serif', 'Times New Roman', serif",
+        );
+    }
+    if compact.contains("arial") || compact.contains("helvetica") {
+        return (
+            "Arial",
+            FontCategory::LatinSans,
+            "'Liberation Sans', 'Arial', sans-serif",
+        );
+    }
+
+    // Generic / CSS stack fallbacks
+    if compact.contains("mono")
+        || compact.contains("consolas")
+        || compact.contains("courier")
+        || compact.contains("coding")
+    {
+        (
+            "D2Coding",
+            FontCategory::Monospace,
+            "'D2Coding', 'Liberation Mono', monospace",
+        )
+    } else if compact.contains("notoserif") || compact.contains("nanummyeongjo") {
+        (
+            "함초롬바탕",
+            FontCategory::CjkSerif,
+            "'Noto Serif KR', 'NanumMyeongjo', serif",
+        )
+    } else if compact.contains("notosans")
+        || compact.contains("nanumgothic")
+        || compact.contains("고딕")
+        || compact.contains("gothic")
+    {
+        (
+            "함초롬돋움",
+            FontCategory::CjkSans,
+            "'Noto Sans KR', 'NanumGothic', sans-serif",
+        )
+    } else if compact.contains("serif")
+        && !compact.contains("sans-serif")
+        && !compact.contains("sansserif")
+    {
+        (
+            "Times New Roman",
+            FontCategory::LatinSerif,
+            "'Liberation Serif', 'DejaVu Serif', serif",
+        )
+    } else if compact.contains("sans") {
+        (
+            "Arial",
+            FontCategory::LatinSans,
+            "'Liberation Sans', 'DejaVu Sans', sans-serif",
+        )
+    } else {
+        (
+            "함초롬바탕",
+            FontCategory::CjkSerif,
+            "'Noto Serif KR', 'Noto Sans KR', serif",
+        )
+    }
+}
+
+/// Select the best installed system font slot for `(category, bold)` lazily and deterministically.
+pub fn select_system_slot(category: FontCategory, bold: bool) -> Option<&'static SystemFaceSlot> {
+    let cat = system_catalog();
+    match (category, bold) {
+        (FontCategory::CjkSerif, false) => cat
+            .cjk_serif_regular()
+            .or_else(|| cat.cjk_sans_regular())
+            .or_else(|| cat.latin_serif_regular()),
+        (FontCategory::CjkSerif, true) => cat
+            .cjk_serif_bold()
+            .or_else(|| cat.cjk_serif_regular())
+            .or_else(|| cat.cjk_sans_bold()),
+        (FontCategory::CjkSans, false) => cat
+            .cjk_sans_regular()
+            .or_else(|| cat.cjk_serif_regular())
+            .or_else(|| cat.latin_sans_regular()),
+        (FontCategory::CjkSans, true) => cat
+            .cjk_sans_bold()
+            .or_else(|| cat.cjk_sans_regular())
+            .or_else(|| cat.latin_sans_bold()),
+        (FontCategory::LatinSerif, false) => cat
+            .latin_serif_regular()
+            .or_else(|| cat.latin_sans_regular())
+            .or_else(|| cat.cjk_serif_regular()),
+        (FontCategory::LatinSerif, true) => cat
+            .latin_serif_bold()
+            .or_else(|| cat.latin_serif_regular())
+            .or_else(|| cat.latin_sans_bold()),
+        (FontCategory::LatinSans, false) => {
+            cat.latin_sans_regular().or_else(|| cat.cjk_sans_regular())
+        }
+        (FontCategory::LatinSans, true) => cat
+            .latin_sans_bold()
+            .or_else(|| cat.latin_sans_regular())
+            .or_else(|| cat.cjk_sans_bold()),
+        (FontCategory::Monospace, false) => cat.mono_regular().or_else(|| cat.latin_sans_regular()),
+        (FontCategory::Monospace, true) => cat
+            .mono_bold()
+            .or_else(|| cat.mono_regular())
+            .or_else(|| cat.latin_sans_bold()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_all_required_hancom_and_latin_aliases_with_real_opentype_metrics() {
+        let env = FontEnvironment::default_system();
+        let expected: &[(&str, FontCategory)] = &[
+            ("함초롬바탕", FontCategory::CjkSerif),
+            ("함초롬돋움", FontCategory::CjkSans),
+            ("HCR Dotum", FontCategory::CjkSans),
+            ("HCR Batang", FontCategory::CjkSerif),
+            ("맑은 고딕", FontCategory::CjkSans),
+            ("바탕", FontCategory::CjkSerif),
+            ("돋움", FontCategory::CjkSans),
+            ("굴림", FontCategory::CjkSans),
+            ("휴먼명조", FontCategory::CjkSerif),
+            ("신명조", FontCategory::CjkSerif),
+            ("궁서", FontCategory::CjkSerif),
+            ("D2Coding", FontCategory::Monospace),
+            ("Times New Roman", FontCategory::LatinSerif),
+            ("Arial", FontCategory::LatinSans),
+        ];
+
+        for &(name, cat) in expected {
+            let r1 = env.resolve(name, false);
+            let r2 = env.resolve(name, false);
+            assert_eq!(
+                r1, r2,
+                "FontEnvironment resolution must be deterministic for {name}"
+            );
+            assert_eq!(r1.category, cat, "Unexpected category for {name}");
+            assert_eq!(
+                r1.metrics,
+                env.metrics_for(name, false),
+                "Fast metrics_for must match resolve().metrics for {name}"
+            );
+            assert!(r1.metrics.units_per_em >= 500, "Invalid upem for {name}");
+            assert!(
+                r1.metrics.ascender_ratio > 0.70 && r1.metrics.ascender_ratio < 1.10,
+                "Unexpected ascender_ratio {} for {name}",
+                r1.metrics.ascender_ratio
+            );
+            assert!(
+                r1.metrics.descender_ratio < 0.0,
+                "Descender must be negative for {name}, got {}",
+                r1.metrics.descender_ratio
+            );
+            let baseline = r1.metrics.baseline_offset_px(16.0);
+            assert!(
+                baseline > 11.2 && baseline < 16.8,
+                "Baseline offset {baseline} out of range for {name}"
+            );
+        }
+
+        // HCR Dotum and 함초롬돋움 must resolve to the exact same face & metrics (pic2 parity)
+        let hcr_dotum = env.resolve("HCR Dotum", false);
+        let hcr_dotum_kr = env.resolve("함초롬돋움", false);
+        assert_eq!(hcr_dotum.canonical_alias, hcr_dotum_kr.canonical_alias);
+        assert_eq!(hcr_dotum.system_path, hcr_dotum_kr.system_path);
+        assert_eq!(hcr_dotum.metrics, hcr_dotum_kr.metrics);
+
+        // Verify distinct system faces for serif vs sans vs mono when installed on Linux
+        let serif = env.resolve("Times New Roman", false);
+        let sans = env.resolve("Arial", false);
+        let mono = env.resolve("D2Coding", false);
+        let cjk_serif = env.resolve("함초롬바탕", false);
+        let cjk_sans = env.resolve("함초롬돋움", false);
+        if serif.system_path.is_some() && sans.system_path.is_some() && mono.system_path.is_some() {
+            assert_ne!(serif.system_path, sans.system_path);
+            assert_ne!(sans.system_path, mono.system_path);
+            assert_ne!(cjk_serif.system_path, cjk_sans.system_path);
+        }
+    }
+
+    #[test]
+    fn custom_font_substitution_overrides_default_alias() {
+        let mut env = FontEnvironment::new();
+        env.add_substitution("MyBrandFont", "D2Coding");
+        let r = env.resolve("MyBrandFont", false);
+        assert_eq!(r.canonical_alias, "D2Coding");
+        assert_eq!(r.category, FontCategory::Monospace);
+    }
+}

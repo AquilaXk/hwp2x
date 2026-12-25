@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>hwp2x-studio — HWP / HWPX / HML WASM Playground</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Ctext x='16' y='21.5' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='15' fill='white'%3E2x%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo-dot">2x</span>
+        <span class="brand-title">hwp2x-studio</span>
+        <span class="badge">WASM Engine</span>
+      </div>
+      <div class="menubar">
+        <button id="btn-new" title="새 문서">새 문서</button>
+        <button id="btn-sample" title="샘플 문서 불러오기">샘플</button>
+        <label class="file-btn" title="로컬 HWP/HWPX/HML 파일 열기">
+          열기
+          <input id="file-input" type="file" accept=".hwp,.hwpx,.hml" hidden />
+        </label>
+        <span class="sep"></span>
+        <button id="btn-save-hwp">HWP 저장</button>
+        <button id="btn-save-hwpx">HWPX 저장</button>
+        <button id="btn-save-pdf">PDF 저장</button>
+        <button id="btn-save-svg">SVG 저장</button>
+        <button id="btn-save-epub3">EPUB3 저장</button>
+        <span class="sep"></span>
+        <button id="btn-undo" title="실행 취소">↶ 취소</button>
+        <button id="btn-redo" title="다시 실행">↷ 재실행</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="tool-group">
+        <input id="quick-text" type="text" placeholder="추가할 문단 내용 입력..." />
+        <button id="btn-add-para" class="primary">+ 문단 추가</button>
+      </div>
+      <span class="sep"></span>
+      <div class="tool-group">
+        <button id="btn-add-table">⊞ 3×3 표 삽입</button>
+        <button id="btn-add-eq">∑ 수식 삽입</button>
+        <button id="btn-recalc">ƒ 표 수식 재계산</button>
+      </div>
+      <span class="sep"></span>
+      <div class="tool-group">
+        <label class="toggle-label">
+          렌더러
+          <select id="renderer-select">
+            <option value="canvas2d">Canvas2D (4-plane)</option>
+            <option value="svg">SVG (layered)</option>
+          </select>
+        </label>
+        <label class="toggle-label">
+          줌
+          <select id="zoom-select">
+            <option value="0.75">75%</option>
+            <option value="1" selected>100%</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150%</option>
+          </select>
+        </label>
+        <label class="toggle-label checkbox-label">
+          <input id="debug-toggle" type="checkbox" />
+          디버그 오버레이
+        </label>
+      </div>
+    </div>
+
+    <main class="workspace">
+      <section class="viewport-wrap">
+        <div class="ruler" id="ruler"></div>
+        <div class="pages-container" id="pages-container"></div>
+      </section>
+
+      <aside class="inspector">
+        <div class="tabs">
+          <button class="tab active" data-tab="fields">누름틀</button>
+          <button class="tab" data-tab="search">검색</button>
+          <button class="tab" data-tab="validate">검증</button>
+          <button class="tab" data-tab="export">IR/뷰</button>
+        </div>
+
+        <div class="tab-panel active" id="panel-fields">
+          <p class="hint">문서 내 누름틀(Field)을 실시간으로 채웁니다 (<code>hwpctl.PutFieldText</code>).</p>
+          <div id="fields-list"></div>
+        </div>
+
+        <div class="tab-panel" id="panel-search">
+          <div class="search-row">
+            <input id="search-input" type="text" placeholder="본문·표 셀 검색..." />
+            <button id="btn-search">검색</button>
+          </div>
+          <div id="search-results"></div>
+        </div>
+
+        <div class="tab-panel" id="panel-validate">
+          <div class="search-row">
+            <select id="validate-profile">
+              <option value="public-official">공문서 표준 (public-official)</option>
+              <option value="accessibility">접근성 (accessibility / WCAG 2.1)</option>
+              <option value="comprehensive">종합 검사 (comprehensive)</option>
+              <option value="default">기본 구조 (default)</option>
+            </select>
+            <button id="btn-validate">검사 실행</button>
+          </div>
+          <div id="validate-output"></div>
+        </div>
+
+        <div class="tab-panel" id="panel-export">
+          <div class="search-row">
+            <select id="view-kind">
+              <option value="markdown">Markdown (GFM)</option>
+              <option value="html">HTML (Semantic)</option>
+              <option value="html-fixed">HTML5 (Fixed Layout)</option>
+              <option value="doclang">DocLang (.dl)</option>
+              <option value="otsl">OTSL Tables</option>
+              <option value="threats">Threat / PII Scan</option>
+              <option value="rag">RAG Chunks (JSONL)</option>
+              <option value="korean-lint">Korean Orthography Lint</option>
+              <option value="forensics">Binary Forensics Audit</option>
+              <option value="gpu-wire">GPU Wire Header (H2GPU1)</option>
+              <option value="paint">PageLayerTree v1 JSON</option>
+            </select>
+            <button id="btn-refresh-view">갱신</button>
+          </div>
+          <pre id="view-output" class="code-box"></pre>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="statusbar">
+      <span id="status-doc">초기화 중...</span>
+      <span id="status-rev">rev 0</span>
+      <span id="status-hwpctl">window.hwpctl ready (105 actions)</span>
+    </footer>
+  </div>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

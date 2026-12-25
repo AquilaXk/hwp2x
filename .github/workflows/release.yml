@@ -1,0 +1,343 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  WASM_BINDGEN_VERSION: "0.2.130"
+
+jobs:
+  build-cli:
+    name: Build CLI (${{ matrix.platform }})
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+            bin_ext: ""
+          - platform: macos-aarch64
+            os: macos-14
+            target: aarch64-apple-darwin
+            archive: tar.gz
+            bin_ext: ""
+          - platform: macos-x86_64
+            os: macos-14
+            target: x86_64-apple-darwin
+            archive: tar.gz
+            bin_ext: ""
+          - platform: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+            bin_ext: ".exe"
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable + target (${{ matrix.target }})
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: Build release hwp2x binary
+        run: cargo build --release --target ${{ matrix.target }} --bin hwp2x
+
+      - name: Package Unix tarball
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          PKG_NAME="hwp2x-${VERSION}-${{ matrix.platform }}"
+          STAGE="dist/${PKG_NAME}"
+          mkdir -p "$STAGE"
+          cp "target/${{ matrix.target }}/release/hwp2x" "${STAGE}/hwp2x"
+          chmod +x "${STAGE}/hwp2x"
+          for doc in LICENSE THIRD_PARTY.md README.md README.ko.md CHANGELOG.md; do
+            if [ -f "$doc" ]; then
+              cp "$doc" "${STAGE}/"
+            fi
+          done
+          tar -C dist -czf "dist/${PKG_NAME}.tar.gz" "${PKG_NAME}"
+          ls -lh "dist/${PKG_NAME}.tar.gz"
+
+      - name: Package Windows zip
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME
+          $pkgName = "hwp2x-$version-${{ matrix.platform }}"
+          $stage = "dist/$pkgName"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/hwp2x.exe" "$stage/hwp2x.exe"
+          foreach ($doc in @("LICENSE", "THIRD_PARTY.md", "README.md", "README.ko.md", "CHANGELOG.md")) {
+            if (Test-Path $doc) {
+              Copy-Item $doc "$stage/"
+            }
+          }
+          Compress-Archive -Path $stage -DestinationPath "dist/$pkgName.zip" -Force
+          Get-Item "dist/$pkgName.zip"
+
+      - name: Upload CLI release asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.platform }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+
+  build-wasm:
+    name: Build WASM Web Bundle
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable + wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-wasm
+
+      - name: Resolve wasm-bindgen-cli version
+        id: wb-version
+        run: |
+          RESOLVED=$(cargo metadata --format-version 1 --features wasm \
+            | jq -r '.packages[] | select(.name == "wasm-bindgen") | .version' \
+            | head -n 1)
+          VERSION="${RESOLVED:-$WASM_BINDGEN_VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache wasm-bindgen-cli binary
+        id: wb-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: ${{ runner.os }}-wasm-bindgen-cli-${{ steps.wb-version.outputs.version }}
+
+      - name: Install pinned wasm-bindgen-cli
+        if: steps.wb-cache.outputs.cache-hit != 'true'
+        run: |
+          cargo install --locked wasm-bindgen-cli --version "${{ steps.wb-version.outputs.version }}"
+
+      - name: Build WASM release library and generate bindings
+        run: |
+          cargo build --lib --target wasm32-unknown-unknown --release --features wasm
+          rm -rf pkg
+          mkdir -p pkg
+          wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/release/hwp2x.wasm
+          test -f pkg/hwp2x_bg.wasm
+
+      - name: Package WASM tarball
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          PKG_NAME="hwp2x-${VERSION}-wasm32-web"
+          STAGE="dist/${PKG_NAME}"
+          mkdir -p "${STAGE}/pkg"
+          cp -r pkg/* "${STAGE}/pkg/"
+          for doc in LICENSE THIRD_PARTY.md README.md README.ko.md CHANGELOG.md; do
+            if [ -f "$doc" ]; then
+              cp "$doc" "${STAGE}/"
+            fi
+          done
+          tar -C dist -czf "dist/${PKG_NAME}.tar.gz" "${PKG_NAME}"
+          ls -lh "dist/${PKG_NAME}.tar.gz"
+
+      - name: Upload WASM release asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasm-web-bundle
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+      - name: Upload WASM pkg directory for npm publish
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasm-pkg
+          path: pkg/
+          retention-days: 1
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-cli, build-wasm]
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download CLI release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: cli-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Download WASM web bundle artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: wasm-web-bundle
+          path: release-assets
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-assets
+        run: |
+          ls -la
+          sha256sum *.tar.gz *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release and upload assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            release-assets/*.tar.gz
+            release-assets/*.zip
+            release-assets/SHA256SUMS.txt
+
+  publish-crate:
+    name: Publish Crate to crates.io
+    needs: [build-cli, build-wasm]
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-crate
+
+      - name: Verify crate package
+        run: |
+          if [ -f Cargo.lock ]; then
+            cargo package --locked
+          else
+            cargo package
+          fi
+
+      - name: Publish hwp2x to crates.io
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          if [ -z "${CARGO_REGISTRY_TOKEN}" ]; then
+            echo "CARGO_REGISTRY_TOKEN secret is not configured; skipping crates.io publish."
+            exit 0
+          fi
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          CRATE_VER=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if [ "${TAG_VER}" != "${CRATE_VER}" ]; then
+            echo "ERROR: tag ${GITHUB_REF_NAME} does not match Cargo.toml version ${CRATE_VER}" >&2
+            exit 1
+          fi
+          if [ -f Cargo.lock ]; then
+            cargo publish --locked
+          else
+            cargo publish
+          fi
+
+  publish-npm:
+    name: Publish @hwp2x/core & @hwp2x/editor to npm
+    needs: [build-wasm]
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js for npmjs.org
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Download compiled WASM pkg bindings
+        uses: actions/download-artifact@v4
+        with:
+          name: wasm-pkg
+          path: npm/core/pkg
+
+      - name: Install TypeScript compiler (hwp2x-studio)
+        working-directory: hwp2x-studio
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build @hwp2x/core and @hwp2x/editor
+        run: |
+          (cd npm/core && npm run build)
+          (cd npm/editor && npm run build)
+
+      - name: Verify npm pack dry-run & standalone ESM imports
+        run: |
+          (cd npm/core && npm pack --dry-run)
+          (cd npm/editor && npm pack --dry-run)
+          node --input-type=module -e "
+            import fs from 'node:fs/promises';
+            import * as core from './npm/core/dist/index.js';
+            import * as editor from './npm/editor/dist/index.js';
+            const wasmBytes = await fs.readFile('./npm/core/pkg/hwp2x_bg.wasm');
+            await core.init({ module_or_path: wasmBytes });
+            if (typeof core.HwpDocument !== 'function' || typeof editor.createEditor !== 'function') {
+              throw new Error('Unexpected SDK exports');
+            }
+            console.log('Verified @hwp2x/core and @hwp2x/editor before npm publish');
+          "
+
+      - name: Publish @hwp2x/core and @hwp2x/editor
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN}" ]; then
+            echo "NPM_TOKEN secret is not configured; skipping npm publish."
+            exit 0
+          fi
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          CORE_VER=$(node -p "require('./npm/core/package.json').version")
+          EDITOR_VER=$(node -p "require('./npm/editor/package.json').version")
+          if [ "${TAG_VER}" != "${CORE_VER}" ] || [ "${TAG_VER}" != "${EDITOR_VER}" ]; then
+            echo "ERROR: tag ${GITHUB_REF_NAME} does not match @hwp2x/core (${CORE_VER}) / @hwp2x/editor (${EDITOR_VER})" >&2
+            exit 1
+          fi
+          (cd npm/core && npm publish --provenance --access public)
+          (cd npm/editor && npm publish --provenance --access public)

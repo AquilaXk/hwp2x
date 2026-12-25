@@ -1,0 +1,257 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+  WASM_BINDGEN_VERSION: "0.2.130"
+
+jobs:
+  rust-lint-test:
+    name: Rust Lint & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: rust-lint-test
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy (native all-targets)
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run unit and integration tests
+        run: cargo test --all-targets
+
+      - name: Run doc tests
+        run: cargo test --doc
+
+  wasm-and-sdk:
+    name: WASM, TypeScript SDK & npm Pack
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable + wasm32 target + clippy
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: wasm-and-sdk
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Clippy (wasm32-unknown-unknown)
+        run: cargo clippy --lib --target wasm32-unknown-unknown --features wasm -- -D warnings
+
+      - name: Resolve wasm-bindgen-cli version
+        id: wb-version
+        run: |
+          RESOLVED=$(cargo metadata --format-version 1 --features wasm \
+            | jq -r '.packages[] | select(.name == "wasm-bindgen") | .version' \
+            | head -n 1)
+          VERSION="${RESOLVED:-$WASM_BINDGEN_VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Using wasm-bindgen-cli version: ${VERSION}"
+
+      - name: Cache wasm-bindgen-cli binary
+        id: wb-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: ${{ runner.os }}-wasm-bindgen-cli-${{ steps.wb-version.outputs.version }}
+
+      - name: Install pinned wasm-bindgen-cli
+        if: steps.wb-cache.outputs.cache-hit != 'true'
+        run: |
+          cargo install --locked wasm-bindgen-cli --version "${{ steps.wb-version.outputs.version }}"
+
+      - name: Build WASM release library
+        run: cargo build --lib --target wasm32-unknown-unknown --release --features wasm
+
+      - name: Generate web pkg/ bindings
+        run: |
+          rm -rf pkg npm/core/pkg
+          mkdir -p pkg npm/core/pkg
+          wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/release/hwp2x.wasm
+          test -f pkg/hwp2x_bg.wasm
+          cp -r pkg/* npm/core/pkg/
+          ls -lh pkg/
+
+      - name: Run Node.js WASM E2E verification
+        run: node scripts/test_wasm_node.mjs
+
+      - name: Build hwp2x-studio and compile TypeScript SDK packages
+        run: |
+          echo "Building studio workspace: hwp2x-studio"
+          (
+            cd hwp2x-studio
+            if [ -f package-lock.json ]; then
+              npm ci
+            else
+              npm install
+            fi
+            npm run build
+          )
+          echo "Building @hwp2x/core (npm/core)"
+          (cd npm/core && npm run build)
+          echo "Building @hwp2x/editor (npm/editor)"
+          (cd npm/editor && npm run build)
+
+      - name: Verify npm pack dry-run & standalone ESM imports
+        run: |
+          (cd npm/core && npm pack --dry-run)
+          (cd npm/editor && npm pack --dry-run)
+          node --input-type=module -e "
+            import fs from 'node:fs/promises';
+            import * as core from './npm/core/dist/index.js';
+            import * as editor from './npm/editor/dist/index.js';
+            const wasmBytes = await fs.readFile('./npm/core/pkg/hwp2x_bg.wasm');
+            await core.init({ module_or_path: wasmBytes });
+            if (typeof core.HwpDocument !== 'function' || typeof editor.createEditor !== 'function') {
+              throw new Error('Unexpected SDK exports');
+            }
+            console.log('Verified @hwp2x/core and @hwp2x/editor standalone ESM exports');
+          "
+
+  visual-and-determinism-gate:
+    name: Visual Parity (<=2%) & Determinism Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-cli
+
+      - name: Build release hwp2x CLI
+        run: cargo build --release --bin hwp2x
+
+      - name: Generate sample and convert HWP5 -> HWPX
+        run: |
+          mkdir -p ci_gate_out/png_hwp ci_gate_out/png_hwpx ci_gate_out/diff
+          ./target/release/hwp2x init-sample -o ci_gate_out/sample.hwp
+          ./target/release/hwp2x convert ci_gate_out/sample.hwp -o ci_gate_out/sample.hwpx
+
+      - name: Render PNGs and enforce 2% hard visual-diff gate
+        run: |
+          ./target/release/hwp2x export-png ci_gate_out/sample.hwp -o ci_gate_out/png_hwp --dpi 120
+          ./target/release/hwp2x export-png ci_gate_out/sample.hwpx -o ci_gate_out/png_hwpx --dpi 120
+
+          shopt -s nullglob
+          hwp_pages=(ci_gate_out/png_hwp/page_*.png)
+          hwpx_pages=(ci_gate_out/png_hwpx/page_*.png)
+          if [ "${#hwp_pages[@]}" -eq 0 ]; then
+            echo "ERROR: No PNG pages rendered from sample.hwp" >&2
+            exit 1
+          fi
+          if [ "${#hwp_pages[@]}" -ne "${#hwpx_pages[@]}" ]; then
+            echo "ERROR: Page count mismatch: HWP5=${#hwp_pages[@]} vs HWPX=${#hwpx_pages[@]}" >&2
+            exit 1
+          fi
+
+          for img_a in "${hwp_pages[@]}"; do
+            base="$(basename "$img_a")"
+            img_b="ci_gate_out/png_hwpx/${base}"
+            diff_out="ci_gate_out/diff/${base}"
+            echo "Comparing ${base} (threshold <= 2.0%)..."
+            ./target/release/hwp2x render-diff "$img_a" "$img_b" --threshold 2.0 --diff-out "$diff_out"
+          done
+
+      - name: Verify byte-reproducible PDF export
+        run: |
+          ./target/release/hwp2x export-pdf ci_gate_out/sample.hwp -o ci_gate_out/out1.pdf --text-as-paths
+          ./target/release/hwp2x export-pdf ci_gate_out/sample.hwp -o ci_gate_out/out2.pdf --text-as-paths
+          cmp -s ci_gate_out/out1.pdf ci_gate_out/out2.pdf
+          sha256sum ci_gate_out/out1.pdf ci_gate_out/out2.pdf
+
+      - name: Validate public-official profile (HWP5 & HWPX)
+        run: |
+          ./target/release/hwp2x validate ci_gate_out/sample.hwp --profile public-official
+          ./target/release/hwp2x validate ci_gate_out/sample.hwpx --profile public-official
+
+      - name: Upload visual diff artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-gate-artifacts
+          path: ci_gate_out/
+          retention-days: 7
+
+  bench-summary:
+    name: Benchmark Summary
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-cli
+
+      - name: Build release hwp2x CLI
+        run: cargo build --release --bin hwp2x
+
+      - name: Run hwp2x bench and write GitHub Step Summary
+        run: |
+          mkdir -p ci_bench_out
+          ./target/release/hwp2x init-sample -o ci_bench_out/sample.hwp
+          ./target/release/hwp2x bench ci_bench_out/sample.hwp --iterations 10 > ci_bench_out/bench.json
+          cat ci_bench_out/bench.json
+
+          {
+            echo "## hwp2x Benchmark Summary"
+            echo ""
+            echo "- **Sample size**: $(jq -r '.fileBytes' ci_bench_out/bench.json) bytes ($(jq -r '.pages' ci_bench_out/bench.json) pages, $(jq -r '.iterations' ci_bench_out/bench.json) iterations)"
+            echo ""
+            echo "| Stage | Metric | Value |"
+            echo "| --- | --- | ---: |"
+            echo "| Parse | Average | $(jq -r '.parse.avgMs' ci_bench_out/bench.json) ms ($(jq -r '.parse.avgUs' ci_bench_out/bench.json) µs) |"
+            echo "| Layout (Cold) | Average | $(jq -r '.layout.coldAvgMs' ci_bench_out/bench.json) ms |"
+            echo "| Layout (Cached) | Average | $(jq -r '.layout.cachedAvgMs' ci_bench_out/bench.json) ms ($(jq -r '.layout.speedup' ci_bench_out/bench.json)x speedup) |"
+            echo "| Query (Linear) | Average | $(jq -r '.query.linearAvgUs' ci_bench_out/bench.json) µs |"
+            echo "| Query (Indexed) | Average | $(jq -r '.query.indexedAvgUs' ci_bench_out/bench.json) µs ($(jq -r '.query.speedup' ci_bench_out/bench.json)x speedup) |"
+            echo "| Export SVG | Page 0 | $(jq -r '.export.svg.avgMs' ci_bench_out/bench.json) ms ($(jq -r '.export.svg.bytes' ci_bench_out/bench.json) B) |"
+            echo "| Export PNG (96 DPI) | Page 0 | $(jq -r '.export.png96dpi.avgMs' ci_bench_out/bench.json) ms ($(jq -r '.export.png96dpi.bytes' ci_bench_out/bench.json) B) |"
+            echo "| Export PDF | Full Doc | $(jq -r '.export.pdf.avgMs' ci_bench_out/bench.json) ms ($(jq -r '.export.pdf.bytes' ci_bench_out/bench.json) B) |"
+          } >> "$GITHUB_STEP_SUMMARY"

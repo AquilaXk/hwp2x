@@ -1,0 +1,16 @@
+/target
+/output
+/ci_gate_out
+/ci_bench_out
+Cargo.lock
+node_modules/
+hwp2x-studio/node_modules/
+hwp2x-studio/dist/
+npm/core/dist/
+npm/core/pkg/
+npm/editor/dist/
+pkg/
+*.svg
+!assets/*.svg
+*.pdf
+*.png
