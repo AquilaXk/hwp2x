@@ -18,7 +18,7 @@
 | **WASM & Node E2E** | `cargo build --lib --target wasm32-unknown-unknown --release --no-default-features --features wasm` + `node scripts/test_wasm_node.mjs` | **PASS — 20 / 20 groups** (`hwp2x_bg.wasm`: `9,080,227 B` / `8.66 MiB` raw, `2,903,231 B` / **`2.77 MiB`** `gzip -9`, `wasm-bindgen 0.2.131`) |
 | **Tracked HWP5 ↔ HWPX Pairs (96 DPI)** | `bash scripts/visual_diff_corpus.sh` (`<= 2.0%`) | **3 / 3 PASS** — `0.364% – 1.112%` mismatch, SSIM `0.9650 – 0.9996` |
 | **Tracked PDF Round-Trip (96 DPI)** | `export-pdf` → `import-pdf --profile fidelity` (`<= 2.0%`) | **2 / 2 PASS** — `distribution_viewtext.hwp` (`0.694%`, SSIM `0.9825`), `legacy_johab.hwp` (`1.578%`, SSIM `0.9466`); `ruled_table_doc.pdf` (`pages=1, tables=1`) |
-| **Deterministic PDF Export** | `export-pdf --text-as-paths` × 2 + `cmp -s` | **PASS** — byte-identical (`24,140 B` on `sample_demo.hwp`) |
+| **Deterministic PDF Export** | `export-pdf` × 2 + `cmp -s` | **PASS** — byte-identical (`24,140 B` on `sample_demo.hwp`; `--text-as-paths` also byte-identical at `27,870 B`) |
 | **Malformed Fail-Closed Suite** | `fixtures/samples/malformed/*` (6 fixtures) | **6 / 6 PASS** — all exit cleanly with code `4`, `0` panics |
 | **Tracked Corpus Batch Suite** | `hwp2x corpus-test fixtures/samples/valid --render-svg` | **11 / 11 unencrypted OK** (`13` total, `2` encrypted skipped, `0` failures/panics in `9.02 ms`) |
 | **Crate Packaging** | `cargo package --no-verify` | **PASS** — `635` files, `25.7 MiB` (`5.4 MiB` compressed; `fixtures/`, `scripts/`, `examples/` excluded) |
@@ -53,7 +53,7 @@ Executed in `--release` mode with a hard pass gate of **`<= 2.0%` pixel mismatch
 | `distribution_viewtext.hwp` → PDF → `.hwpx` | `fidelity` | **`0.694%`** | **0.9825** | 0.973 | **PASS** |
 | `legacy_johab.hwp` (HWP 3.x) → PDF → `.hwpx` | `fidelity` | **`1.578%`** | **0.9466** | 1.667 | **PASS** |
 | `ruled_table_doc.pdf` → `.hwpx` | `editable` & `fidelity` | — | — | — | **PASS** (`pages_rendered = 1`, `detected_tables = 1`) |
-| `sample_demo.hwp` → `out1.pdf` vs `out2.pdf` | `--text-as-paths` | `0.000%` | `1.0000` | `0.000` | **PASS** (byte-identical `24,140 B`, `cmp -s`) |
+| `sample_demo.hwp` → `out1.pdf` vs `out2.pdf` | default `export-pdf` | `0.000%` | `1.0000` | `0.000` | **PASS** (byte-identical `24,140 B`, `cmp -s`) |
 
 ### 3.3 Tracked Malformed Fail-Closed Suite (`fixtures/samples/malformed/`)
 

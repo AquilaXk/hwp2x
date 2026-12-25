@@ -114,6 +114,8 @@ sample_hwp = os.path.join(corpus_dir, "sample_demo.hwp")
 for rt_name in ("distribution_viewtext.hwp", "legacy_johab.hwp"):
     rt_src = os.path.join(corpus_dir, rt_name)
     if not os.path.isfile(rt_src):
+        print(f"  [FAIL] Missing required tracked fixture: {rt_src}", file=sys.stderr)
+        overall_ok = False
         continue
     tag = os.path.splitext(rt_name)[0]
     rt_pdf = os.path.join(out_dir, "pdf", f"{tag}_rt.pdf")
@@ -142,7 +144,10 @@ for rt_name in ("distribution_viewtext.hwp", "legacy_johab.hwp"):
     )
 
 ruled_pdf = os.path.join(corpus_dir, "ruled_table_doc.pdf")
-if os.path.isfile(ruled_pdf):
+if not os.path.isfile(ruled_pdf):
+    print(f"  [FAIL] Missing required tracked fixture: {ruled_pdf}", file=sys.stderr)
+    overall_ok = False
+else:
     for profile in ("editable", "fidelity"):
         out_hwpx = os.path.join(out_dir, "pdf", f"ruled_table_{profile}.hwpx")
         imp_proc = subprocess.run(

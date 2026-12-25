@@ -109,6 +109,11 @@ is_published_on_crates_io() {
 
   case "${http_code}" in
     200)
+      if ! command -v python3 >/dev/null 2>&1; then
+        rm -f "${tmp_index}"
+        echo "ERROR: python3 is required to parse crates.io sparse index responses." >&2
+        exit 1
+      fi
       local published=1
       if python3 - "${tmp_index}" <<'PY'
 import json, pathlib, sys

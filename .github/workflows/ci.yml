@@ -338,7 +338,12 @@ jobs:
     steps:
       - name: Check SonarCloud token availability
         if: env.SONAR_TOKEN == ''
-        run: echo "SONAR_TOKEN secret is not configured; skipping SonarCloud analysis."
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "ERROR: SONAR_TOKEN secret is required on push to main." >&2
+            exit 1
+          fi
+          echo "SONAR_TOKEN secret is not configured for ${{ github.event_name }}; skipping SonarCloud analysis."
 
       - name: Checkout repository (full history)
         if: env.SONAR_TOKEN != ''
