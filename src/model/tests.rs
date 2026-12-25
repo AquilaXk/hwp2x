@@ -843,3 +843,28 @@ fn extra_helpers_effective_size_tabs_endnote_arrows_and_form_tags() {
         assert_eq!(FormControlKind::from_hwpx_tag(fk.to_hwpx_tag()), Some(fk));
     }
 }
+
+#[test]
+fn document_lossless_facade_accessors_and_ruby_annotation() {
+    let mut lossless = DocumentLossless::from_document(Document::new_blank());
+    assert_eq!(lossless.document().sections.len(), 1);
+    lossless.document_mut().summary.title = "Ruby Test".to_string();
+    assert_eq!(lossless.document().summary.title, "Ruby Test");
+
+    lossless.attach_ruby_annotation(0, 0, "大韓民國", "대한민국");
+    let ext = lossless
+        .paragraph_exts
+        .get(&(0, 0))
+        .expect("ruby paragraph ext");
+    assert_eq!(ext.rich_controls.len(), 1);
+    match &ext.rich_controls[0] {
+        RichInlineControl::Ruby(ruby) => {
+            assert_eq!(ruby.main_text, "大韓民國");
+            assert_eq!(ruby.ruby_text, "대한민국");
+            assert_eq!(ruby.pos_type, RubyPosition::Top);
+            assert_eq!(ruby.align, RubyAlign::Center);
+            assert_eq!(ruby.sz_ratio, 50);
+        }
+        other => panic!("expected Ruby control, got {other:?}"),
+    }
+}

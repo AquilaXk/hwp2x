@@ -430,7 +430,7 @@ enum Commands {
 
 pub(crate) fn run_cli() -> ! {
     match run() {
-        Ok(()) => std::process::exit(0),
+        Ok(code) => std::process::exit(code),
         Err(err) => {
             eprintln!("{}", err.format_diagnostic());
             std::process::exit(err.exit_code());
@@ -443,9 +443,23 @@ fn parse_with_context(path: &Path) -> crate::Result<Document> {
         .with_diagnostic(DiagnosticContext::new().with_file(path.display().to_string()))
 }
 
-fn run() -> crate::Result<()> {
+fn run() -> crate::Result<i32> {
     let cli = Cli::parse();
-    match cli.command {
+    execute_command(cli.command)
+}
+
+#[cfg(test)]
+fn run_from_args<I, T>(args: I) -> crate::Result<i32>
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+{
+    let cli = Cli::try_parse_from(args).map_err(|e| Hwp2xError::Command(e.to_string()))?;
+    execute_command(cli.command)
+}
+
+fn execute_command(command: Commands) -> crate::Result<i32> {
+    match command {
         Commands::Capabilities => {
             let mcp_tools = McpServer::tool_definitions();
             let mcp_tools_count = mcp_tools.as_array().map_or(0, Vec::len);
@@ -510,7 +524,7 @@ fn run() -> crate::Result<()> {
             let report = core.validate(&prof);
             println!("{}", serde_json::to_string_pretty(&report)?);
             if !report.valid {
-                std::process::exit(2);
+                return Ok(2);
             }
         }
         Commands::Dump {
@@ -679,7 +693,7 @@ fn run() -> crate::Result<()> {
             });
             println!("{}", serde_json::to_string_pretty(&payload)?);
             if !passed {
-                std::process::exit(2);
+                return Ok(2);
             }
         }
         Commands::Bench { file, iterations } => {
@@ -705,6 +719,13 @@ fn run() -> crate::Result<()> {
             };
 
             // 2. Cold vs cached layout benchmark
+            // Warm up process-global font discovery once so `Layout (Cold)` measures
+            // deterministic document layout rather than one-time OS font-directory scanning.
+            {
+                let warmup = DocumentCore::new(doc.clone());
+                let _ = warmup.layout_pages_shared();
+                let _ = warmup.build_page_layer_tree_shared(0);
+            }
             let t_cold = Instant::now();
             let mut page_count = 0usize;
             for _ in 0..iters {
@@ -1296,7 +1317,7 @@ fn run() -> crate::Result<()> {
             });
             println!("{}", serde_json::to_string_pretty(&payload)?);
             if blocked_by_fail {
-                std::process::exit(2);
+                return Ok(2);
             }
         }
         Commands::ScanThreats {
@@ -1328,7 +1349,7 @@ fn run() -> crate::Result<()> {
                 }
             }
             if fail_on_high && has_high {
-                std::process::exit(2);
+                return Ok(2);
             }
         }
         Commands::ExplainQuery {
@@ -1815,7 +1836,7 @@ fn run() -> crate::Result<()> {
                 print!("{}", report.to_markdown_summary());
             }
             if fail_on_high && report.has_critical_or_high() {
-                std::process::exit(2);
+                return Ok(2);
             }
         }
         Commands::Epub {
@@ -1899,7 +1920,7 @@ fn run() -> crate::Result<()> {
                 );
             }
             if !bundle.report.verdict.is_pass() {
-                std::process::exit(2);
+                return Ok(2);
             }
         }
         Commands::Defrag {
@@ -2098,7 +2119,7 @@ fn run() -> crate::Result<()> {
             server.serve_stdio()?;
         }
     }
-    Ok(())
+    Ok(0)
 }
 
 fn ensure_parent_dir(path: &Path) -> crate::Result<()> {
@@ -2378,3 +2399,6 @@ fn round2(v: f64) -> f64 {
 fn round3(v: f64) -> f64 {
     (v * 1000.0).round() / 1000.0
 }
+
+#[cfg(test)]
+mod tests;

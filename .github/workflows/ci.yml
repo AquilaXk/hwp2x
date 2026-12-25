@@ -400,6 +400,8 @@ jobs:
 
       - name: Generate LCOV coverage report
         if: env.SONAR_TOKEN != ''
+        env:
+          HWP2X_REQUIRE_CORPUS: "1"
         run: |
           mkdir -p coverage
           cargo llvm-cov --all-targets --lcov --output-path coverage/lcov.info

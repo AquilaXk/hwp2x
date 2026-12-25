@@ -538,3 +538,33 @@ fn hwp3_enforces_parse_limits_on_compressed_body() {
     );
     assert_eq!(err.exit_code(), 4);
 }
+
+#[cfg(feature = "cli")]
+#[test]
+fn cli_binary_entrypoint_capabilities_and_error_exit_code() {
+    let bin = env!("CARGO_BIN_EXE_hwp2x");
+    let ok_out = std::process::Command::new(bin)
+        .arg("capabilities")
+        .output()
+        .expect("run hwp2x capabilities");
+    assert!(
+        ok_out.status.success(),
+        "capabilities should exit 0, stderr: {}",
+        String::from_utf8_lossy(&ok_out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&ok_out.stdout);
+    assert!(stdout.contains("\"name\": \"hwp2x\""));
+
+    let err_out = std::process::Command::new(bin)
+        .args(["info", "/nonexistent/hwp2x_missing_input.hwp"])
+        .output()
+        .expect("run hwp2x info on missing file");
+    assert!(
+        !err_out.status.success(),
+        "missing input should exit non-zero"
+    );
+    assert!(
+        !err_out.stderr.is_empty(),
+        "diagnostic should be printed to stderr"
+    );
+}
