@@ -869,11 +869,9 @@ fn build_editable_paragraphs(
                        doc: &mut Document,
                        interner: &mut StyleInterner,
                        out: &mut Vec<(f64, Paragraph, bool)>| {
-        if group.is_empty() {
+        let (Some(&first), Some(&last_line)) = (group.first(), group.last()) else {
             return;
-        }
-        let first = group[0];
-        let last_line = *group.last().unwrap();
+        };
         let text_preview = first.plain_text();
         let (heading_kind, heading_level) = detect_heading(first, body_font_size, &text_preview);
         let alignment =
@@ -954,16 +952,14 @@ fn build_editable_paragraphs(
         }
         let is_heading = detect_heading(line, body_font_size, &line_text).0 != HeadingKind::None;
 
-        if cur_lines.is_empty() {
+        let Some(&prev) = cur_lines.last() else {
             cur_y = line.y_top;
             cur_lines.push(line);
             if is_heading {
                 flush_group(&mut cur_lines, cur_y, doc, interner, &mut result);
             }
             continue;
-        }
-
-        let prev = *cur_lines.last().unwrap();
+        };
         let dy = (line.y_top - prev.y_top).abs();
         let ref_fs = prev.max_font_size.max(line.max_font_size);
         let prev_width = prev.x_max - prev.x_min;
@@ -1009,18 +1005,16 @@ fn build_fidelity_blocks(
         if line.plain_text().is_empty() {
             continue;
         }
-        let merge = if let Some(last_block) = blocks.last()
+        if let Some(last_block) = blocks.last_mut()
             && let Some(prev) = last_block.last()
+            && {
+                let dy = (line.y_top - prev.y_top).abs();
+                let ref_fs = prev.max_font_size.max(line.max_font_size);
+                let same_rot = (line.rotation_deg - prev.rotation_deg).abs() <= 5.0;
+                same_rot && dy <= ref_fs * 1.6 && (line.x_min - prev.x_min).abs() <= 12.0
+            }
         {
-            let dy = (line.y_top - prev.y_top).abs();
-            let ref_fs = prev.max_font_size.max(line.max_font_size);
-            let same_rot = (line.rotation_deg - prev.rotation_deg).abs() <= 5.0;
-            same_rot && dy <= ref_fs * 1.6 && (line.x_min - prev.x_min).abs() <= 12.0
-        } else {
-            false
-        };
-        if merge {
-            blocks.last_mut().unwrap().push(line);
+            last_block.push(line);
         } else {
             blocks.push(vec![line]);
         }

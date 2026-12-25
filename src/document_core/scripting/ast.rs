@@ -200,14 +200,21 @@ pub struct Parser {
     tokens: Vec<Token>,
     pos: usize,
     depth: usize,
+    eof: Token,
 }
 
 impl Parser {
     pub fn new(tokens: Vec<Token>) -> Self {
+        let eof = tokens.last().cloned().unwrap_or(Token {
+            kind: TokenKind::Eof,
+            span: Span::default(),
+            newline_before: false,
+        });
         Self {
             tokens,
             pos: 0,
             depth: 0,
+            eof,
         }
     }
 
@@ -241,15 +248,11 @@ impl Parser {
     }
 
     fn peek(&self) -> &Token {
-        self.tokens
-            .get(self.pos)
-            .unwrap_or_else(|| self.tokens.last().expect("tokens always end with Eof"))
+        self.tokens.get(self.pos).unwrap_or(&self.eof)
     }
 
     fn peek_next(&self) -> &Token {
-        self.tokens
-            .get(self.pos + 1)
-            .unwrap_or_else(|| self.tokens.last().expect("tokens always end with Eof"))
+        self.tokens.get(self.pos + 1).unwrap_or(&self.eof)
     }
 
     fn is_eof(&self) -> bool {
@@ -268,7 +271,7 @@ impl Parser {
         tok
     }
 
-    fn expect(&mut self, expected: &TokenKind, label: &str) -> ScriptResult<Token> {
+    fn expect_token(&mut self, expected: &TokenKind, label: &str) -> ScriptResult<Token> {
         if self.check(expected) {
             Ok(self.advance())
         } else {
@@ -382,7 +385,7 @@ impl Parser {
     fn parse_let_stmt(&mut self) -> ScriptResult<Stmt> {
         let kw = self.advance(); // `let`
         let (name, _) = self.expect_ident("variable name after 'let'")?;
-        self.expect(&TokenKind::Assign, "'='")?;
+        self.expect_token(&TokenKind::Assign, "'='")?;
         let init = self.parse_expr()?;
         let span = kw.span.merge(init.span);
         self.consume_optional_semicolon();
@@ -403,7 +406,7 @@ impl Parser {
     }
 
     fn parse_param_list(&mut self) -> ScriptResult<Vec<String>> {
-        self.expect(&TokenKind::LParen, "'('")?;
+        self.expect_token(&TokenKind::LParen, "'('")?;
         let mut params = Vec::new();
         while !self.check(&TokenKind::RParen) && !self.is_eof() {
             let (name, span) = self.expect_ident("parameter name")?;
@@ -420,12 +423,12 @@ impl Parser {
                 break;
             }
         }
-        self.expect(&TokenKind::RParen, "')'")?;
+        self.expect_token(&TokenKind::RParen, "')'")?;
         Ok(params)
     }
 
     fn parse_block(&mut self) -> ScriptResult<(Vec<Stmt>, Span)> {
-        let open = self.expect(&TokenKind::LBrace, "'{'")?;
+        let open = self.expect_token(&TokenKind::LBrace, "'{'")?;
         let mut stmts = Vec::new();
         while !self.check(&TokenKind::RBrace) && !self.is_eof() {
             if self.check(&TokenKind::Semicolon) {
@@ -434,7 +437,7 @@ impl Parser {
             }
             stmts.push(self.parse_stmt()?);
         }
-        let close = self.expect(&TokenKind::RBrace, "'}'")?;
+        let close = self.expect_token(&TokenKind::RBrace, "'}'")?;
         Ok((stmts, open.span.merge(close.span)))
     }
 
@@ -478,7 +481,7 @@ impl Parser {
     fn parse_for_stmt(&mut self) -> ScriptResult<Stmt> {
         let kw = self.advance(); // `for`
         let (var, _) = self.expect_ident("loop variable name after 'for'")?;
-        self.expect(&TokenKind::In, "'in'")?;
+        self.expect_token(&TokenKind::In, "'in'")?;
         let iter = self.parse_expr()?;
         let (body, body_span) = self.parse_block()?;
         Ok(Stmt::ForIn {
@@ -663,7 +666,7 @@ impl Parser {
                             break;
                         }
                     }
-                    let close = self.expect(&TokenKind::RParen, "')'")?;
+                    let close = self.expect_token(&TokenKind::RParen, "')'")?;
                     let span = expr.span.merge(close.span);
                     expr = Expr::new(
                         ExprKind::Call {
@@ -676,7 +679,7 @@ impl Parser {
                 TokenKind::LBracket => {
                     self.advance();
                     let index = self.parse_expr()?;
-                    let close = self.expect(&TokenKind::RBracket, "']'")?;
+                    let close = self.expect_token(&TokenKind::RBracket, "']'")?;
                     let span = expr.span.merge(close.span);
                     expr = Expr::new(
                         ExprKind::Index {
@@ -739,7 +742,7 @@ impl Parser {
             TokenKind::LParen => {
                 let open = self.advance();
                 let inner = self.parse_expr()?;
-                let close = self.expect(&TokenKind::RParen, "')'")?;
+                let close = self.expect_token(&TokenKind::RParen, "')'")?;
                 Ok(Expr::new(inner.kind, open.span.merge(close.span)))
             }
             TokenKind::LBracket => self.parse_array_literal(),
@@ -816,7 +819,7 @@ impl Parser {
                 break;
             }
         }
-        let close = self.expect(&TokenKind::RBracket, "']'")?;
+        let close = self.expect_token(&TokenKind::RBracket, "']'")?;
         Ok(Expr::new(
             ExprKind::Array(items),
             open.span.merge(close.span),
@@ -850,7 +853,7 @@ impl Parser {
                     });
                 }
             };
-            self.expect(&TokenKind::Colon, "':' after map key")?;
+            self.expect_token(&TokenKind::Colon, "':' after map key")?;
             let val_expr = self.parse_expr()?;
             entries.push((key_expr, val_expr));
             if self.check(&TokenKind::Comma) {
@@ -859,7 +862,7 @@ impl Parser {
                 break;
             }
         }
-        let close = self.expect(&TokenKind::RBrace, "'}'")?;
+        let close = self.expect_token(&TokenKind::RBrace, "'}'")?;
         Ok(Expr::new(
             ExprKind::Map(entries),
             open.span.merge(close.span),

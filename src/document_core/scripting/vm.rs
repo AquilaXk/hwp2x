@@ -547,7 +547,10 @@ impl HwpVm {
 
         loop {
             let (func_idx, ip, frame_base) = {
-                let f = self.frames.last().expect("active call frame");
+                let f = self.frames.last().ok_or_else(|| ScriptError::Runtime {
+                    message: "No active call frame".to_string(),
+                    span: Span::default(),
+                })?;
                 (f.closure.func_idx as usize, f.ip, f.base)
             };
             let proto = &chunk.functions[func_idx];
@@ -570,7 +573,11 @@ impl HwpVm {
 
             let op = proto.code[ip];
             let span = proto.spans.get(ip).copied().unwrap_or_default();
-            self.frames.last_mut().expect("frame").ip = ip + 1;
+            let active_frame = self.frames.last_mut().ok_or_else(|| ScriptError::Runtime {
+                message: "No active call frame".to_string(),
+                span,
+            })?;
+            active_frame.ip = ip + 1;
 
             // Enforce hard fuel limit on every single bytecode instruction.
             self.consume_fuel(1, span)?;
@@ -640,7 +647,10 @@ impl HwpVm {
                     let uv = self
                         .frames
                         .last()
-                        .expect("frame")
+                        .ok_or_else(|| ScriptError::Runtime {
+                            message: "No active call frame".to_string(),
+                            span,
+                        })?
                         .closure
                         .upvalues
                         .get(uv_idx as usize)
@@ -660,7 +670,10 @@ impl HwpVm {
                     let uv = self
                         .frames
                         .last()
-                        .expect("frame")
+                        .ok_or_else(|| ScriptError::Runtime {
+                            message: "No active call frame".to_string(),
+                            span,
+                        })?
                         .closure
                         .upvalues
                         .get(uv_idx as usize)
@@ -966,8 +979,16 @@ impl HwpVm {
                                 span,
                             }
                         })?;
-                    let enclosing_upvalues =
-                        self.frames.last().expect("frame").closure.upvalues.clone();
+                    let enclosing_upvalues = self
+                        .frames
+                        .last()
+                        .ok_or_else(|| ScriptError::Runtime {
+                            message: "No active call frame".to_string(),
+                            span,
+                        })?
+                        .closure
+                        .upvalues
+                        .clone();
                     let mut captured = Vec::with_capacity(target_proto.upvalues.len());
                     for uv_desc in &target_proto.upvalues {
                         if uv_desc.is_local {
@@ -1128,7 +1149,10 @@ impl HwpVm {
     }
 
     fn jump_relative(&mut self, rel: i32, span: Span) -> ScriptResult<()> {
-        let f = self.frames.last_mut().expect("frame");
+        let f = self.frames.last_mut().ok_or_else(|| ScriptError::Runtime {
+            message: "No active call frame".to_string(),
+            span,
+        })?;
         let next = (f.ip as isize) + (rel as isize);
         if next < 0 {
             return Err(ScriptError::Runtime {

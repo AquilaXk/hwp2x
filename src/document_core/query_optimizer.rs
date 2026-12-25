@@ -832,9 +832,9 @@ impl NfaCompiler {
                         let exit = self.push(NfaState::Jump(0))?;
                         let split = self.push(NfaState::Split(body_s, exit))?;
                         self.states[body_e] = NfaState::Jump(split);
-                        if let Some(pe) = prev_end {
+                        if let (Some(pe), Some(cs)) = (prev_end, chain_start) {
                             self.states[pe] = NfaState::Jump(split);
-                            Ok((chain_start.unwrap(), exit))
+                            Ok((cs, exit))
                         } else {
                             Ok((split, exit))
                         }

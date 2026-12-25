@@ -1223,8 +1223,10 @@ fn parse_matrix_body(
 }
 
 fn collapse_row(mut v: Vec<EqNode>) -> EqNode {
-    if v.len() == 1 {
-        v.pop().unwrap()
+    if v.len() == 1
+        && let Some(only) = v.pop()
+    {
+        only
     } else {
         EqNode::Row(v)
     }

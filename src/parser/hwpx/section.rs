@@ -891,9 +891,12 @@ pub fn parse_section_xml_full(
             }
             Ok(Event::End(e)) => {
                 if let Some(cap) = unknown_capture.as_mut() {
-                    if cap.push_end(&e) {
-                        let finished = unknown_capture.take().unwrap().finish();
-                        preservation.unknown_xml_elements.push(finished);
+                    if cap.push_end(&e)
+                        && let Some(finished_cap) = unknown_capture.take()
+                    {
+                        preservation
+                            .unknown_xml_elements
+                            .push(finished_cap.finish());
                     }
                     buf.clear();
                     continue;

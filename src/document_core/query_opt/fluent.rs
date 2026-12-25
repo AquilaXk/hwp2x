@@ -273,10 +273,11 @@ impl QueryClauseBuilder {
     }
 
     pub fn build(self) -> QueryExprV4 {
-        match self.predicates.len() {
+        let mut iter = self.predicates.into_iter();
+        match iter.len() {
             0 => QueryExprV4::All,
-            1 => self.predicates.into_iter().next().unwrap(),
-            _ => QueryExprV4::And(self.predicates),
+            1 => iter.next().unwrap_or(QueryExprV4::All),
+            _ => QueryExprV4::And(iter.collect()),
         }
     }
 }

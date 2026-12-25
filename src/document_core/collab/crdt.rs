@@ -635,10 +635,13 @@ impl CrdtText {
     /// Local insert using an explicit starting [`Clock`] (used by [`CrdtDocument`] to maintain
     /// a single non-overlapping clock space across all paragraphs and tables).
     pub fn insert_with_clock(&mut self, pos: usize, text: &str, clock: Clock) -> Option<CrdtItem> {
-        let char_len = text.chars().count() as u64;
-        if char_len == 0 {
+        if text.is_empty() {
             return None;
         }
+        Some(self.insert_non_empty_with_clock(pos, text, clock))
+    }
+
+    fn insert_non_empty_with_clock(&mut self, pos: usize, text: &str, clock: Clock) -> CrdtItem {
         let target_pos = pos.min(self.visible_len());
         let (origin_left, origin_right) = self.origins_at_visible_pos(target_pos);
         let item = CrdtItem::new(
@@ -653,7 +656,7 @@ impl CrdtText {
         self.lamport_clock = self.lamport_clock.saturating_add(1);
         let integrated = self.integrate_item(item.clone());
         debug_assert!(integrated, "local insert dependencies must exist");
-        Some(item)
+        item
     }
 
     /// Local delete of `count` visible characters starting at visible character offset `pos`.
@@ -745,9 +748,24 @@ impl CrdtText {
         }
 
         // Ensure clean block boundaries for origin_left and origin_right before scanning.
-        let left_idx = item.origin_left.map(|ol| self.ensure_split_after(ol));
+        let left_idx = match item.origin_left {
+            Some(ol) => match self.ensure_split_after(ol) {
+                Some(idx) => Some(idx),
+                None => {
+                    self.buffer_pending_item(item);
+                    return false;
+                }
+            },
+            None => None,
+        };
         let right_idx = match item.origin_right {
-            Some(or_id) => self.ensure_split_before(or_id),
+            Some(or_id) => match self.ensure_split_before(or_id) {
+                Some(idx) => idx,
+                None => {
+                    self.buffer_pending_item(item);
+                    return false;
+                }
+            },
             None => self.items.len(),
         };
 
@@ -1033,29 +1051,25 @@ impl CrdtText {
         }
     }
 
-    fn ensure_split_after(&mut self, id: ItemId) -> usize {
-        let idx = self
-            .find_block_index(id)
-            .expect("origin_left must exist before ensure_split_after");
+    fn ensure_split_after(&mut self, id: ItemId) -> Option<usize> {
+        let idx = self.find_block_index(id)?;
         let item = &self.items[idx];
         let offset = (id.clock.0 - item.id.clock.0) + 1;
         if offset < item.len {
             self.split_item(idx, offset);
         }
-        idx
+        Some(idx)
     }
 
-    fn ensure_split_before(&mut self, id: ItemId) -> usize {
-        let idx = self
-            .find_block_index(id)
-            .expect("origin_right must exist before ensure_split_before");
+    fn ensure_split_before(&mut self, id: ItemId) -> Option<usize> {
+        let idx = self.find_block_index(id)?;
         let item = &self.items[idx];
         let offset = id.clock.0 - item.id.clock.0;
         if offset > 0 {
             self.split_item(idx, offset);
-            idx + 1
+            Some(idx + 1)
         } else {
-            idx
+            Some(idx)
         }
     }
 
@@ -1162,19 +1176,15 @@ impl CrdtIdSeq {
 
     /// Inserts a new unique ID at visible index `pos`, returning its [`ItemId`] and raw [`CrdtItem`].
     pub fn insert_at(&mut self, pos: usize) -> (ItemId, CrdtItem) {
-        let item = self
-            .inner
-            .insert(pos, "\u{2022}")
-            .expect("single-char token insert always succeeds");
-        (item.id, item)
+        let clock = self.inner.state_vector.get(self.inner.replica_id);
+        self.insert_at_with_clock(pos, clock)
     }
 
     /// Inserts a new unique ID at visible index `pos` using an explicit [`Clock`].
     pub fn insert_at_with_clock(&mut self, pos: usize, clock: Clock) -> (ItemId, CrdtItem) {
         let item = self
             .inner
-            .insert_with_clock(pos, "\u{2022}", clock)
-            .expect("single-char token insert always succeeds");
+            .insert_non_empty_with_clock(pos, "\u{2022}", clock);
         (item.id, item)
     }
 

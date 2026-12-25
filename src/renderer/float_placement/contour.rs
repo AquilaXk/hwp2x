@@ -399,8 +399,9 @@ fn extract_curve_contour(
     // Deduplicate consecutive coincident points.
     ring.dedup_by(|a, b| (a.0 - b.0).abs() <= GEOM_EPS && (a.1 - b.1).abs() <= GEOM_EPS);
     if ring.len() >= 2
-        && (ring.first().unwrap().0 - ring.last().unwrap().0).abs() <= GEOM_EPS
-        && (ring.first().unwrap().1 - ring.last().unwrap().1).abs() <= GEOM_EPS
+        && let (Some(first), Some(last)) = (ring.first(), ring.last())
+        && (first.0 - last.0).abs() <= GEOM_EPS
+        && (first.1 - last.1).abs() <= GEOM_EPS
     {
         ring.pop();
     }
@@ -978,8 +979,9 @@ fn offset_ring_signed(
         clean.push(p);
     }
     if clean.len() >= 2
-        && (clean.first().unwrap().0 - clean.last().unwrap().0).abs() <= GEOM_EPS
-        && (clean.first().unwrap().1 - clean.last().unwrap().1).abs() <= GEOM_EPS
+        && let (Some(first), Some(last)) = (clean.first(), clean.last())
+        && (first.0 - last.0).abs() <= GEOM_EPS
+        && (first.1 - last.1).abs() <= GEOM_EPS
     {
         clean.pop();
     }
@@ -1180,16 +1182,18 @@ pub fn extract_rgba_contour(
     // Select outer silhouette: if single component, simplify it; if multiple disjoint islands,
     // combine via convex hull for Tight or choose largest outer ring.
     let raw_outer = if outer_rings.len() == 1 {
-        outer_rings.pop().unwrap().1
+        let Some((_, only)) = outer_rings.pop() else {
+            return ImageContourResult::FullyTransparent;
+        };
+        only
     } else if wrap_mode == FloatWrapMode::Tight {
         let all_pts: Vec<(f64, f64)> = outer_rings.into_iter().flat_map(|(_, r)| r).collect();
         convex_hull_monotone_chain(&all_pts)
     } else {
-        outer_rings
-            .into_iter()
-            .max_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, r)| r)
-            .unwrap()
+        let Some((_, largest)) = outer_rings.into_iter().max_by(|a, b| a.0.total_cmp(&b.0)) else {
+            return ImageContourResult::FullyTransparent;
+        };
+        largest
     };
 
     // Pass 4: Ramer-Douglas-Peucker simplification (capped at MAX_CONTOUR_VERTICES = 64).

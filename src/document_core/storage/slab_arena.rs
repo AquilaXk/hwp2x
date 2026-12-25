@@ -149,8 +149,8 @@ impl<T> SlabArena<T> {
     }
 
     /// Reserves a slot (reusing the lowest free bit via `trailing_zeros` in O(1), or pushing a new
-    /// slot) and returns its [`GenIndex`].
-    fn alloc_slot(&mut self) -> GenIndex {
+    /// slot) and returns its [`GenIndex`], or `None` if the arena has reached `u32::MAX` slots.
+    fn try_alloc_slot(&mut self) -> Option<GenIndex> {
         if self.free_count > 0 {
             let mut sum_idx = self.first_free_summary;
             while sum_idx < self.summary_bitmap.len() && self.summary_bitmap[sum_idx] == 0 {
@@ -178,14 +178,14 @@ impl<T> SlabArena<T> {
             self.free_count -= 1;
 
             let generation = self.slots[slot_idx].generation;
-            return GenIndex {
+            return Some(GenIndex {
                 index: slot_idx as u32,
                 generation,
-            };
+            });
         }
 
         let slot_idx = self.slots.len();
-        let index = u32::try_from(slot_idx).expect("SlabArena exceeded u32::MAX slots");
+        let index = u32::try_from(slot_idx).ok()?;
         let word_idx = slot_idx >> 6;
         if word_idx >= self.free_bitmap.len() {
             self.free_bitmap.push(0);
@@ -198,29 +198,50 @@ impl<T> SlabArena<T> {
             generation: 1,
             value: None,
         });
-        GenIndex {
+        Some(GenIndex {
             index,
             generation: 1,
-        }
+        })
     }
 
-    /// Inserts `value` into the arena in O(1), returning its generational handle.
+    /// Fallibly inserts `value` into the arena in O(1), returning `None` if `u32::MAX` slots
+    /// have already been allocated.
     #[inline]
-    pub fn insert(&mut self, value: T) -> GenIndex {
-        let handle = self.alloc_slot();
+    pub fn try_insert(&mut self, value: T) -> Option<GenIndex> {
+        let handle = self.try_alloc_slot()?;
         self.slots[handle.index_usize()].value = Some(value);
         self.live_len += 1;
-        handle
+        Some(handle)
     }
 
-    /// Allocates a [`GenIndex`] first and passes it to `f` to construct a self-referential `T`.
+    /// Fallibly allocates a [`GenIndex`] first and passes it to `f` to construct a
+    /// self-referential `T`.
     #[inline]
-    pub fn insert_with(&mut self, f: impl FnOnce(GenIndex) -> T) -> GenIndex {
-        let handle = self.alloc_slot();
+    pub fn try_insert_with(&mut self, f: impl FnOnce(GenIndex) -> T) -> Option<GenIndex> {
+        let handle = self.try_alloc_slot()?;
         let value = f(handle);
         self.slots[handle.index_usize()].value = Some(value);
         self.live_len += 1;
-        handle
+        Some(handle)
+    }
+
+    /// Inserts `value` into the arena in O(1), returning its generational handle.
+    ///
+    /// Returns an invalid sentinel handle (`generation == 0`) without panicking if the
+    /// arena exceeds `u32::MAX` slots.
+    #[inline]
+    pub fn insert(&mut self, value: T) -> GenIndex {
+        self.try_insert(value).unwrap_or(GenIndex::new(u32::MAX, 0))
+    }
+
+    /// Allocates a [`GenIndex`] first and passes it to `f` to construct a self-referential `T`.
+    ///
+    /// Returns an invalid sentinel handle (`generation == 0`) without panicking if the
+    /// arena exceeds `u32::MAX` slots.
+    #[inline]
+    pub fn insert_with(&mut self, f: impl FnOnce(GenIndex) -> T) -> GenIndex {
+        self.try_insert_with(f)
+            .unwrap_or(GenIndex::new(u32::MAX, 0))
     }
 
     /// Returns a shared reference if `handle` points to a live object with matching generation.

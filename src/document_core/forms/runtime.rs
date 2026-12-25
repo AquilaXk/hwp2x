@@ -867,6 +867,12 @@ impl FormRuntime {
         Ok(field)
     }
 
+    fn get_field_mut(&mut self, field_id: &str) -> Result<&mut FormFieldState> {
+        self.fields
+            .get_mut(field_id)
+            .ok_or_else(|| Hwp2xError::InvalidIndex(format!("Form field '{field_id}' not found")))
+    }
+
     /// 1. `Button`: Triggers a button press, incrementing its click count and logging `ButtonPressed`.
     pub fn press_button(&mut self, field_id: &str) -> Result<u64> {
         let field = self.ensure_mutable(field_id)?;
@@ -876,7 +882,7 @@ impl FormRuntime {
                 field.kind
             )));
         }
-        let f = self.fields.get_mut(field_id).expect("checked");
+        let f = self.get_field_mut(field_id)?;
         let next_clicks = match f.value {
             FormValue::Button { clicks } => clicks.saturating_add(1),
             _ => 1,
@@ -910,7 +916,7 @@ impl FormRuntime {
                 } else {
                     state
                 };
-                let f = self.fields.get_mut(field_id).expect("checked");
+                let f = self.get_field_mut(field_id)?;
                 let old = f.value.clone();
                 let new_val = FormValue::Check(effective_state);
                 if old == new_val {
@@ -926,7 +932,7 @@ impl FormRuntime {
                     let _ = self.select_radio(field_id)?;
                     Ok(())
                 } else {
-                    let f = self.fields.get_mut(field_id).expect("checked");
+                    let f = self.get_field_mut(field_id)?;
                     let old = f.value.clone();
                     let new_val = FormValue::Check(CheckState::Unchecked);
                     if old == new_val {
@@ -1011,7 +1017,7 @@ impl FormRuntime {
             }
         }
 
-        let f = self.fields.get_mut(field_id).expect("checked");
+        let f = self.get_field_mut(field_id)?;
         let old = f.value.clone();
         let new_val = FormValue::Check(CheckState::Checked);
         let changed = old != new_val;
@@ -1104,7 +1110,7 @@ impl FormRuntime {
                 field.items.len()
             ))
         })?;
-        let f = self.fields.get_mut(field_id).expect("checked");
+        let f = self.get_field_mut(field_id)?;
         let old = f.value.clone();
         let new_val = FormValue::Choice {
             selected_indices: vec![index],
@@ -1129,7 +1135,7 @@ impl FormRuntime {
         }
         let text = text.into();
         let matched_idx = field.items.iter().position(|item| item == &text);
-        let f = self.fields.get_mut(field_id).expect("checked");
+        let f = self.get_field_mut(field_id)?;
         let old = f.value.clone();
         let new_val = FormValue::Choice {
             selected_indices: matched_idx.into_iter().collect(),
@@ -1170,7 +1176,7 @@ impl FormRuntime {
             .filter_map(|&i| field.items.get(i).map(String::as_str))
             .collect::<Vec<_>>()
             .join(", ");
-        let f = self.fields.get_mut(field_id).expect("checked");
+        let f = self.get_field_mut(field_id)?;
         let old = f.value.clone();
         let new_val = FormValue::Choice {
             selected_indices: indices,
@@ -1231,7 +1237,7 @@ impl FormRuntime {
                 } else {
                     raw.replace(['\r', '\n'], " ")
                 };
-                let f = self.fields.get_mut(field_id).expect("checked");
+                let f = self.get_field_mut(field_id)?;
                 let old = f.value.clone();
                 let new_val = FormValue::Text(normalized);
                 if old != new_val {
@@ -1301,7 +1307,7 @@ impl FormRuntime {
             )));
         }
         let clamped = value.clamp(field.scroll_min, field.scroll_max);
-        let f = self.fields.get_mut(field_id).expect("checked");
+        let f = self.get_field_mut(field_id)?;
         let old_val = f.value.clone();
         let old_num = match old_val {
             FormValue::Scroll(v) => v,

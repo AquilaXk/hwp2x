@@ -523,7 +523,9 @@ impl LayoutEngineV2 {
             }
         }
 
-        let mut res = final_pass.expect("at least 1 layout pass always runs");
+        let mut res = final_pass.unwrap_or_else(|| {
+            self.run_layout_pass(lossless, opts, compat, &prev_xref, &prev_toc, None)
+        });
         let dirty_ref_pages: Vec<usize> = res
             .page_geometries
             .iter()

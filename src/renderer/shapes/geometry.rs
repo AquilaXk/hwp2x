@@ -810,14 +810,18 @@ pub fn render_connect_line_shape(
                 pts.push((mid_x, end.1));
             } else {
                 for &cp in &ctrls {
-                    let prev = *pts.last().unwrap();
-                    if (cp.0 - prev.0).abs() > 1e-3 && (cp.1 - prev.1).abs() > 1e-3 {
+                    if let Some(&prev) = pts.last()
+                        && (cp.0 - prev.0).abs() > 1e-3
+                        && (cp.1 - prev.1).abs() > 1e-3
+                    {
                         pts.push((cp.0, prev.1));
                     }
                     pts.push(cp);
                 }
-                let prev = *pts.last().unwrap();
-                if (end.0 - prev.0).abs() > 1e-3 && (end.1 - prev.1).abs() > 1e-3 {
+                if let Some(&prev) = pts.last()
+                    && (end.0 - prev.0).abs() > 1e-3
+                    && (end.1 - prev.1).abs() > 1e-3
+                {
                     pts.push((prev.0, end.1));
                 }
             }

@@ -904,8 +904,7 @@ fn consume_cell_atoms_for_budget(
             let fits = is_final_physical_slice
                 || acc_h + slice_h <= avail_h + SPLIT_EPS
                 || (force_one_atom && !consumed_any);
-            if fits {
-                let taken = tail.take_next().unwrap();
+            if fits && let Some(taken) = tail.take_next() {
                 emitted_nested.push(NestedFragmentPlacement {
                     outer_cell_index: cell_index,
                     nested_table_idx: tail.nested_table_idx,
@@ -1022,7 +1021,9 @@ fn consume_cell_atoms_for_budget(
                             || (force_one_atom && !consumed_any)
                         {
                             let mut slices_iter = nested_res.slices.into_iter();
-                            let head = slices_iter.next().unwrap();
+                            let Some(head) = slices_iter.next() else {
+                                break;
+                            };
                             let head_h = head.base.total_height;
                             let tail_slices: Vec<DeepTablePageSlice> = slices_iter.collect();
 

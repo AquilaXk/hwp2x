@@ -1228,8 +1228,8 @@ fn assemble_linearized_layout(
     let mut part3_offsets: BTreeMap<u32, usize> = BTreeMap::new();
     let mut main_xref_offset = 0usize;
 
-    let mut last_assembled = None;
-    for _micro in 0..2 {
+    let mut micro = 0u8;
+    loop {
         let mut pdf = Vec::with_capacity(4096 + new_bodies.values().map(Vec::len).sum::<usize>());
         let mut obj_offsets = BTreeMap::new();
         let mut obj_lengths = BTreeMap::new();
@@ -1328,20 +1328,7 @@ fn assemble_linearized_layout(
             total_objects + 1
         );
 
-        // Update values for micro-pass B
-        part3_offsets = obj_offsets.clone();
-        lin_params = LinearizationParams {
-            version: 1,
-            file_length: pdf.len(),
-            primary_hint_offset: hint_offset,
-            primary_hint_length: hint_length,
-            first_page_obj_num: first_page_new_id,
-            end_of_first_page_offset: end_of_first_page,
-            page_count,
-            main_xref_first_entry_ws_offset,
-        };
-
-        last_assembled = Some(AssembledLinearPdf {
+        let assembled = AssembledLinearPdf {
             pdf_bytes: pdf,
             obj_offsets,
             obj_lengths,
@@ -1351,10 +1338,25 @@ fn assemble_linearized_layout(
             hint_offset,
             hint_length,
             end_of_first_page,
-        });
-    }
+        };
+        if micro >= 1 {
+            return assembled;
+        }
+        micro += 1;
 
-    last_assembled.expect("2 micro-passes always produce an assembled PDF")
+        // Update values for micro-pass B
+        part3_offsets = assembled.obj_offsets;
+        lin_params = LinearizationParams {
+            version: 1,
+            file_length: assembled.pdf_bytes.len(),
+            primary_hint_offset: hint_offset,
+            primary_hint_length: hint_length,
+            first_page_obj_num: first_page_new_id,
+            end_of_first_page_offset: end_of_first_page,
+            page_count,
+            main_xref_first_entry_ws_offset,
+        };
+    }
 }
 
 fn format_padded_lin_dict(p: &LinearizationParams) -> String {

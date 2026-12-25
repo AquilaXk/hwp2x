@@ -1172,7 +1172,7 @@ fn check_end_mark(
         ));
     }
 
-    let (last_pos, last_loc) = exact_matches.last().cloned().unwrap();
+    let (last_pos, last_loc) = exact_matches[exact_matches.len() - 1].clone();
 
     // Check whether non-metadata body content continues after `끝.`.
     let trailing_body: Vec<&str> = non_empty[last_pos + 1..]

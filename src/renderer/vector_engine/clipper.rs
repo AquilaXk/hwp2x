@@ -227,13 +227,13 @@ pub fn clip_polygon_sutherland_hodgman(subject: &[Point2], clip_convex: &[Point2
         let edge_dir = edge_b - edge_a;
 
         let input = std::mem::take(&mut output);
-        if input.is_empty() {
+        let Some(&last) = input.last() else {
             return Vec::new();
-        }
+        };
 
         let is_inside = |p: Point2| edge_dir.cross(p - edge_a) >= -1e-11;
 
-        let mut prev = *input.last().unwrap();
+        let mut prev = last;
         let mut prev_in = is_inside(prev);
 
         for &curr in &input {
@@ -792,11 +792,11 @@ where
     F: Fn(Point2) -> bool,
     I: Fn(Point2, Point2) -> Point2,
 {
-    if input.is_empty() {
+    let Some(&last) = input.last() else {
         return Vec::new();
-    }
+    };
     let mut out = Vec::with_capacity(input.len() + 2);
-    let mut prev = *input.last().unwrap();
+    let mut prev = last;
     let mut prev_in = inside(prev);
 
     for &curr in input {
@@ -844,7 +844,10 @@ fn clean_polygon(ring: &[Point2]) -> Vec<Point2> {
             push_unique(&mut out, p);
         }
     }
-    while out.len() >= 2 && out.first().unwrap().distance(*out.last().unwrap()) <= 1e-9 {
+    while out.len() >= 2
+        && let (Some(first), Some(&last)) = (out.first(), out.last())
+        && first.distance(last) <= 1e-9
+    {
         out.pop();
     }
     out

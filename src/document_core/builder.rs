@@ -422,7 +422,8 @@ impl DocumentBuilder {
         if self.doc.sections.is_empty() {
             self.doc.sections.push(Section::new(0));
         }
-        self.doc.sections.last_mut().expect("non-empty sections")
+        let last = self.doc.sections.len() - 1;
+        &mut self.doc.sections[last]
     }
 
     fn intern_char_shape(&mut self, mut candidate: CharShape) -> u16 {

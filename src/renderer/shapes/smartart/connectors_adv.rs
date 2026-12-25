@@ -675,7 +675,9 @@ fn simplify_orthogonal_polyline(raw: &[(f64, f64)]) -> Vec<(f64, f64)> {
     let mut out = Vec::with_capacity(dedup.len());
     out.push(dedup[0]);
     for i in 1..(dedup.len() - 1) {
-        let prev = *out.last().expect("non-empty");
+        let Some(&prev) = out.last() else {
+            break;
+        };
         let cur = dedup[i];
         let next = dedup[i + 1];
         let same_x = (prev.0 - cur.0).abs() <= 1e-6 && (cur.0 - next.0).abs() <= 1e-6;

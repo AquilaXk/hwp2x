@@ -917,7 +917,9 @@ fn push_right_spine(left: Node, right: Node) -> (Node, Option<Node>) {
             mut children,
             ..
         } => {
-            let last = children.pop().expect("internal node has children");
+            let Some(last) = children.pop() else {
+                return (right, None);
+            };
             let (n1, maybe_n2) = if height == rh + 1 {
                 merge_same_height(last, right)
             } else {
@@ -1028,9 +1030,9 @@ fn build_balanced_tree(pieces: Vec<Piece>) -> Option<Node> {
             Some(Node::Leaf { pieces, .. }) => pieces.len(),
             _ => 0,
         };
-        if last_len < LEAF_MIN {
-            let last = leaves.pop().expect("has last");
-            let prev = leaves.pop().expect("has prev");
+        if last_len < LEAF_MIN
+            && let (Some(last), Some(prev)) = (leaves.pop(), leaves.pop())
+        {
             let (a, b) = merge_same_height(prev, last);
             leaves.push(a);
             if let Some(b) = b {
@@ -1054,10 +1056,11 @@ fn build_balanced_tree(pieces: Vec<Piece>) -> Option<Node> {
                     break;
                 }
             }
-            if group.len() == 1 && !next_level.is_empty() {
+            if group.len() == 1
+                && !next_level.is_empty()
+                && let (Some(orphan), Some(prev)) = (group.pop(), next_level.pop())
+            {
                 // Borrow from previous group so every internal node has >= INTERNAL_MIN children.
-                let orphan = group.pop().expect("single orphan");
-                let prev = next_level.pop().expect("has prev");
                 let (mut prev_children, _) = match prev {
                     Node::Internal { children, .. } => (children, ()),
                     _ => unreachable!(),
@@ -1077,9 +1080,9 @@ fn build_balanced_tree(pieces: Vec<Piece>) -> Option<Node> {
                 Some(Node::Internal { children, .. }) => children.len(),
                 _ => 0,
             };
-            if last_len < INTERNAL_MIN {
-                let last = next_level.pop().expect("has last");
-                let prev = next_level.pop().expect("has prev");
+            if last_len < INTERNAL_MIN
+                && let (Some(last), Some(prev)) = (next_level.pop(), next_level.pop())
+            {
                 let (a, b) = merge_same_height(prev, last);
                 next_level.push(a);
                 if let Some(b) = b {

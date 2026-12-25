@@ -603,9 +603,13 @@ impl WalJournal {
             };
 
             let payload_start = frame_start + varint_len;
-            let crc_start = payload_start.checked_add(payload_len);
-            let frame_end = crc_start.and_then(|c| c.checked_add(4));
-            let Some(frame_end) = frame_end else {
+            let Some(crc_start) = payload_start.checked_add(payload_len) else {
+                return Err(WalError::CorruptFrame {
+                    offset: frame_start,
+                    reason: "frame offset arithmetic overflow".to_string(),
+                });
+            };
+            let Some(frame_end) = crc_start.checked_add(4) else {
                 return Err(WalError::CorruptFrame {
                     offset: frame_start,
                     reason: "frame offset arithmetic overflow".to_string(),
@@ -622,7 +626,6 @@ impl WalJournal {
                 });
             }
 
-            let crc_start = crc_start.expect("checked_add succeeded");
             let expected_crc = u32::from_le_bytes([
                 bytes[crc_start],
                 bytes[crc_start + 1],

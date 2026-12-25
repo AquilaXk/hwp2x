@@ -862,7 +862,11 @@ pub fn fit_hobby_spline(points: &[Point2], tension: f64, closed: bool) -> Vec<Cu
             pts.push(p);
         }
     }
-    if closed && pts.len() >= 2 && pts.first().unwrap().distance(*pts.last().unwrap()) <= 1e-9 {
+    if closed
+        && pts.len() >= 2
+        && let (Some(first), Some(&last)) = (pts.first(), pts.last())
+        && first.distance(last) <= 1e-9
+    {
         pts.pop();
     }
 

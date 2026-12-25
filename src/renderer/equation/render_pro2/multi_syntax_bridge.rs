@@ -96,7 +96,10 @@ pub fn normalize_eq_ast(node: &EqNode) -> EqNode {
             }
             match flat.len() {
                 0 => EqNode::Row(Vec::new()),
-                1 => flat.into_iter().next().expect("length 1"),
+                1 => flat
+                    .into_iter()
+                    .next()
+                    .unwrap_or_else(|| EqNode::Row(Vec::new())),
                 _ => EqNode::Row(flat),
             }
         }

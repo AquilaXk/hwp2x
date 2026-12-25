@@ -3095,7 +3095,9 @@ pub(crate) fn shift_formula_string(
         }
 
         // Advance one UTF-8 char cleanly
-        let ch = formula[i..].chars().next().unwrap();
+        let Some(ch) = formula[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }

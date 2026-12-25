@@ -715,26 +715,37 @@ pub fn parse_corpus_hql(input: &str) -> Result<CorpusHqlAst, HqlError> {
         });
     }
     let tokens = Lexer::new(input).lex_all()?;
-    let mut parser = Parser { tokens, idx: 0 };
+    let Some(eof) = tokens.last().cloned() else {
+        return Err(HqlError {
+            kind: HqlErrorKind::EmptyQuery,
+            message: "empty corpus HQL query".to_string(),
+            span: HqlSpan::new(0, 0, 1, 1),
+            found: None,
+            expected: vec!["WHERE predicate, SELECT statement, or search expression".to_string()],
+            did_you_mean: None,
+        });
+    };
+    let mut parser = Parser {
+        tokens,
+        idx: 0,
+        eof,
+    };
     parser.parse_query()
 }
 
 struct Parser {
     tokens: Vec<Token>,
     idx: usize,
+    eof: Token,
 }
 
 impl Parser {
     fn peek(&self) -> &Token {
-        self.tokens
-            .get(self.idx)
-            .unwrap_or_else(|| self.tokens.last().expect("lexer emits Eof"))
+        self.tokens.get(self.idx).unwrap_or(&self.eof)
     }
 
     fn peek_next(&self) -> &Token {
-        self.tokens
-            .get(self.idx + 1)
-            .unwrap_or_else(|| self.tokens.last().expect("lexer emits Eof"))
+        self.tokens.get(self.idx + 1).unwrap_or(&self.eof)
     }
 
     fn bump(&mut self) -> Token {
@@ -986,8 +997,10 @@ impl Parser {
         while self.eat_kw("OR") || self.eat_tok(&TokKind::OrOr) {
             items.push(self.parse_and()?);
         }
-        if items.len() == 1 {
-            Ok(items.pop().expect("len == 1"))
+        if items.len() == 1
+            && let Some(single) = items.pop()
+        {
+            Ok(single)
         } else {
             Ok(CorpusHqlExpr::Or(items))
         }
@@ -998,8 +1011,10 @@ impl Parser {
         while self.eat_kw("AND") || self.eat_tok(&TokKind::AndAnd) {
             items.push(self.parse_not()?);
         }
-        if items.len() == 1 {
-            Ok(items.pop().expect("len == 1"))
+        if items.len() == 1
+            && let Some(single) = items.pop()
+        {
+            Ok(single)
         } else {
             Ok(CorpusHqlExpr::And(items))
         }
@@ -1553,10 +1568,7 @@ where
                         scope.spawn(move || f(shard))
                     })
                     .collect();
-                handles
-                    .into_iter()
-                    .map(|h| h.join().expect("corpus shard thread panicked"))
-                    .collect()
+                handles.into_iter().filter_map(|h| h.join().ok()).collect()
             });
             return (results, ShardExecMode::ParallelThreadScope);
         }

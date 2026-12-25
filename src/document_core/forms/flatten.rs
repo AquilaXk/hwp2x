@@ -488,9 +488,10 @@ fn bake_unanchored_runtime_forms(
                 if doc.sections.is_empty() {
                     doc.sections.push(Section::new(0));
                 }
-                let sec = doc.sections.last_mut().expect("non-empty sections");
-                sec.paragraphs.push(Paragraph::styled_text(0, cs, text));
-                report.appended_paragraphs += 1;
+                if let Some(sec) = doc.sections.last_mut() {
+                    sec.paragraphs.push(Paragraph::styled_text(0, cs, text));
+                    report.appended_paragraphs += 1;
+                }
             }
         }
 
@@ -527,16 +528,17 @@ fn append_runs_to_doc_location(
         if doc.sections.is_empty() {
             doc.sections.push(Section::new(0));
         }
-        let sec = doc.sections.last_mut().expect("non-empty sections");
-        let mut para = Paragraph::default();
-        for (idx, (cs, text)) in runs.into_iter().enumerate() {
-            if idx > 0 {
-                para.runs.push(Run::text(cs, format!(" {text}")));
-            } else {
-                para.runs.push(Run::text(cs, text));
+        if let Some(sec) = doc.sections.last_mut() {
+            let mut para = Paragraph::default();
+            for (idx, (cs, text)) in runs.into_iter().enumerate() {
+                if idx > 0 {
+                    para.runs.push(Run::text(cs, format!(" {text}")));
+                } else {
+                    para.runs.push(Run::text(cs, text));
+                }
             }
+            sec.paragraphs.push(para);
+            report.appended_paragraphs += 1;
         }
-        sec.paragraphs.push(para);
-        report.appended_paragraphs += 1;
     }
 }

@@ -725,10 +725,8 @@ impl EqRenderPro2Engine {
 
             EqNode::Decorated { kind, body }
                 if self.config.prefer_vector_constructs
-                    && map_decoration_to_wide_accent(*kind).is_some() =>
+                    && let Some(accent_kind) = map_decoration_to_wide_accent(*kind) =>
             {
-                let accent_kind =
-                    map_decoration_to_wide_accent(*kind).expect("checked is_some above");
                 let body_box = self.layout_node_pro2(body, base_size_px, style, color, depth + 1);
                 let accent = synthesize_wide_accent(
                     &WideAccentSpec::new(accent_kind, body_box.width_px).with_color(color),
@@ -930,9 +928,8 @@ impl EqRenderPro2Engine {
 
             EqNode::Symbol(sym)
                 if self.config.prefer_vector_constructs
-                    && BigOperatorKind::from_symbol(sym).is_some() =>
+                    && let Some(big_kind) = BigOperatorKind::from_symbol(sym) =>
             {
-                let big_kind = BigOperatorKind::from_symbol(sym).expect("checked is_some above");
                 let op_geom = synthesize_big_operator(
                     &BigOperatorSpec::new(big_kind, style.is_display()).with_color(color),
                     &vmetrics,

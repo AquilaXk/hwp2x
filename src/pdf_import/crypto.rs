@@ -610,12 +610,16 @@ pub fn compute_r6_hash(pwd: &[u8], salt: &[u8], user_key_48: &[u8]) -> [u8; 32] 
             k1.extend_from_slice(&k);
             k1.extend_from_slice(user_key_48);
         }
-        let aes_key: [u8; 16] = k[0..16].try_into().unwrap();
-        let aes_iv: [u8; 16] = k[16..32].try_into().unwrap();
-        let e = aes_128_cbc_encrypt_nopad(&aes_key, &aes_iv, &k1);
+        let [aes_key, aes_iv, ..] = k.as_chunks::<16>().0 else {
+            break;
+        };
+        let e = aes_128_cbc_encrypt_nopad(aes_key, aes_iv, &k1);
 
         // Compute (big_endian_uint128(E[0..16]) mod 3)
-        let first16 = u128::from_be_bytes(e[0..16].try_into().unwrap());
+        let [first_block, ..] = e.as_chunks::<16>().0 else {
+            break;
+        };
+        let first16 = u128::from_be_bytes(*first_block);
         match first16 % 3 {
             0 => k = sha256(&e).to_vec(),
             1 => k = sha384(&e).to_vec(),
@@ -845,8 +849,8 @@ pub fn md5(data: &[u8]) -> [u8; 16] {
 
     for chunk in msg.as_chunks::<64>().0 {
         let mut m = [0u32; 16];
-        for (i, word) in m.iter_mut().enumerate() {
-            *word = u32::from_le_bytes(chunk[i * 4..i * 4 + 4].try_into().unwrap());
+        for (word, bytes4) in m.iter_mut().zip(chunk.as_chunks::<4>().0) {
+            *word = u32::from_le_bytes(*bytes4);
         }
         let (mut a, mut b, mut c, mut d) = (a0, b0, c0, d0);
         for i in 0..64 {
@@ -906,8 +910,8 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
 
     for chunk in msg.as_chunks::<64>().0 {
         let mut w = [0u32; 64];
-        for i in 0..16 {
-            w[i] = u32::from_be_bytes(chunk[i * 4..i * 4 + 4].try_into().unwrap());
+        for (slot, bytes4) in w[..16].iter_mut().zip(chunk.as_chunks::<4>().0) {
+            *slot = u32::from_be_bytes(*bytes4);
         }
         for i in 16..64 {
             let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
@@ -1050,8 +1054,8 @@ fn sha512_core(data: &[u8], mut h: [u64; 8]) -> [u64; 8] {
 
     for chunk in msg.as_chunks::<128>().0 {
         let mut w = [0u64; 80];
-        for i in 0..16 {
-            w[i] = u64::from_be_bytes(chunk[i * 8..i * 8 + 8].try_into().unwrap());
+        for (slot, bytes8) in w[..16].iter_mut().zip(chunk.as_chunks::<8>().0) {
+            *slot = u64::from_be_bytes(*bytes8);
         }
         for i in 16..80 {
             let s0 = w[i - 15].rotate_right(1) ^ w[i - 15].rotate_right(8) ^ (w[i - 15] >> 7);

@@ -807,19 +807,15 @@ pub fn resync_hwp5_records(
     let max_resync_window = 65_536usize;
 
     while pos < bytes.len() && records.len() < config.max_record_count {
-        let valid_here =
-            if let Some((tag_id, level, pay_start, pay_len)) = try_read_record_header(bytes, pos) {
+        let valid_header =
+            try_read_record_header(bytes, pos).filter(|&(tag_id, level, pay_start, pay_len)| {
                 is_known_hwp5_tag(tag_id)
                     && level <= config.max_record_level
                     && pay_len <= config.max_record_size
                     && pay_start.checked_add(pay_len).is_some()
-            } else {
-                false
-            };
+            });
 
-        if valid_here {
-            let (tag_id, level, pay_start, pay_len) =
-                try_read_record_header(bytes, pos).expect("validated header");
+        if let Some((tag_id, level, pay_start, pay_len)) = valid_header {
             let end = pay_start.saturating_add(pay_len);
             if end <= bytes.len() {
                 records.push(CarvedRecord {

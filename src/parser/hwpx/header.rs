@@ -432,9 +432,12 @@ pub fn parse_header_xml_full_with_bins(
             }
             Ok(Event::End(e)) => {
                 if let Some(cap) = unknown_capture.as_mut() {
-                    if cap.push_end(&e) {
-                        let finished = unknown_capture.take().unwrap().finish();
-                        preservation.unknown_xml_elements.push(finished);
+                    if cap.push_end(&e)
+                        && let Some(finished_cap) = unknown_capture.take()
+                    {
+                        preservation
+                            .unknown_xml_elements
+                            .push(finished_cap.finish());
                     }
                     buf.clear();
                     continue;
@@ -1494,24 +1497,15 @@ impl FillBrushBuilder {
     }
 
     pub(crate) fn build(self) -> FillBrush {
-        let count = usize::from(self.solid.is_some())
-            + usize::from(self.gradient.is_some())
-            + usize::from(self.image.is_some());
-        match count {
-            0 => FillBrush::None,
-            1 => {
-                if let Some(s) = self.solid {
-                    FillBrush::Solid(s)
-                } else if let Some(g) = self.gradient {
-                    FillBrush::Gradient(g)
-                } else {
-                    FillBrush::Image(self.image.unwrap())
-                }
-            }
-            _ => FillBrush::Composite {
-                solid: self.solid,
-                gradient: self.gradient,
-                image: self.image,
+        match (self.solid, self.gradient, self.image) {
+            (None, None, None) => FillBrush::None,
+            (Some(s), None, None) => FillBrush::Solid(s),
+            (None, Some(g), None) => FillBrush::Gradient(g),
+            (None, None, Some(i)) => FillBrush::Image(i),
+            (solid, gradient, image) => FillBrush::Composite {
+                solid,
+                gradient,
+                image,
             },
         }
     }

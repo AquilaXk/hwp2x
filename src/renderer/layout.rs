@@ -636,17 +636,19 @@ pub fn layout_paragraph_with_zones(
                     } else {
                         8.0
                     };
-                    lines.last_mut().unwrap().push(SpanChunk {
-                        text: String::new(),
-                        style_bits: TextStyleBits::from_char_shape(&cs),
-                        cs: cs.clone(),
-                        font_css: font_css.clone(),
-                        font_size_px,
-                        base_font_size_px,
-                        width_px: provisional_w,
-                        tab_spec: Some(spec),
-                        screen_only: false,
-                    });
+                    if let Some(last_line) = lines.last_mut() {
+                        last_line.push(SpanChunk {
+                            text: String::new(),
+                            style_bits: TextStyleBits::from_char_shape(&cs),
+                            cs: cs.clone(),
+                            font_css: font_css.clone(),
+                            font_size_px,
+                            base_font_size_px,
+                            width_px: provisional_w,
+                            tab_spec: Some(spec),
+                            screen_only: false,
+                        });
+                    }
                     cur_line_w += provisional_w;
                 }
                 InlineControl::LineBreak => {
@@ -1758,17 +1760,19 @@ fn append_wrapped_text<F>(
                      cur_line_w: &mut f64| {
         if !cur_str.is_empty() {
             *cur_line_w += *cur_w;
-            lines.last_mut().unwrap().push(SpanChunk {
-                text: std::mem::take(cur_str),
-                cs: cs.clone(),
-                style_bits,
-                font_css: font_css.to_string(),
-                font_size_px,
-                base_font_size_px,
-                width_px: *cur_w,
-                tab_spec: None,
-                screen_only,
-            });
+            if let Some(last_line) = lines.last_mut() {
+                last_line.push(SpanChunk {
+                    text: std::mem::take(cur_str),
+                    cs: cs.clone(),
+                    style_bits,
+                    font_css: font_css.to_string(),
+                    font_size_px,
+                    base_font_size_px,
+                    width_px: *cur_w,
+                    tab_spec: None,
+                    screen_only,
+                });
+            }
             *cur_w = 0.0;
         }
     };
@@ -1786,14 +1790,15 @@ fn append_wrapped_text<F>(
             && cur_str.is_empty()
             && *cur_line_w == 0.0
             && lines.len() > 1
-            && lines.last().unwrap().is_empty()
+            && lines.last().is_some_and(Vec::is_empty)
         {
             continue;
         }
 
         let avail_w = avail_w_for_line(lines.len().saturating_sub(1)).max(24.0);
         let cluster_w = measure_text_px(cluster, font_size_px, cs);
-        let line_has_content = !cur_str.is_empty() || !lines.last().unwrap().is_empty();
+        let line_has_content =
+            !cur_str.is_empty() || lines.last().is_some_and(|line| !line.is_empty());
 
         // Cross-run standalone closing punctuation: hang on current line instead of starting new line
         let starts_with_closing = cluster.chars().next().is_some_and(is_kinsoku_no_line_start);
@@ -1827,7 +1832,7 @@ fn append_wrapped_text<F>(
                 let cw = measure_char_px(ch, font_size_px, cs);
                 let cur_avail = avail_w_for_line(lines.len().saturating_sub(1)).max(24.0);
                 if *cur_line_w + cur_w + cw > cur_avail
-                    && (!cur_str.is_empty() || !lines.last().unwrap().is_empty())
+                    && (!cur_str.is_empty() || lines.last().is_some_and(|line| !line.is_empty()))
                     && !is_kinsoku_no_line_start(ch)
                 {
                     flush_cur(&mut cur_str, &mut cur_w, lines, cur_line_w);
@@ -2046,9 +2051,11 @@ fn layout_table_rows_inner(
 
     let col_widths = compute_table_col_widths(table, cols, total_w);
     let mut col_x = Vec::with_capacity(cols + 1);
-    col_x.push(origin_x);
+    let mut cur_x = origin_x;
+    col_x.push(cur_x);
     for &w in &col_widths {
-        col_x.push(col_x.last().copied().unwrap() + w);
+        cur_x += w;
+        col_x.push(cur_x);
     }
 
     let full_owners = build_full_table_owner_grid(table, cols);
@@ -2226,9 +2233,11 @@ fn layout_table_rows_inner(
     }
 
     let mut row_y = Vec::with_capacity(num_slice_rows + 1);
-    row_y.push(origin_y);
+    let mut cur_y = origin_y;
+    row_y.push(cur_y);
     for &rh in &row_heights {
-        row_y.push(row_y.last().copied().unwrap() + rh);
+        cur_y += rh;
+        row_y.push(cur_y);
     }
 
     // Render each placed cell ONCE across its full spanned (x, y, w, h)
@@ -2306,9 +2315,11 @@ pub fn layout_split_table_row_fragments(
     let cols = usize::from(table.col_count.max(1));
     let col_widths = compute_table_col_widths(table, cols, total_w);
     let mut col_x = Vec::with_capacity(cols + 1);
-    col_x.push(origin_x);
+    let mut cur_x = origin_x;
+    col_x.push(cur_x);
     for &w in &col_widths {
-        col_x.push(col_x.last().copied().unwrap() + w);
+        cur_x += w;
+        col_x.push(cur_x);
     }
 
     struct CellParaItem {

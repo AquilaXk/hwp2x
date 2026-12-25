@@ -1594,10 +1594,8 @@ pub fn paginate_lossless_to_paint_document(
 
             // 5. Typeset and place paragraph body text (honoring Track Changes, ClickHere print suppression, Vertical writing, FloatExclusionField, and Footnote Convergence)
             let span = col_geom.col(cur_col);
-            let has_tc_markers = p_ext.is_some_and(|ext| !ext.track_change_markers.is_empty());
 
-            if has_tc_markers {
-                let ext = p_ext.expect("checked");
+            if let Some(ext) = p_ext.filter(|e| !e.track_change_markers.is_empty()) {
                 let (segs, has_changes, bar_color) = resolve_track_change_segments(
                     &para_plain,
                     &ext.track_change_markers,
@@ -2912,16 +2910,14 @@ fn build_bookmark_outline_tree(
 
     for (lvl, title, page, y) in flat_headings {
         let node = BookmarkNode::new(title.clone(), *page, *y);
-        while let Some(&(top_lvl, _)) = stack.last() {
-            if top_lvl >= *lvl {
-                let (_, finished) = stack.pop().expect("non-empty");
-                if let Some((_, parent)) = stack.last_mut() {
-                    parent.children.push(finished);
-                } else {
-                    roots.push(finished);
-                }
-            } else {
+        while stack.last().is_some_and(|&(top_lvl, _)| top_lvl >= *lvl) {
+            let Some((_, finished)) = stack.pop() else {
                 break;
+            };
+            if let Some((_, parent)) = stack.last_mut() {
+                parent.children.push(finished);
+            } else {
+                roots.push(finished);
             }
         }
         stack.push((*lvl, node));

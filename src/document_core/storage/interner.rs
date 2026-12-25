@@ -324,11 +324,9 @@ impl StringInterner {
         }
     }
 
-    /// Interns `s`, returning its canonical [`SymId`] in O(1).
-    ///
-    /// Cache hits perform **zero heap allocations**. New strings are appended directly to
-    /// the contiguous [`String`] arena.
-    pub fn intern(&mut self, s: &str) -> SymId {
+    /// Interns `s`, returning its canonical [`SymId`] in O(1), or `None` if the
+    /// 4 GiB arena / `u32` symbol limit or table capacity limit is exceeded.
+    pub fn try_intern(&mut self, s: &str) -> Option<SymId> {
         let hash = (self.hash_fn)(s);
         let tag = h2_tag(hash);
         let group_mask = self.num_groups() - 1;
@@ -345,13 +343,15 @@ impl StringInterner {
                 let slot_idx = (group_idx << 3) | lane;
                 let sym = self.slots[slot_idx];
                 if self.span_str(sym) == s {
-                    return sym;
+                    return Some(sym);
                 }
             }
             let empties = swar_match_empty(group_word);
             if empties != 0 {
                 if self.spans.len() >= self.growth_limit {
-                    self.grow();
+                    if !self.grow() {
+                        return None;
+                    }
                     return self.insert_fresh(s, hash, tag);
                 }
                 let lane = (empties.trailing_zeros() >> 3) as usize;
@@ -361,6 +361,15 @@ impl StringInterner {
             step += 1;
             group_idx = (group_idx + step) & group_mask;
         }
+    }
+
+    /// Interns `s`, returning its canonical [`SymId`] in O(1).
+    ///
+    /// Cache hits perform **zero heap allocations**. New strings are appended directly to
+    /// the contiguous [`String`] arena. Returns a sentinel invalid [`SymId`] (`u32::MAX`)
+    /// without panicking if the 4 GiB addressable arena limit is exceeded.
+    pub fn intern(&mut self, s: &str) -> SymId {
+        self.try_intern(s).unwrap_or(EMPTY_SYM)
     }
 
     /// Interns a [`StyleDescriptor`] into a canonical style [`SymId`] with **zero heap
@@ -380,8 +389,9 @@ impl StringInterner {
         if wrote.is_ok() {
             let len = cursor.position() as usize;
             // All formatted fields are valid UTF-8 (`font_family` is `&str` and rest is ASCII).
-            let key = std::str::from_utf8(&stack_buf[..len]).expect("formatted style key is UTF-8");
-            return self.intern(key);
+            if let Ok(key) = std::str::from_utf8(&stack_buf[..len]) {
+                return self.intern(key);
+            }
         }
         let fallback = format!(
             "{}|{}|{:08x}|{:08x}|{:08x}",
@@ -394,14 +404,11 @@ impl StringInterner {
         self.intern(&fallback)
     }
 
-    /// Resolves `id` back to its interned `&str` slice in O(1).
-    ///
-    /// # Panics
-    /// Panics if `id` does not belong to this interner.
+    /// Resolves `id` back to its interned `&str` slice in O(1), returning `""` if `id`
+    /// does not belong to this interner.
     #[inline]
     pub fn resolve(&self, id: SymId) -> &str {
-        self.try_resolve(id)
-            .unwrap_or_else(|| panic!("invalid SymId({}) for len {}", id.0, self.spans.len()))
+        self.try_resolve(id).unwrap_or("")
     }
 
     /// Fallible O(1) resolution of `id` to its interned `&str` slice.
@@ -432,19 +439,23 @@ impl StringInterner {
         })
     }
 
-    fn commit_new_entry(&mut self, slot_idx: usize, tag: u8, s: &str) -> SymId {
-        let offset = u32::try_from(self.arena.len())
-            .expect("StringInterner arena exceeded 4 GiB addressable limit");
-        let len = u32::try_from(s.len()).expect("interned string exceeded 4 GiB limit");
+    fn commit_new_entry(&mut self, slot_idx: usize, tag: u8, s: &str) -> Option<SymId> {
+        let offset = u32::try_from(self.arena.len()).ok()?;
+        let len = u32::try_from(s.len()).ok()?;
+        let _end = offset.checked_add(len)?;
+        let raw_sym = u32::try_from(self.spans.len()).ok()?;
+        if raw_sym == EMPTY_SYM.0 {
+            return None;
+        }
         self.arena.push_str(s);
-        let sym = SymId(u32::try_from(self.spans.len()).expect("SymId u32 overflow"));
+        let sym = SymId(raw_sym);
         self.spans.push(ArenaSpan { offset, len });
         self.set_ctrl(slot_idx, tag);
         self.slots[slot_idx] = sym;
-        sym
+        Some(sym)
     }
 
-    fn insert_fresh(&mut self, s: &str, hash: u64, tag: u8) -> SymId {
+    fn insert_fresh(&mut self, s: &str, hash: u64, tag: u8) -> Option<SymId> {
         let group_mask = self.num_groups() - 1;
         let mut group_idx = (hash as usize) & group_mask;
         let mut step = 0usize;
@@ -462,11 +473,10 @@ impl StringInterner {
         }
     }
 
-    fn grow(&mut self) {
-        let new_capacity = self
-            .capacity
-            .checked_mul(2)
-            .expect("interner capacity overflow");
+    fn grow(&mut self) -> bool {
+        let Some(new_capacity) = self.capacity.checked_mul(2) else {
+            return false;
+        };
         let new_lines = new_capacity / CACHE_LINE_SLOTS;
         self.ctrl = vec![CtrlCacheLine::empty(); new_lines];
         self.slots = vec![EMPTY_SYM; new_capacity];
@@ -498,5 +508,6 @@ impl StringInterner {
                 group_idx = (group_idx + step) & group_mask;
             }
         }
+        true
     }
 }

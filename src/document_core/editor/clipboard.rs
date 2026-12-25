@@ -2090,11 +2090,12 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
         ignore_group: bool,
     }
 
-    let mut stack = vec![RtfState {
+    let mut cur = RtfState {
         cs: CharShape::default(),
         uc_skip: 1,
         ignore_group: false,
-    }];
+    };
+    let mut stack: Vec<RtfState> = Vec::new();
 
     // Pre-parse \colortbl if present
     if let Some(ct_pos) = rtf.find("\\colortbl")
@@ -2131,17 +2132,14 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
         let b = bytes[i];
         match b {
             b'{' => {
-                let top = stack.last().cloned().unwrap();
-                flush_text(&mut pending_text, &mut current_runs, &top.cs, &mut doc_info);
-                stack.push(top);
+                flush_text(&mut pending_text, &mut current_runs, &cur.cs, &mut doc_info);
+                stack.push(cur.clone());
                 i += 1;
             }
             b'}' => {
-                if let Some(top) = stack.last().cloned() {
-                    flush_text(&mut pending_text, &mut current_runs, &top.cs, &mut doc_info);
-                }
-                if stack.len() > 1 {
-                    stack.pop();
+                flush_text(&mut pending_text, &mut current_runs, &cur.cs, &mut doc_info);
+                if let Some(prev) = stack.pop() {
+                    cur = prev;
                 }
                 i += 1;
             }
@@ -2152,14 +2150,14 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
                 }
                 let next_b = bytes[i];
                 if matches!(next_b, b'\\' | b'{' | b'}') {
-                    if !stack.last().unwrap().ignore_group {
+                    if !cur.ignore_group {
                         pending_text.push(next_b as char);
                     }
                     i += 1;
                     continue;
                 }
                 if next_b == b'*' {
-                    stack.last_mut().unwrap().ignore_group = true;
+                    cur.ignore_group = true;
                     i += 1;
                     continue;
                 }
@@ -2168,7 +2166,7 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
                     if i + 2 < bytes.len() {
                         let hex = &rtf[i + 1..i + 3];
                         if let Ok(val) = u8::from_str_radix(hex, 16)
-                            && !stack.last().unwrap().ignore_group
+                            && !cur.ignore_group
                         {
                             pending_text.push(val as char);
                         }
@@ -2179,7 +2177,7 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
                     continue;
                 }
                 if next_b == b'~' {
-                    if !stack.last().unwrap().ignore_group {
+                    if !cur.ignore_group {
                         pending_text.push('\u{00A0}');
                     }
                     i += 1;
@@ -2217,17 +2215,17 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
                     word,
                     "fonttbl" | "colortbl" | "stylesheet" | "info" | "pict" | "header" | "footer"
                 ) {
-                    stack.last_mut().unwrap().ignore_group = true;
+                    cur.ignore_group = true;
                     continue;
                 }
-                if stack.last().unwrap().ignore_group {
+                if cur.ignore_group {
                     continue;
                 }
 
                 match word {
                     "uc" => {
                         if let Some(n) = param {
-                            stack.last_mut().unwrap().uc_skip = n.max(0) as usize;
+                            cur.uc_skip = n.max(0) as usize;
                         }
                     }
                     "u" => {
@@ -2251,7 +2249,7 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
                                 }
                             }
                             // Skip `uc_skip` ANSI fallback chars (e.g. `?`)
-                            let skip = stack.last().unwrap().uc_skip;
+                            let skip = cur.uc_skip;
                             let mut skipped = 0;
                             while skipped < skip
                                 && i < bytes.len()
@@ -2264,40 +2262,38 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
                         }
                     }
                     "b" => {
-                        let top = stack.last().unwrap().cs.clone();
-                        flush_text(&mut pending_text, &mut current_runs, &top, &mut doc_info);
-                        stack.last_mut().unwrap().cs.bold = param.unwrap_or(1) != 0;
+                        flush_text(&mut pending_text, &mut current_runs, &cur.cs, &mut doc_info);
+                        cur.cs.bold = param.unwrap_or(1) != 0;
                     }
                     "i" => {
-                        let top = stack.last().unwrap().cs.clone();
-                        flush_text(&mut pending_text, &mut current_runs, &top, &mut doc_info);
-                        stack.last_mut().unwrap().cs.italic = param.unwrap_or(1) != 0;
+                        flush_text(&mut pending_text, &mut current_runs, &cur.cs, &mut doc_info);
+                        cur.cs.italic = param.unwrap_or(1) != 0;
                     }
                     "ul" => {
-                        let top = stack.last().unwrap().cs.clone();
-                        flush_text(&mut pending_text, &mut current_runs, &top, &mut doc_info);
-                        stack.last_mut().unwrap().cs.underline = if param.unwrap_or(1) != 0 {
+                        flush_text(&mut pending_text, &mut current_runs, &cur.cs, &mut doc_info);
+                        cur.cs.underline = if param.unwrap_or(1) != 0 {
                             UnderlineKind::Bottom
                         } else {
                             UnderlineKind::None
                         };
                     }
                     "ulnone" => {
-                        let top = stack.last().unwrap().cs.clone();
-                        flush_text(&mut pending_text, &mut current_runs, &top, &mut doc_info);
-                        stack.last_mut().unwrap().cs.underline = UnderlineKind::None;
+                        flush_text(&mut pending_text, &mut current_runs, &cur.cs, &mut doc_info);
+                        cur.cs.underline = UnderlineKind::None;
                     }
                     "strike" => {
-                        let top = stack.last().unwrap().cs.clone();
-                        flush_text(&mut pending_text, &mut current_runs, &top, &mut doc_info);
-                        stack.last_mut().unwrap().cs.strikeout = param.unwrap_or(1) != 0;
+                        flush_text(&mut pending_text, &mut current_runs, &cur.cs, &mut doc_info);
+                        cur.cs.strikeout = param.unwrap_or(1) != 0;
                     }
                     "fs" => {
                         if let Some(half_pt) = param {
-                            let top = stack.last().unwrap().cs.clone();
-                            flush_text(&mut pending_text, &mut current_runs, &top, &mut doc_info);
-                            stack.last_mut().unwrap().cs.base_size =
-                                HwpUnit::from_pt(f64::from(half_pt.max(2)) / 2.0);
+                            flush_text(
+                                &mut pending_text,
+                                &mut current_runs,
+                                &cur.cs,
+                                &mut doc_info,
+                            );
+                            cur.cs.base_size = HwpUnit::from_pt(f64::from(half_pt.max(2)) / 2.0);
                         }
                     }
                     "cf" => {
@@ -2305,9 +2301,13 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
                             && idx >= 0
                             && let Some(Some(col)) = colors.get(idx as usize).copied()
                         {
-                            let top = stack.last().unwrap().cs.clone();
-                            flush_text(&mut pending_text, &mut current_runs, &top, &mut doc_info);
-                            stack.last_mut().unwrap().cs.text_color = col;
+                            flush_text(
+                                &mut pending_text,
+                                &mut current_runs,
+                                &cur.cs,
+                                &mut doc_info,
+                            );
+                            cur.cs.text_color = col;
                         }
                     }
                     "ql" => current_align = Alignment::Left,
@@ -2315,13 +2315,11 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
                     "qr" => current_align = Alignment::Right,
                     "qj" => current_align = Alignment::Justify,
                     "tab" => {
-                        let top = stack.last().unwrap().cs.clone();
-                        flush_text(&mut pending_text, &mut current_runs, &top, &mut doc_info);
+                        flush_text(&mut pending_text, &mut current_runs, &cur.cs, &mut doc_info);
                         current_runs.push(Run::control(0, InlineControl::Tab));
                     }
                     "line" => {
-                        let top = stack.last().unwrap().cs.clone();
-                        flush_text(&mut pending_text, &mut current_runs, &top, &mut doc_info);
+                        flush_text(&mut pending_text, &mut current_runs, &cur.cs, &mut doc_info);
                         current_runs.push(Run::control(0, InlineControl::LineBreak));
                     }
                     "trowd" => {
@@ -2329,8 +2327,7 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
                         current_row_cells.clear();
                     }
                     "cell" => {
-                        let top = stack.last().unwrap().cs.clone();
-                        flush_text(&mut pending_text, &mut current_runs, &top, &mut doc_info);
+                        flush_text(&mut pending_text, &mut current_runs, &cur.cs, &mut doc_info);
                         let col = current_row_cells.len() as u16;
                         let row = table_rows.len() as u16;
                         let mut cell = TableCell::simple(col, row, HwpUnit::from_mm(35.0), "");
@@ -2349,8 +2346,7 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
                         in_table_row = false;
                     }
                     "par" => {
-                        let top = stack.last().unwrap().cs.clone();
-                        flush_text(&mut pending_text, &mut current_runs, &top, &mut doc_info);
+                        flush_text(&mut pending_text, &mut current_runs, &cur.cs, &mut doc_info);
                         if !in_table_row && !table_rows.is_empty() {
                             let cols =
                                 table_rows.iter().map(|r| r.cells.len()).max().unwrap_or(1) as u16;
@@ -2381,7 +2377,7 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
                 i += 1;
             }
             _ => {
-                if !stack.last().unwrap().ignore_group {
+                if !cur.ignore_group {
                     if let Some(ch) = rtf[i..].chars().next() {
                         pending_text.push(ch);
                         i += ch.len_utf8();
@@ -2395,8 +2391,7 @@ pub fn parse_rtf_to_fragment(rtf: &str) -> DocumentFragment {
         }
     }
 
-    let top = stack.last().unwrap().cs.clone();
-    flush_text(&mut pending_text, &mut current_runs, &top, &mut doc_info);
+    flush_text(&mut pending_text, &mut current_runs, &cur.cs, &mut doc_info);
     if !table_rows.is_empty() {
         let cols = table_rows.iter().map(|r| r.cells.len()).max().unwrap_or(1) as u16;
         let mut tbl = Table::new_grid(1, table_rows.len() as u16, cols, HwpUnit::from_mm(150.0));
@@ -2681,7 +2676,9 @@ fn parse_md_inline_runs(input: &str, doc_info: &mut DocInfo) -> Vec<Run> {
                 continue;
             }
         }
-        let ch = input[i..].chars().next().unwrap();
+        let Some(ch) = input[i..].chars().next() else {
+            break;
+        };
         buf.push(ch);
         i += ch.len_utf8();
     }
@@ -2963,7 +2960,11 @@ pub fn paste_clipboard(
 
         let inserted_count = frag.paragraphs.len();
         if inserted_count == 1 {
-            let pasted = frag.paragraphs.into_iter().next().unwrap();
+            let Some(pasted) = frag.paragraphs.into_iter().next() else {
+                return Err(Hwp2xError::InvalidIndex(
+                    "Empty clipboard fragment".to_string(),
+                ));
+            };
             let pasted_len = editable_text(&pasted).len();
             let para = resolve_paragraph_mut(doc, &insertion_pos.path).ok_or_else(|| {
                 Hwp2xError::InvalidIndex("Paste target paragraph missing".to_string())

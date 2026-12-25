@@ -132,7 +132,9 @@ fn clean_polygon_ring(pts: &[(f64, f64)]) -> Vec<(f64, f64)> {
     }
     while out.len() >= 2 {
         let first = out[0];
-        let last = *out.last().unwrap();
+        let Some(&last) = out.last() else {
+            break;
+        };
         if (first.0 - last.0).hypot(first.1 - last.1) <= VERTEX_SNAP_EPS {
             out.pop();
         } else {
@@ -281,10 +283,10 @@ pub fn clip_polygon_sutherland_hodgman(
         let edge_a = clip[i];
         let edge_b = clip[(i + 1) % clip.len()];
         let input = std::mem::take(&mut output);
-        if input.is_empty() {
+        let Some(&last) = input.last() else {
             break;
-        }
-        let mut prev = *input.last().unwrap();
+        };
+        let mut prev = last;
         let mut prev_inside = is_left(edge_a, edge_b, prev) >= -GEOM_EPS;
 
         for &curr in &input {
@@ -1269,9 +1271,9 @@ pub fn expand_stroke_to_path(
             continue;
         }
         let closed = contour.len() >= 4
-            && (contour[0].0 - contour.last().unwrap().0)
-                .hypot(contour[0].1 - contour.last().unwrap().1)
-                <= VERTEX_SNAP_EPS * 2.0;
+            && contour.last().is_some_and(|&last| {
+                (contour[0].0 - last.0).hypot(contour[0].1 - last.1) <= VERTEX_SNAP_EPS * 2.0
+            });
 
         if closed {
             let ring = clean_polygon_ring(&contour);
@@ -1376,9 +1378,10 @@ fn expand_open_polyline(
     }
 
     // End cap points
-    let p_end = *clean.last().unwrap();
-    let t_last = *seg_t.last().unwrap();
-    let n_last = *seg_n.last().unwrap();
+    let (Some(&p_end), Some(&t_last), Some(&n_last)) = (clean.last(), seg_t.last(), seg_n.last())
+    else {
+        return Vec::new();
+    };
     let end_ext = match cap {
         LineCap::Square => (p_end.0 + t_last.0 * half_w, p_end.1 + t_last.1 * half_w),
         LineCap::Butt | LineCap::Round => p_end,

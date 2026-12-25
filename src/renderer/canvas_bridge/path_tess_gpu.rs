@@ -628,7 +628,11 @@ pub fn flatten_vector_path(
                 return;
             }
             if closed {
-                while pts.len() > 1 && pts[0].dist_sq(*pts.last().unwrap()) <= min_dist_sq {
+                while pts.len() > 1
+                    && pts
+                        .last()
+                        .is_some_and(|&last| pts[0].dist_sq(last) <= min_dist_sq)
+                {
                     pts.pop();
                 }
             }
@@ -763,7 +767,11 @@ fn clean_closed_ring(pts: &[Vec2], min_dist_sq: f32) -> Vec<Vec2> {
         }
         dedup.push(p);
     }
-    while dedup.len() > 1 && dedup[0].dist_sq(*dedup.last().unwrap()) <= min_dist_sq {
+    while dedup.len() > 1
+        && dedup
+            .last()
+            .is_some_and(|&last| dedup[0].dist_sq(last) <= min_dist_sq)
+    {
         dedup.pop();
     }
     if dedup.len() < 3 {
@@ -2085,7 +2093,7 @@ fn expand_stroke_subpath(
         // End endpoint cap.
         let dn = *seg_dirs.last().unwrap_or(&Vec2::new(1.0, 0.0));
         let nn = dn.outward_normal();
-        let pn_end = *pts.last().unwrap();
+        let pn_end = pts.last().copied().unwrap_or(p0_start);
         let mut end_cap_pts: Vec<Vec2> = Vec::new();
         match cap {
             LineCap::Butt => {

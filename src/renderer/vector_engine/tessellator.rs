@@ -321,19 +321,27 @@ pub fn triangulate_y_monotone(ring: &[Point2]) -> TriangleMesh {
     stack.push(sorted[1]);
 
     for &(u_idx, u_chain) in &sorted[2..sorted.len() - 1] {
-        let top_chain = stack.last().unwrap().1;
+        let Some(&last_pushed) = stack.last() else {
+            break;
+        };
+        let top_chain = last_pushed.1;
         if u_chain != top_chain {
-            let last_pushed = *stack.last().unwrap();
             while stack.len() > 1 {
-                let v1 = stack.pop().unwrap().0;
-                let v2 = stack.last().unwrap().0;
+                let Some((v1, _)) = stack.pop() else {
+                    break;
+                };
+                let Some(&(v2, _)) = stack.last() else {
+                    break;
+                };
                 builder.push_triangle(pts[u_idx], pts[v1], pts[v2]);
             }
             stack.clear();
             stack.push(last_pushed);
             stack.push((u_idx, u_chain));
         } else {
-            let mut last_popped = stack.pop().unwrap();
+            let Some(mut last_popped) = stack.pop() else {
+                break;
+            };
             while let Some(&prev_v) = stack.last() {
                 let a = pts[prev_v.0];
                 let b = pts[last_popped.0];
@@ -347,7 +355,10 @@ pub fn triangulate_y_monotone(ring: &[Point2]) -> TriangleMesh {
                     break;
                 }
                 builder.push_triangle(a, b, c);
-                last_popped = stack.pop().unwrap();
+                let Some(popped) = stack.pop() else {
+                    break;
+                };
+                last_popped = popped;
             }
             stack.push(last_popped);
             stack.push((u_idx, u_chain));
@@ -357,8 +368,12 @@ pub fn triangulate_y_monotone(ring: &[Point2]) -> TriangleMesh {
     // Connect bottom vertex to all remaining stack vertices.
     let last_idx = sorted[sorted.len() - 1].0;
     while stack.len() > 1 {
-        let v1 = stack.pop().unwrap().0;
-        let v2 = stack.last().unwrap().0;
+        let Some((v1, _)) = stack.pop() else {
+            break;
+        };
+        let Some(&(v2, _)) = stack.last() else {
+            break;
+        };
         builder.push_triangle(pts[last_idx], pts[v1], pts[v2]);
     }
 
@@ -621,7 +636,8 @@ pub(crate) fn flatten_vector_path(path: &VectorPath, tolerance: f64) -> Vec<Vec<
             }
             PathVerb::Close => {
                 if current.len() >= 2
-                    && current.first().unwrap().distance(*current.last().unwrap()) <= 1e-9
+                    && let (Some(first), Some(&last)) = (current.first(), current.last())
+                    && first.distance(last) <= 1e-9
                 {
                     current.pop();
                 }
@@ -635,7 +651,10 @@ pub(crate) fn flatten_vector_path(path: &VectorPath, tolerance: f64) -> Vec<Vec<
         }
     }
 
-    if current.len() >= 2 && current.first().unwrap().distance(*current.last().unwrap()) <= 1e-9 {
+    if current.len() >= 2
+        && let (Some(first), Some(&last)) = (current.first(), current.last())
+        && first.distance(last) <= 1e-9
+    {
         current.pop();
     }
     if current.len() >= 3 {
@@ -679,7 +698,10 @@ fn clean_ring_keep_collinear(ring: &[Point2]) -> Vec<Point2> {
             pts.push(p);
         }
     }
-    while pts.len() >= 2 && pts.first().unwrap().distance(*pts.last().unwrap()) <= 1e-9 {
+    while pts.len() >= 2
+        && let (Some(first), Some(&last)) = (pts.first(), pts.last())
+        && first.distance(last) <= 1e-9
+    {
         pts.pop();
     }
     pts

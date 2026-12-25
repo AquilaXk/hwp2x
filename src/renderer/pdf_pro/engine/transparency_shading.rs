@@ -895,8 +895,9 @@ impl PdfColorFunction {
             return Self::Exponential(Type2ExpFunction::linear(c0, c1));
         }
 
-        if segments.len() == 1 {
-            let (_, _, c0, c1) = segments.into_iter().next().expect("checked len == 1");
+        if segments.len() == 1
+            && let Some((_, _, c0, c1)) = segments.pop()
+        {
             return Self::Exponential(Type2ExpFunction::linear(c0, c1));
         }
 

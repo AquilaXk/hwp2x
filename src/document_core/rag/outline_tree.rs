@@ -483,7 +483,9 @@ fn nest_flat_entries(entries: &[OutlineEntry]) -> Vec<OutlineNode> {
             children: Vec::new(),
         };
         while stack.last().is_some_and(|top| top.level >= node.level) {
-            let finished = stack.pop().expect("non-empty stack");
+            let Some(finished) = stack.pop() else {
+                break;
+            };
             if let Some(parent) = stack.last_mut() {
                 parent.children.push(finished);
             } else {

@@ -253,14 +253,24 @@ impl Compiler {
             self.frame_mut().emit(OpCode::Return, end_span);
         }
 
-        let top_frame = self.frames.pop().expect("top frame exists");
+        let Some(top_frame) = self.frames.pop() else {
+            return Err(ScriptError::Compile {
+                message: "Missing top-level compiler frame".to_string(),
+                span: Span::default(),
+            });
+        };
         self.finished_functions[entry_idx as usize] = Some(top_frame.proto);
 
         let functions = self
             .finished_functions
             .into_iter()
-            .map(|f| f.expect("all reserved function slots filled"))
-            .collect();
+            .map(|f| {
+                f.ok_or_else(|| ScriptError::Compile {
+                    message: "Unfinished reserved function slot".to_string(),
+                    span: Span::default(),
+                })
+            })
+            .collect::<ScriptResult<Vec<_>>>()?;
 
         Ok(BytecodeChunk {
             functions,
@@ -276,11 +286,13 @@ impl Compiler {
     }
 
     fn frame(&self) -> &CompilerFrame {
-        self.frames.last().expect("active compiler frame")
+        let idx = self.frames.len() - 1;
+        &self.frames[idx]
     }
 
     fn frame_mut(&mut self) -> &mut CompilerFrame {
-        self.frames.last_mut().expect("active compiler frame")
+        let idx = self.frames.len() - 1;
+        &mut self.frames[idx]
     }
 
     fn is_global_scope(&self) -> bool {
@@ -574,7 +586,12 @@ impl Compiler {
                 let loop_exit = self.frame().current_ip();
                 self.patch_jump(exit_jump, loop_exit, *span)?;
 
-                let loop_ctx = self.frame_mut().loops.pop().expect("loop context");
+                let Some(loop_ctx) = self.frame_mut().loops.pop() else {
+                    return Err(ScriptError::Compile {
+                        message: "Missing while-loop context".to_string(),
+                        span: *span,
+                    });
+                };
                 for bj in loop_ctx.break_jumps {
                     self.patch_jump(bj, loop_exit, *span)?;
                 }
@@ -622,7 +639,12 @@ impl Compiler {
                     self.compile_stmt(s)?;
                 }
 
-                let loop_ctx = self.frame_mut().loops.pop().expect("loop context");
+                let Some(loop_ctx) = self.frame_mut().loops.pop() else {
+                    return Err(ScriptError::Compile {
+                        message: "Missing for-in loop context".to_string(),
+                        span: *span,
+                    });
+                };
                 self.end_scope(*span); // pops/closes `var`
                 self.emit_loop_back(loop_start, *span)?;
 
@@ -653,12 +675,13 @@ impl Compiler {
                 };
                 self.emit_unwind_to_depth(unwind_depth, *span);
                 let jmp = self.emit_jump(OpCode::Jump(0), *span);
-                self.frame_mut()
-                    .loops
-                    .last_mut()
-                    .expect("loop exists")
-                    .break_jumps
-                    .push(jmp);
+                let Some(loop_ctx) = self.frame_mut().loops.last_mut() else {
+                    return Err(ScriptError::Compile {
+                        message: "'break' used outside of a loop".to_string(),
+                        span: *span,
+                    });
+                };
+                loop_ctx.break_jumps.push(jmp);
                 Ok(())
             }
             Stmt::Continue { span } => {
@@ -746,7 +769,12 @@ impl Compiler {
             self.frame_mut().emit(OpCode::Return, span);
         }
 
-        let finished = self.frames.pop().expect("function frame");
+        let Some(finished) = self.frames.pop() else {
+            return Err(ScriptError::Compile {
+                message: "Missing function compiler frame".to_string(),
+                span,
+            });
+        };
         self.finished_functions[slot_idx as usize] = Some(finished.proto);
         Ok(slot_idx)
     }

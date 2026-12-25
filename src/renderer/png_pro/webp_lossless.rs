@@ -822,9 +822,7 @@ fn build_length_limited_code_lengths(freqs: &[u64], max_bits: usize) -> Vec<u8> 
         heap.push(Reverse((f, sym)));
     }
 
-    while heap.len() > 1 {
-        let Reverse((f1, n1)) = heap.pop().expect("heap has >= 2");
-        let Reverse((f2, n2)) = heap.pop().expect("heap has >= 1");
+    while let (Some(Reverse((f1, n1))), Some(Reverse((f2, n2)))) = (heap.pop(), heap.pop()) {
         let parent_id = parents.len();
         parents.push(None);
         parents[n1] = Some(parent_id);

@@ -325,7 +325,9 @@ pub fn replace_josa_placeholders(text: &str) -> String {
             }
         }
         if !matched {
-            let ch = rest.chars().next().expect("non-empty rest");
+            let Some(ch) = rest.chars().next() else {
+                break;
+            };
             out.push(ch);
             i += ch.len_utf8();
         }
@@ -429,11 +431,9 @@ fn detect_trailing_number_batchim(s: &str) -> BatchimKind {
 
     // Integer part: strip commas.
     let digits: Vec<u8> = num_str.bytes().filter(|b| b.is_ascii_digit()).collect();
-    if digits.is_empty() {
+    let Some(&last) = digits.last() else {
         return BatchimKind::None;
-    }
-
-    let last = *digits.last().expect("non-empty digits");
+    };
     if last != b'0' {
         return digit_batchim(last);
     }
@@ -951,8 +951,8 @@ pub fn compose_hangul_nfc(input: &str) -> String {
     let mut out: Vec<char> = Vec::with_capacity(input.chars().count());
     for ch in input.chars() {
         let cp = ch as u32;
-        if let Some(&prev) = out.last() {
-            let prev_cp = prev as u32;
+        if let Some(prev) = out.last_mut() {
+            let prev_cp = *prev as u32;
             // Case 1: L + V -> LV syllable
             if (L_BASE..L_BASE + L_COUNT).contains(&prev_cp)
                 && (V_BASE..V_BASE + V_COUNT).contains(&cp)
@@ -961,7 +961,7 @@ pub fn compose_hangul_nfc(input: &str) -> String {
                 let v_idx = cp - V_BASE;
                 let composed = S_BASE + (l_idx * V_COUNT + v_idx) * T_COUNT;
                 if let Some(syllable) = char::from_u32(composed) {
-                    *out.last_mut().expect("non-empty") = syllable;
+                    *prev = syllable;
                     continue;
                 }
             }
@@ -972,7 +972,7 @@ pub fn compose_hangul_nfc(input: &str) -> String {
             {
                 let t_idx = cp - T_BASE;
                 if let Some(syllable) = char::from_u32(prev_cp + t_idx) {
-                    *out.last_mut().expect("non-empty") = syllable;
+                    *prev = syllable;
                     continue;
                 }
             }

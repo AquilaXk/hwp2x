@@ -403,16 +403,17 @@ pub fn build_bookmark_outline(
             },
             children: Vec::new(),
         };
-        while let Some(&(top_level, _)) = stack.last() {
-            if top_level >= entry.level {
-                let (_, finished) = stack.pop().expect("checked");
-                if let Some((_, parent)) = stack.last_mut() {
-                    parent.children.push(finished);
-                } else {
-                    roots.push(finished);
-                }
-            } else {
+        while stack
+            .last()
+            .is_some_and(|&(top_level, _)| top_level >= entry.level)
+        {
+            let Some((_, finished)) = stack.pop() else {
                 break;
+            };
+            if let Some((_, parent)) = stack.last_mut() {
+                parent.children.push(finished);
+            } else {
+                roots.push(finished);
             }
         }
         stack.push((entry.level, node));

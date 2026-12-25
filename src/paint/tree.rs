@@ -770,14 +770,13 @@ impl SceneLayerTree {
         if let Some(pos) = self.planes.iter().position(|p| p.plane == plane) {
             return &mut self.planes[pos];
         }
-        self.planes.push(PlaneLayer::new(plane));
-        self.planes.sort_by_key(|p| p.plane);
-        let pos = self
+        let insert_pos = self
             .planes
             .iter()
-            .position(|p| p.plane == plane)
-            .expect("plane just inserted");
-        &mut self.planes[pos]
+            .position(|p| p.plane > plane)
+            .unwrap_or(self.planes.len());
+        self.planes.insert(insert_pos, PlaneLayer::new(plane));
+        &mut self.planes[insert_pos]
     }
 
     pub fn push_node(&mut self, plane: PaintPlane, node: LayerNode) {
@@ -1046,9 +1045,11 @@ impl LiftFrame {
     }
 }
 
-fn wrap_children(children: Vec<LayerNode>) -> LayerNode {
-    if children.len() == 1 {
-        children.into_iter().next().expect("checked len == 1")
+fn wrap_children(mut children: Vec<LayerNode>) -> LayerNode {
+    if children.len() == 1
+        && let Some(only) = children.pop()
+    {
+        only
     } else {
         LayerNode::group(children)
     }
@@ -1101,13 +1102,17 @@ fn close_frame(frame: LiftFrame) -> Option<LayerNode> {
 }
 
 fn lift_commands_to_nodes(cmds: &[PaintCommand]) -> Vec<LayerNode> {
-    let mut stack: Vec<LiftFrame> = vec![LiftFrame::Root(Vec::new())];
+    let mut root = LiftFrame::Root(Vec::new());
+    let mut stack: Vec<LiftFrame> = Vec::new();
     let mut leaf_buf: Vec<PaintCommand> = Vec::new();
 
     for cmd in cmds {
         match cmd {
             PaintCommand::Save => {
-                stack.last_mut().expect("root").flush_leaf(&mut leaf_buf);
+                stack
+                    .last_mut()
+                    .unwrap_or(&mut root)
+                    .flush_leaf(&mut leaf_buf);
                 stack.push(LiftFrame::Save {
                     transform: None,
                     children: Vec::new(),
@@ -1131,28 +1136,45 @@ fn lift_commands_to_nodes(cmds: &[PaintCommand]) -> Vec<LayerNode> {
                 leaf_buf.push(cmd.clone());
             }
             PaintCommand::Restore => {
-                stack.last_mut().expect("root").flush_leaf(&mut leaf_buf);
-                if matches!(stack.last(), Some(LiftFrame::Save { .. })) {
-                    let frame = stack.pop().expect("checked");
-                    if let Some(node) = close_frame(frame) {
-                        stack.last_mut().expect("root").children_mut().push(node);
-                    }
+                stack
+                    .last_mut()
+                    .unwrap_or(&mut root)
+                    .flush_leaf(&mut leaf_buf);
+                if matches!(stack.last(), Some(LiftFrame::Save { .. }))
+                    && let Some(frame) = stack.pop()
+                    && let Some(node) = close_frame(frame)
+                {
+                    stack
+                        .last_mut()
+                        .unwrap_or(&mut root)
+                        .children_mut()
+                        .push(node);
                 }
             }
             PaintCommand::PushClip { shape } => {
-                stack.last_mut().expect("root").flush_leaf(&mut leaf_buf);
+                stack
+                    .last_mut()
+                    .unwrap_or(&mut root)
+                    .flush_leaf(&mut leaf_buf);
                 stack.push(LiftFrame::Clip {
                     shape: shape.clone(),
                     children: Vec::new(),
                 });
             }
             PaintCommand::PopClip => {
-                stack.last_mut().expect("root").flush_leaf(&mut leaf_buf);
-                if matches!(stack.last(), Some(LiftFrame::Clip { .. })) {
-                    let frame = stack.pop().expect("checked");
-                    if let Some(node) = close_frame(frame) {
-                        stack.last_mut().expect("root").children_mut().push(node);
-                    }
+                stack
+                    .last_mut()
+                    .unwrap_or(&mut root)
+                    .flush_leaf(&mut leaf_buf);
+                if matches!(stack.last(), Some(LiftFrame::Clip { .. }))
+                    && let Some(frame) = stack.pop()
+                    && let Some(node) = close_frame(frame)
+                {
+                    stack
+                        .last_mut()
+                        .unwrap_or(&mut root)
+                        .children_mut()
+                        .push(node);
                 }
             }
             PaintCommand::PushOpacity {
@@ -1160,7 +1182,10 @@ fn lift_commands_to_nodes(cmds: &[PaintCommand]) -> Vec<LayerNode> {
                 blend_mode,
                 isolated,
             } => {
-                stack.last_mut().expect("root").flush_leaf(&mut leaf_buf);
+                stack
+                    .last_mut()
+                    .unwrap_or(&mut root)
+                    .flush_leaf(&mut leaf_buf);
                 stack.push(LiftFrame::Opacity {
                     opacity: *opacity,
                     blend_mode: *blend_mode,
@@ -1169,12 +1194,19 @@ fn lift_commands_to_nodes(cmds: &[PaintCommand]) -> Vec<LayerNode> {
                 });
             }
             PaintCommand::PopOpacity => {
-                stack.last_mut().expect("root").flush_leaf(&mut leaf_buf);
-                if matches!(stack.last(), Some(LiftFrame::Opacity { .. })) {
-                    let frame = stack.pop().expect("checked");
-                    if let Some(node) = close_frame(frame) {
-                        stack.last_mut().expect("root").children_mut().push(node);
-                    }
+                stack
+                    .last_mut()
+                    .unwrap_or(&mut root)
+                    .flush_leaf(&mut leaf_buf);
+                if matches!(stack.last(), Some(LiftFrame::Opacity { .. }))
+                    && let Some(frame) = stack.pop()
+                    && let Some(node) = close_frame(frame)
+                {
+                    stack
+                        .last_mut()
+                        .unwrap_or(&mut root)
+                        .children_mut()
+                        .push(node);
                 }
             }
             other => {
@@ -1183,17 +1215,23 @@ fn lift_commands_to_nodes(cmds: &[PaintCommand]) -> Vec<LayerNode> {
         }
     }
 
-    stack.last_mut().expect("root").flush_leaf(&mut leaf_buf);
+    stack
+        .last_mut()
+        .unwrap_or(&mut root)
+        .flush_leaf(&mut leaf_buf);
     // Gracefully close any unclosed frames without panicking.
-    while stack.len() > 1 {
-        let frame = stack.pop().expect("len > 1");
+    while let Some(frame) = stack.pop() {
         if let Some(node) = close_frame(frame) {
-            stack.last_mut().expect("root").children_mut().push(node);
+            stack
+                .last_mut()
+                .unwrap_or(&mut root)
+                .children_mut()
+                .push(node);
         }
     }
 
-    match stack.pop() {
-        Some(LiftFrame::Root(nodes)) => nodes,
+    match root {
+        LiftFrame::Root(nodes) => nodes,
         _ => Vec::new(),
     }
 }

@@ -698,7 +698,11 @@ fn run() -> crate::Result<()> {
                 )?);
             }
             let parse_us = t0.elapsed().as_secs_f64() * 1_000_000.0 / (iters as f64);
-            let doc = last_doc.expect("iters >= 1");
+            let Some(doc) = last_doc else {
+                return Err(Hwp2xError::Command(
+                    "Bench requires at least one parse iteration".to_string(),
+                ));
+            };
 
             // 2. Cold vs cached layout benchmark
             let t_cold = Instant::now();
@@ -1550,11 +1554,14 @@ fn run() -> crate::Result<()> {
                     handles
                         .into_iter()
                         .map(|h| {
-                            h.join()
-                                .expect("corpus worker panicked outside catch_unwind")
+                            h.join().map_err(|_| {
+                                Hwp2xError::Command(
+                                    "Corpus worker panicked outside catch_unwind".to_string(),
+                                )
+                            })
                         })
-                        .collect()
-                });
+                        .collect::<crate::Result<Vec<_>>>()
+                })?;
                 let mut flat: Vec<(usize, CorpusFileOutcome)> =
                     per_worker.into_iter().flatten().collect();
                 // Deterministic ordering matching lexicographically sorted `files`
@@ -2166,7 +2173,13 @@ where
         }
         handles
             .into_iter()
-            .map(|h| h.join().expect("page export worker panicked"))
+            .map(|h| {
+                h.join().unwrap_or_else(|_| {
+                    Err(Hwp2xError::Command(
+                        "Page export worker thread panicked".to_string(),
+                    ))
+                })
+            })
             .collect()
     });
 

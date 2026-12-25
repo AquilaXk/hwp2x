@@ -1925,27 +1925,31 @@ impl NumberFormat {
         match self {
             Self::Digit => n.to_string(),
             Self::CircledDigit => match n {
-                1..=20 => char::from_u32(0x2460 + (n - 1)).unwrap().to_string(),
-                21..=35 => char::from_u32(0x3251 + (n - 21)).unwrap().to_string(),
-                36..=50 => char::from_u32(0x32B1 + (n - 36)).unwrap().to_string(),
+                1..=20 => char::from_u32(0x2460 + (n - 1))
+                    .map(|c| c.to_string())
+                    .unwrap_or_else(|| n.to_string()),
+                21..=35 => char::from_u32(0x3251 + (n - 21))
+                    .map(|c| c.to_string())
+                    .unwrap_or_else(|| n.to_string()),
+                36..=50 => char::from_u32(0x32B1 + (n - 36))
+                    .map(|c| c.to_string())
+                    .unwrap_or_else(|| n.to_string()),
                 _ => n.to_string(),
             },
             Self::UpperRoman => format_roman(n, true),
             Self::LowerRoman => format_roman(n, false),
-            Self::UpperAlpha => {
-                let c = char::from_u32('A' as u32 + (idx % 26) as u32).unwrap();
-                c.to_string()
-            }
-            Self::LowerAlpha => {
-                let c = char::from_u32('a' as u32 + (idx % 26) as u32).unwrap();
-                c.to_string()
-            }
+            Self::UpperAlpha => char::from_u32('A' as u32 + (idx % 26) as u32)
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| n.to_string()),
+            Self::LowerAlpha => char::from_u32('a' as u32 + (idx % 26) as u32)
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| n.to_string()),
             Self::CircledUpperAlpha => char::from_u32(0x24B6 + (idx % 26) as u32)
-                .unwrap()
-                .to_string(),
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| n.to_string()),
             Self::CircledLowerAlpha => char::from_u32(0x24D0 + (idx % 26) as u32)
-                .unwrap()
-                .to_string(),
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| n.to_string()),
             Self::HangulSyllable => {
                 const GANADA: [char; 14] = [
                     '가', '나', '다', '라', '마', '바', '사', '아', '자', '차', '카', '타', '파',
@@ -1954,8 +1958,8 @@ impl NumberFormat {
                 GANADA[idx % GANADA.len()].to_string()
             }
             Self::CircledHangulSyllable => char::from_u32(0x326E + (idx % 14) as u32)
-                .unwrap()
-                .to_string(),
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| n.to_string()),
             Self::HangulJamo => {
                 const JAMO: [char; 14] = [
                     'ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ',
@@ -1964,8 +1968,8 @@ impl NumberFormat {
                 JAMO[idx % JAMO.len()].to_string()
             }
             Self::CircledHangulJamo => char::from_u32(0x3260 + (idx % 14) as u32)
-                .unwrap()
-                .to_string(),
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| n.to_string()),
             Self::HangulDigit => {
                 const DIGITS: [&str; 10] =
                     ["일", "이", "삼", "사", "오", "육", "칠", "팔", "구", "십"];
@@ -1985,8 +1989,8 @@ impl NumberFormat {
                 }
             }
             Self::CircledHanjaDigit => char::from_u32(0x3280 + (idx % 10) as u32)
-                .unwrap()
-                .to_string(),
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| n.to_string()),
             Self::HanjaGapEul => {
                 const STEMS: [char; 10] =
                     ['갑', '을', '병', '정', '무', '기', '경', '신', '임', '계'];

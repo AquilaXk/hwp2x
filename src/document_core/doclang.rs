@@ -114,14 +114,14 @@ pub fn parse_doclang_with_vars(src: &str, vars: &BTreeMap<String, String>) -> Re
             continue;
         }
         if trimmed.starts_with("---sectionbreak") && trimmed.ends_with("---") {
-            if ctx.current_section().paragraphs.is_empty() {
+            if ctx.current_section_mut().paragraphs.is_empty() {
                 ctx.current_section_mut()
                     .paragraphs
                     .push(Paragraph::default());
             }
             let next_idx = ctx.doc.sections.len();
             let mut new_sec = Section::new(next_idx);
-            new_sec.page_def = ctx.current_section().page_def;
+            new_sec.page_def = ctx.current_section_mut().page_def;
             if trimmed.contains("landscape") {
                 new_sec.page_def.landscape = true;
             } else if trimmed.contains("portrait") {
@@ -247,12 +247,12 @@ struct ParseCtx {
 }
 
 impl ParseCtx {
-    fn current_section(&self) -> &Section {
-        self.doc.sections.last().expect("at least one section")
-    }
-
     fn current_section_mut(&mut self) -> &mut Section {
-        self.doc.sections.last_mut().expect("at least one section")
+        if self.doc.sections.is_empty() {
+            self.doc.sections.push(Section::new(0));
+        }
+        let last = self.doc.sections.len() - 1;
+        &mut self.doc.sections[last]
     }
 
     fn base_char_shape(&self) -> CharShape {
@@ -492,7 +492,7 @@ impl ParseCtx {
 
         let row_count = raw_rows.len().max(1);
         let col_count = raw_rows.iter().map(Vec::len).max().unwrap_or(1).max(1);
-        let total_w = self.current_section().page_def.content_width();
+        let total_w = self.current_section_mut().page_def.content_width();
         let col_w = HwpUnit::new(total_w.raw() / (col_count as i32));
 
         let table_id = self.next_table_id;

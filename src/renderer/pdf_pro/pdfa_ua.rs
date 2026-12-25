@@ -1269,7 +1269,7 @@ pub fn export_tagged_pdf(doc: &Document, options: &TaggedPdfOptions) -> Result<V
                 let space_after = para_shape.space_after.to_pt().clamp(2.0, 24.0);
 
                 // Ensure vertical space on current page
-                if pages.last().unwrap().cursor_y - line_height < mb {
+                if pages.last().is_none_or(|p| p.cursor_y - line_height < mb) {
                     pages.push(TaggedPageBuf::new(w, h, ml, mr, mt, mb));
                     if let Some(cur) = pages.last_mut() {
                         emit_running_artifacts(cur, header_text.as_deref(), footer_text.as_deref());
@@ -1414,11 +1414,11 @@ pub fn export_tagged_pdf(doc: &Document, options: &TaggedPdfOptions) -> Result<V
                             pic.alt_text.clone()
                         };
                         let fig_h = pic.height.to_pt().clamp(24.0, 180.0);
-                        let fig_w = pic
-                            .width
-                            .to_pt()
-                            .clamp(36.0, pages.last().unwrap().content_width());
-                        if pages.last().unwrap().cursor_y - fig_h < mb {
+                        let max_fig_w = pages
+                            .last()
+                            .map_or((w - ml - mr).max(36.0), TaggedPageBuf::content_width);
+                        let fig_w = pic.width.to_pt().clamp(36.0, max_fig_w);
+                        if pages.last().is_none_or(|p| p.cursor_y - fig_h < mb) {
                             pages.push(TaggedPageBuf::new(w, h, ml, mr, mt, mb));
                         }
                         let page_idx = pages.len() - 1;
@@ -1453,7 +1453,7 @@ pub fn export_tagged_pdf(doc: &Document, options: &TaggedPdfOptions) -> Result<V
                     }
                     InlineControl::Equation(eq) => {
                         let eq_h = 22.0;
-                        if pages.last().unwrap().cursor_y - eq_h < mb {
+                        if pages.last().is_none_or(|p| p.cursor_y - eq_h < mb) {
                             pages.push(TaggedPageBuf::new(w, h, ml, mr, mt, mb));
                         }
                         let page_idx = pages.len() - 1;
@@ -1493,7 +1493,9 @@ pub fn export_tagged_pdf(doc: &Document, options: &TaggedPdfOptions) -> Result<V
 
     // Emit collected footnotes as `/Note` structure elements at the end of the last page.
     for (num, text) in &footnote_nodes {
-        let last = pages.last().unwrap();
+        let Some(last) = pages.last() else {
+            break;
+        };
         let (w, h, ml, mr, mt, mb) = (
             last.width_pt,
             last.height_pt,
@@ -1705,7 +1707,7 @@ fn emit_tagged_table(
             .fold(18.0f64, f64::max)
             .min(96.0);
 
-        if pages.last().unwrap().cursor_y - row_h < mb {
+        if pages.last().is_none_or(|p| p.cursor_y - row_h < mb) {
             pages.push(TaggedPageBuf::new(w, h, ml, mr, mt, mb));
         }
         let page_idx = pages.len() - 1;

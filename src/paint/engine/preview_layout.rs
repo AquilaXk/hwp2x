@@ -316,7 +316,9 @@ impl PreviewLayout {
             let row_h: f64;
 
             if !spec.is_spread {
-                let idx = spec.left.expect("single-column row always has left page");
+                let Some(idx) = spec.left else {
+                    continue;
+                };
                 let sz = clean_pages[idx];
                 let w = sz.width_px * zoom;
                 let h = sz.height_px * zoom;

@@ -1665,7 +1665,8 @@ fn normalize_tj_elements(elems: Vec<TjElement>, opts: &StreamOptOptions) -> Opti
         return None;
     }
     if out.len() == 1
-        && let TjElement::Text(s) = out.pop().expect("len == 1")
+        && matches!(out.first(), Some(TjElement::Text(_)))
+        && let Some(TjElement::Text(s)) = out.pop()
     {
         return Some(PdfOp::ShowText(s));
     }
@@ -1862,10 +1863,9 @@ fn pass_compact_text_runs(
                                                 ops[i + 1],
                                                 PdfOp::ShowText(_) | PdfOp::ShowTextArray(_)
                                             )
-                                            && metrics_opt.is_some()
+                                            && let Some(m) = metrics_opt
                                             && denom.abs() > 1e-6 =>
                                     {
-                                        let m = metrics_opt.expect("checked is_some");
                                         let target_x = run_tlm_x + *dx;
                                         let gap_pts = target_x - run_pen_x;
                                         let kern_units = -(gap_pts * 1000.0) / denom;

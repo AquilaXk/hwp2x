@@ -1408,11 +1408,12 @@ pub fn evaluate_calculated_fields(
     for (target, (_, _, deps)) in &parsed {
         for dep in deps {
             if parsed.contains_key(dep) {
-                *indegree.get_mut(target).expect("present") += 1;
-                dependents
-                    .get_mut(dep)
-                    .expect("present")
-                    .push(target.clone());
+                if let Some(deg) = indegree.get_mut(target) {
+                    *deg += 1;
+                }
+                if let Some(children) = dependents.get_mut(dep) {
+                    children.push(target.clone());
+                }
             }
         }
     }

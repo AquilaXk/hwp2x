@@ -715,10 +715,10 @@ impl ZPlaneSolver {
             } else {
                 // Remaining nodes contain at least one directed cycle.
                 // Pick the unemitted node with minimum canonical key and break its incoming edges.
-                let pick = (0..n)
-                    .filter(|&i| !emitted[i])
-                    .min_by_key(|&i| make_key(i))
-                    .expect("unemitted node must exist");
+                let Some(pick) = (0..n).filter(|&i| !emitted[i]).min_by_key(|&i| make_key(i))
+                else {
+                    break;
+                };
 
                 for (u, edges) in adj.iter().enumerate() {
                     if !emitted[u] && edges.contains(&pick) {

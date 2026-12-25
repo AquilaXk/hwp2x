@@ -322,9 +322,14 @@ pub fn dash_path(path: &VectorPath, dash_array: &[f64], dash_offset: f64) -> Vec
         // merge them so no artificial caps appear at the start vertex.
         if sp.closed && dashes.len() >= 2 {
             let first_start = dashes[0][0].start();
-            let last_end = dashes.last().unwrap().last().unwrap().end();
-            if first_start.distance(last_end) <= 1e-6 {
-                let tail = dashes.pop().unwrap();
+            if let Some(last_end) = dashes
+                .last()
+                .and_then(|d| d.last())
+                .copied()
+                .map(Segment::end)
+                && first_start.distance(last_end) <= 1e-6
+                && let Some(tail) = dashes.pop()
+            {
                 let head = std::mem::take(&mut dashes[0]);
                 let mut merged = tail;
                 merged.extend(head);
@@ -867,10 +872,11 @@ fn stroke_subpath(
             out,
         );
 
-        let end_seg = *sp.segments.last().unwrap();
-        let end_pt = end_seg.end();
-        let end_tan = end_seg.end_tangent().unwrap_or(Point2::new(1.0, 0.0));
-        emit_cap(end_pt, end_tan, half_w, cap, right_pieces[0].start(), out);
+        if let Some(&end_seg) = sp.segments.last() {
+            let end_pt = end_seg.end();
+            let end_tan = end_seg.end_tangent().unwrap_or(Point2::new(1.0, 0.0));
+            emit_cap(end_pt, end_tan, half_w, cap, right_pieces[0].start(), out);
+        }
 
         emit_offset_chain(
             &rev.segments,
@@ -883,17 +889,18 @@ fn stroke_subpath(
             out,
         );
 
-        let start_seg = *rev.segments.last().unwrap();
-        let start_pt = start_seg.end();
-        let start_tan = start_seg.end_tangent().unwrap_or(Point2::new(-1.0, 0.0));
-        emit_cap(
-            start_pt,
-            start_tan,
-            half_w,
-            cap,
-            left_pieces[0].start(),
-            out,
-        );
+        if let Some(&start_seg) = rev.segments.last() {
+            let start_pt = start_seg.end();
+            let start_tan = start_seg.end_tangent().unwrap_or(Point2::new(-1.0, 0.0));
+            emit_cap(
+                start_pt,
+                start_tan,
+                half_w,
+                cap,
+                left_pieces[0].start(),
+                out,
+            );
+        }
         out.close();
     }
 }

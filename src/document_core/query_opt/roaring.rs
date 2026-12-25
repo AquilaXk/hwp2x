@@ -1132,7 +1132,8 @@ impl Container {
                     out[(v >> 6) as usize] |= 1u64 << (v & 63);
                 }
                 let card = bitmap_cardinality(&out);
-                let mut c = container_from_words(out, card).unwrap();
+                let mut c =
+                    container_from_words(out, card).unwrap_or_else(|| Self::Array(Vec::new()));
                 c.optimize();
                 c
             }

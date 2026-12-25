@@ -313,7 +313,7 @@ fn sample_gradient_stops(stops: &[(f64, ColorRef)], t: f64) -> ColorRef {
             return ColorRef::rgb(lerp(c0.r, c1.r), lerp(c0.g, c1.g), lerp(c0.b, c1.b));
         }
     }
-    stops.last().unwrap().1
+    stops.last().map(|s| s.1).unwrap_or(ColorRef::rgb(0, 0, 0))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2355,8 +2355,9 @@ impl<'a> PdfV2Emitter<'a> {
         for s in &ordered {
             norm.push((s.offset.clamp(0.0, 1.0), s.color));
         }
-        if norm.last().is_some_and(|(t, _)| *t < 1.0 - 1e-4) {
-            let last_col = norm.last().unwrap().1;
+        if let Some(&(t, last_col)) = norm.last()
+            && t < 1.0 - 1e-4
+        {
             norm.push((1.0, last_col));
         }
 

@@ -1839,7 +1839,12 @@ pub fn audit_document_font_licenses(doc: &Document) -> FontLicenseAuditReport {
                 if is_used {
                     redistribution_safe = false;
                 }
-                let rec = replacement.as_ref().unwrap();
+                let hint = replacement.as_ref().map(|rec| {
+                    format!(
+                        "Replace with open-license '{}' (width compensation ratio {:.3}x)",
+                        rec.recommended_open_font, rec.width_compensation_ratio
+                    )
+                });
                 findings.push(ValidationFinding::new(
                     "LIC-001",
                     if is_used {
@@ -1859,17 +1864,19 @@ pub fn audit_document_font_licenses(doc: &Document) -> FontLicenseAuditReport {
                             "declared (unused) and "
                         }
                     ),
-                    Some(format!(
-                        "Replace with open-license '{}' (width compensation ratio {:.3}x)",
-                        rec.recommended_open_font, rec.width_compensation_ratio
-                    )),
+                    hint,
                 ));
             }
             FontLicenseTier::OsBundledRestricted => {
                 if is_used {
                     redistribution_safe = false;
                 }
-                let rec = replacement.as_ref().unwrap();
+                let hint = replacement.as_ref().map(|rec| {
+                    format!(
+                        "Substitute with open-license '{}' (width compensation ratio {:.3}x)",
+                        rec.recommended_open_font, rec.width_compensation_ratio
+                    )
+                });
                 findings.push(ValidationFinding::new(
                     "LIC-002",
                     Severity::Warning,
@@ -1878,14 +1885,16 @@ pub fn audit_document_font_licenses(doc: &Document) -> FontLicenseAuditReport {
                         "OS-bundled restricted font '{}' ({}) cannot be redistributed/embedded across platforms",
                         face.name, classification.license_name
                     ),
-                    Some(format!(
-                        "Substitute with open-license '{}' (width compensation ratio {:.3}x)",
-                        rec.recommended_open_font, rec.width_compensation_ratio
-                    )),
+                    hint,
                 ));
             }
             FontLicenseTier::Unknown => {
-                let rec = replacement.as_ref().unwrap();
+                let hint = replacement.as_ref().map(|rec| {
+                    format!(
+                        "Verify font license or substitute with open-license '{}' (width ratio {:.3}x)",
+                        rec.recommended_open_font, rec.width_compensation_ratio
+                    )
+                });
                 findings.push(ValidationFinding::new(
                     "LIC-003",
                     Severity::Info,
@@ -1894,10 +1903,7 @@ pub fn audit_document_font_licenses(doc: &Document) -> FontLicenseAuditReport {
                         "Unclassified font '{}' requires manual license verification before external distribution",
                         face.name
                     ),
-                    Some(format!(
-                        "Verify font license or substitute with open-license '{}' (width ratio {:.3}x)",
-                        rec.recommended_open_font, rec.width_compensation_ratio
-                    )),
+                    hint,
                 ));
             }
             FontLicenseTier::OpenSource | FontLicenseTier::FreeRedistributable => {}

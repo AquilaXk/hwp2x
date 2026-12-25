@@ -789,8 +789,10 @@ impl<'a> RegexParser<'a> {
             self.pos += 1;
             branches.push(self.parse_concat()?);
         }
-        if branches.len() == 1 {
-            Ok(branches.pop().expect("single branch"))
+        if branches.len() == 1
+            && let Some(single) = branches.pop()
+        {
+            Ok(single)
         } else {
             Ok(RegexAst::Alt(branches))
         }
@@ -808,7 +810,7 @@ impl<'a> RegexParser<'a> {
         }
         match items.len() {
             0 => Ok(RegexAst::Empty),
-            1 => Ok(items.pop().expect("single item")),
+            1 => Ok(items.pop().unwrap_or(RegexAst::Empty)),
             _ => Ok(RegexAst::Concat(items)),
         }
     }
@@ -839,7 +841,7 @@ impl<'a> RegexParser<'a> {
                         Some(':') => {
                             self.pos += 1;
                             let inner = self.parse_alt()?;
-                            self.expect(')')?;
+                            self.expect_char(')')?;
                             return Ok(RegexAst::Group {
                                 index: None,
                                 inner: Box::new(inner),
@@ -855,7 +857,7 @@ impl<'a> RegexParser<'a> {
                                 self.pos += 1;
                                 self.case_insensitive = true;
                                 let inner = self.parse_alt()?;
-                                self.expect(')')?;
+                                self.expect_char(')')?;
                                 return Ok(RegexAst::Group {
                                     index: None,
                                     inner: Box::new(inner),
@@ -879,7 +881,7 @@ impl<'a> RegexParser<'a> {
                     None
                 };
                 let inner = self.parse_alt()?;
-                self.expect(')')?;
+                self.expect_char(')')?;
                 Ok(RegexAst::Group {
                     index: idx,
                     inner: Box::new(inner),
@@ -898,7 +900,7 @@ impl<'a> RegexParser<'a> {
         }
     }
 
-    fn expect(&mut self, expected: char) -> Result<()> {
+    fn expect_char(&mut self, expected: char) -> Result<()> {
         if self.peek() == Some(expected) {
             self.pos += 1;
             Ok(())
@@ -1175,8 +1177,11 @@ impl VmCompiler {
                     self.states[e] = VmState::Jump(join);
                     compiled.push(s);
                 }
-                let mut head = *compiled.last().expect("non-empty branches");
-                for &s in compiled[..compiled.len() - 1].iter().rev() {
+                let Some((&last, rest)) = compiled.split_last() else {
+                    return self.compile(&RegexAst::Empty);
+                };
+                let mut head = last;
+                for &s in rest.iter().rev() {
                     head = self.push(VmState::Split(s, head))?;
                 }
                 Ok((head, join))

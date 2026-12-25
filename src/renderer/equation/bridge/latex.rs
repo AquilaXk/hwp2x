@@ -2107,8 +2107,10 @@ fn extract_prime_decoration(node: &EqNode) -> Option<EqDecoration> {
 }
 
 fn collapse_row(mut items: Vec<EqNode>) -> EqNode {
-    if items.len() == 1 {
-        items.pop().unwrap()
+    if items.len() == 1
+        && let Some(only) = items.pop()
+    {
+        only
     } else {
         EqNode::Row(items)
     }

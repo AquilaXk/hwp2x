@@ -1730,8 +1730,9 @@ fn convert_mfenced(el: &XmlElement, depth: usize) -> EqNode {
         .collect();
     let mut items = Vec::new();
     for (idx, child) in el.children.iter().enumerate() {
-        if idx > 0 && !seps.is_empty() {
-            let sep = seps.get(idx - 1).copied().unwrap_or(*seps.last().unwrap());
+        if idx > 0
+            && let Some(&sep) = seps.get(idx - 1).or_else(|| seps.last())
+        {
             items.push(EqNode::Symbol(sep.to_string()));
         }
         items.push(convert_mathml_node(child, depth + 1));
@@ -2427,8 +2428,10 @@ fn is_empty_eq_node(node: &EqNode) -> bool {
 }
 
 fn collapse_row(mut items: Vec<EqNode>) -> EqNode {
-    if items.len() == 1 {
-        items.pop().unwrap()
+    if items.len() == 1
+        && let Some(only) = items.pop()
+    {
+        only
     } else {
         EqNode::Row(items)
     }
