@@ -1171,7 +1171,7 @@ fn test_booklet_cover_spread_dieline_mixed_signature_dp_and_hardcover_plan() {
     assert!((cover.total_flat_width_mm - (90.0 * 2.0 + 152.0 * 2.0 + 9.74)).abs() < 0.05);
     assert!(cover.back_flap_rect_mm.is_some());
     assert!(cover.front_flap_rect_mm.is_some());
-    let dieline_scene = render_cover_spread_dieline_scene(&cover, "Clean-Room HWP Guide");
+    let dieline_scene = render_cover_spread_dieline_scene(&cover, "hwp2x HWP Guide");
     assert!(validate_scene_tree(&dieline_scene, None).is_valid());
 
     // Hardcover case-bound blueprint & press plate efficiency optimizer

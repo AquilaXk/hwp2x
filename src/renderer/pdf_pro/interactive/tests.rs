@@ -184,7 +184,7 @@ fn test_01_outlines_korean_utf16be_and_signed_count_math() {
     assert_eq!(parsed.roots[2].raw_count, None);
 }
 
-/// Test 2: Auto-extract hierarchical bookmarks and named destinations from clean-room `Document`
+/// Test 2: Auto-extract hierarchical bookmarks and named destinations from `Document`
 /// headings (`Heading1`..`Heading6`, Korean `개요 1`, `TOC 1`, `ParaShape.heading_kind = Outline`,
 /// and skipped heading levels).
 #[test]

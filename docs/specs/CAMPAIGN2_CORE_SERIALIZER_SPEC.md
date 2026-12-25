@@ -1,7 +1,7 @@
-# Clean-Room Engineering Specification (Campaign 2): WYSIWYG Editor Kernel, Query Optimizer v4, DX / Template / Diagnostics & Surgical In-Place Serializers
+# Engineering Specification (Campaign 2): WYSIWYG Editor Kernel, Query Optimizer v4, DX / Template / Diagnostics & Surgical In-Place Serializers
 
-> **Chinese-Wall Provenance & Scope**  
-> This document is an independent, prose-only clean-room engineering specification for Campaign 2 of `hwp2x`. It defines architectural contracts, state machines, invariants, algorithmic complexity targets, public API contracts, and edge-case matrices for four core subsystems:
+> **Scope & Design Principles**  
+> This document is an independent engineering specification for Campaign 2 of `hwp2x`. It defines architectural contracts, state machines, invariants, algorithmic complexity targets, public API contracts, and edge-case matrices for four core subsystems:
 > 1. **Real-Time WYSIWYG Editor Kernel** (`src/document_core/editor/` + WASM/TS bridge extensions)
 > 2. **Query Optimizer v4** (`src/document_core/query_opt/`)
 > 3. **DX Ergonomics, Production Template Engine & Actionable Diagnostics** (`src/dx/`)
@@ -15,7 +15,7 @@
 
 An audit of the current `hwp2x` codebase establishes the exact baseline upon which Campaign 2 builds:
 
-| Subsystem | Current Clean-Room Baseline | Campaign 2 Engineering Gaps Closed by This Spec |
+| Subsystem | Current Baseline | Campaign 2 Engineering Gaps Closed by This Spec |
 | :--- | :--- | :--- |
 | **Interactive Editor (`document_core/`)** | `DocumentCore` CQRS commands, `hit_test.rs` (`CaretPos(section, para, char_offset)` body-only heuristic run matching), `layout_cache.rs` (page-level `DirtyRegion`), `hwpctl.rs` (105 actions), `table_calc.rs` (60+ functions). | No dedicated `editor/` kernel: missing container-universal cursor (`CellPath`/HeaderFooter/Note/TextBox/Caption), UTF-8/UTF-16/grapheme coordinate translation, soft-wrap caret affinity, multi-range & merged-cell `CellRange` selection, live Korean IME composition session, bidirectional rich clipboard codec, smart Enter/Backspace/Tab/Delete structural editing, 256×256 dirty-tile bitmasks, floating-object 8-point + rotate handle geometry, live TOC & Korean document stats. |
 | **Query Engine (`query_optimizer.rs`)** | Query Optimizer v3: flat dense `BitSet(Vec<u64>)`, trigram/token/positional/style/spatial indexes, BM25, bounded regex, logical rewrite, LRU `QueryCache`, `ExplainPlan`. | Dense `BitSet` per trigram scales poorly on large documents; no Roaring-style hybrid compressed containers (`Array`/`8 KiB Bitmap`/`Run-Length`); no B-Tree/sorted-run numeric range index; no compact UTF-8 + Hangul Jamo/Choseong prefix trie for autocomplete; no histogram selectivity estimator or SoA columnar residual filter pushdown; no adaptive LRU+LFU cache; no `EXPLAIN ANALYZE` nanosecond operator telemetry; no fluent `doc.find()` DX. |

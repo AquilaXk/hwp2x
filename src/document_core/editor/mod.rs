@@ -1,6 +1,6 @@
 //! Real-Time WYSIWYG Editor Kernel (`src/document_core/editor/`).
 //!
-//! Modularized clean-room interactive editing controller built atop [`DocumentCore`]:
+//! Modularized interactive editing controller built atop [`DocumentCore`]:
 //! - [`cursor`]: Container-universal [`NodePath`], UAX #29 Extended Grapheme Cluster engine,
 //!   O(log N) UTF-8/UTF-16/grapheme coordinate translation, HWP5 slot mapping, and soft-wrap caret affinity.
 //! - [`selection`]: Multi-range [`SelectionSet`], fixed-point merged-cell [`TableCellRange`] expansion,

@@ -1,7 +1,7 @@
 //! Safe sandboxed `HwpScript` bytecode language and deterministic stack VM
 //! for document automation, custom compliance rules, and batch transforms (Wave 16).
 //!
-//! 100% clean-room and 100% WASM-safe (zero `std::time`, zero filesystem/network escape):
+//! Pure-Rust and 100% WASM-safe (zero `std::time`, zero filesystem/network escape):
 //! - [`lexer`]: UTF-8 tokenizer with exact [`Span`] tracking and nested `${...}` string interpolation.
 //! - [`ast`]: Recursive-descent + Pratt expression parser with bounded recursion depth.
 //! - [`compiler`]: Single-pass lexical-scope & closure upvalue bytecode compiler producing compact

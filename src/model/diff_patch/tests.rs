@@ -132,13 +132,13 @@ fn test_04_granular_run_text_and_style_delta() {
     });
     let mut para = Paragraph::default();
     para.runs
-        .push(Run::text(0, "안녕하세요 클린룸 엔진 테스트입니다."));
+        .push(Run::text(0, "안녕하세요 순수 Rust 엔진 테스트입니다."));
     para.runs.push(Run::text(0, " Highlighted phrase"));
     doc_a.sections[0].paragraphs = vec![para];
 
     let mut doc_b = doc_a.clone();
     doc_b.sections[0].paragraphs[0].runs[0].text =
-        "안녕하세요 클린룸 Diff 엔진 테스트입니다.".to_string();
+        "안녕하세요 순수 Rust Diff 엔진 테스트입니다.".to_string();
     doc_b.sections[0].paragraphs[0].runs[1].char_shape_id = bold_cs;
 
     let patch = diff_documents(&doc_a, &doc_b);

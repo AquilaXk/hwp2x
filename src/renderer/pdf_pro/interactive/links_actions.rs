@@ -12,7 +12,7 @@
 //! - `/Next` action chaining
 //! - Multi-rect `/QuadPoints` wrapped-line hyperlink hit regions (`8 * N` vertices + tight `/Rect`)
 //! - Bidirectional footnote ↔ back-reference link pairs (same-page footnotes & cross-page endnotes)
-//! - Automatic extraction from clean-room [`Document`] `FieldKind::Hyperlink` & `InlineControl::Footnote`
+//! - Automatic extraction from [`Document`] `FieldKind::Hyperlink` & `InlineControl::Footnote`
 //! - Full round-trip parser ([`parse_links_from_pdf`]) verifying every emitted link annotation.
 
 use super::{
@@ -1848,7 +1848,7 @@ impl LinkCollection {
 }
 
 /// Automatically extract hyperlink fields (`FieldKind::Hyperlink`) and bidirectional footnote /
-/// endnote pairs (`InlineControl::Footnote`) from a clean-room [`Document`].
+/// endnote pairs (`InlineControl::Footnote`) from a [`Document`].
 pub fn extract_links_and_footnotes_from_document(
     doc: &Document,
 ) -> (LinkCollection, Vec<(String, PdfDestination)>) {

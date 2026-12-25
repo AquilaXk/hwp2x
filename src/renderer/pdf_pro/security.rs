@@ -1,4 +1,4 @@
-//! Clean-Room PDF Standard Security Encryptor (ISO 32000-1 R4 AES-128 & ISO 32000-2 R6 AES-256).
+//! PDF Standard Security Encryptor (ISO 32000-1 R4 AES-128 & ISO 32000-2 R6 AES-256).
 //!
 //! Pure-Rust, 100% deterministic, WASM-safe implementation (zero `SystemTime::now()` / `rand`):
 //! - **Revision 4 (V=4, R=4, AES-128-CBC)**: ISO 32000-1 §7.6.3 Algorithms 1, 2, 3, 5

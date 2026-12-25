@@ -1,4 +1,4 @@
-//! Clean-room Windows Metafile (`[MS-WMF]`), Enhanced Metafile (`[MS-EMF]`),
+//! Windows Metafile (`[MS-WMF]`), Enhanced Metafile (`[MS-EMF]`),
 //! and EMF+ (`[MS-EMFPLUS]`) binary graphics engines.
 //!
 //! Modular architecture:
@@ -47,7 +47,7 @@ pub fn parse_emf_to_scene(
     emf_parser::parse_emf_to_scene(bytes, dest_x, dest_y, dest_w, dest_h)
 }
 
-/// Clean-room Windows Enhanced Metafile (EMF / EMF+) binary parser converting vector and
+/// Windows Enhanced Metafile (EMF / EMF+) binary parser converting vector and
 /// raster records into `PaintOp`s.
 pub fn parse_emf_to_ops(
     bytes: &[u8],

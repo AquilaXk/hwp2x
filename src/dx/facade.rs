@@ -319,7 +319,7 @@ impl HwpDoc {
         })
     }
 
-    /// Parses a clean-room `doclang` document string into an [`HwpDoc`].
+    /// Parses a `doclang` document string into a [`HwpDoc`].
     pub fn from_doclang(src: &str) -> Result<Self> {
         let core = DocumentCore::from_doclang(src)?;
         Ok(Self::from_core(core))
@@ -493,7 +493,7 @@ impl HwpDoc {
         render_document_to_fixed_html(self.core.document(), opts)
     }
 
-    /// Exports clean-room `doclang` representation.
+    /// Exports `doclang` representation.
     pub fn doclang(&self) -> String {
         self.core.to_doclang()
     }

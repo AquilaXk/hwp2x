@@ -1,4 +1,4 @@
-//! Clean-room deep HML (HWPML 2.x / 2.91) XML parser with preflight validation
+//! Deep HML (HWPML 2.x / 2.91) XML parser with preflight validation
 //! and full lossless IR (`DocumentLossless`) support.
 
 mod body;
@@ -151,12 +151,12 @@ pub fn validate_hml_structure_with_limits(
     Ok(())
 }
 
-/// Clean-room HML (HWPML 2.x / 2.91) XML parser returning canonical `Document`.
+/// HML (HWPML 2.x / 2.91) XML parser returning canonical `Document`.
 pub fn parse_hml(xml: &str) -> Result<Document> {
     parse_hml_lossless(xml).map(|lossless| lossless.document)
 }
 
-/// Clean-room HML (HWPML 2.x / 2.91) XML parser returning complete lossless `DocumentLossless` IR.
+/// HML (HWPML 2.x / 2.91) XML parser returning complete lossless `DocumentLossless` IR.
 pub fn parse_hml_lossless(xml: &str) -> Result<DocumentLossless> {
     parse_hml_lossless_with_limits(
         xml,

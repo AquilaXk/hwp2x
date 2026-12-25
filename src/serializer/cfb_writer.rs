@@ -1,4 +1,4 @@
-//! Clean-room deterministic MS-CFB v3 (OLE2 Compound File Binary) writer.
+//! Deterministic MS-CFB v3 (OLE2 Compound File Binary) writer.
 //!
 //! Avoids OS clock calls (`SystemTime::now`) so HWP 5.0 serialization works identically
 //! on native platforms and `wasm32-unknown-unknown` with 100% byte reproducibility.

@@ -1,7 +1,7 @@
 //! Pure-Rust FIPS 180-4 SHA-384 / SHA-512, RFC 2104/4231 HMAC-SHA384 / HMAC-SHA512,
 //! RFC 5869 HKDF-SHA256 / HKDF-SHA384 / HKDF-SHA512, and constant-time comparison.
 //!
-//! 100% clean-room, WASM-safe, deterministic, and zero `unsafe`.
+//! Pure-Rust, WASM-safe, deterministic, and zero `unsafe`.
 
 use crate::error::{Hwp2xError, Result};
 use crate::parser::hwp5::crypto::{hmac_sha256, sha256};
@@ -340,7 +340,7 @@ pub fn sha384(data: &[u8]) -> [u8; SHA384_DIGEST_LEN] {
     hasher.finalize()
 }
 
-/// Compute one-shot FIPS 180-4 SHA-256 digest (delegating to core clean-room SHA-256).
+/// Compute one-shot FIPS 180-4 SHA-256 digest (delegating to core SHA-256).
 pub fn sha256_digest(data: &[u8]) -> [u8; SHA256_DIGEST_LEN] {
     sha256(data)
 }

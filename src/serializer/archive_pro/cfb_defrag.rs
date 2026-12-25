@@ -954,7 +954,7 @@ pub fn verify_cfb_contiguous_and_clean(cfb_bytes: &[u8]) -> Result<bool> {
         && audit.total_discontinuities == 0)
 }
 
-// ── Clean-Room Contiguous MS-CFB v3 Emitter ─────────────────────────────────
+// ── Contiguous MS-CFB v3 Emitter ─────────────────────────────────
 
 #[derive(Default)]
 struct CompactDirNode {

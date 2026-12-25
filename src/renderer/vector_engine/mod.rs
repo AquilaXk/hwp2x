@@ -1,4 +1,4 @@
-//! Clean-room 2D vector stroker, polygon tessellator, gradient mesh & analytical clipper (Wave 15).
+//! 2D vector stroker, polygon tessellator, gradient mesh & analytical clipper (Wave 15).
 //!
 //! 100% pure-Rust & WASM-safe computational geometry & computer graphics engine:
 //! - [`curves`]: quadratic/cubic Bezier evaluation, de Casteljau subdivision, exact inflection &

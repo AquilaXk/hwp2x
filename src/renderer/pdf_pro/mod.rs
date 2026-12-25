@@ -7,7 +7,7 @@
 //! - [`acroform`]: Interactive PDF `/AcroForm` exporter converting all 7 Hancom `FormObject`
 //!   controls (`Button`, `CheckBox`, `RadioButton`, `ComboBox`, `ListBox`, `Edit`, `ScrollBar`)
 //!   into `/FT /Btn`/`/Tx`/`/Ch` widgets with deterministic `/AP << /N ... >>` appearance streams
-//! - [`security`]: Clean-room ISO 32000-1 R4 (AES-128-CBC) & ISO 32000-2 R6 (AES-256-CBC,
+//! - [`security`]: ISO 32000-1 R4 (AES-128-CBC) & ISO 32000-2 R6 (AES-256-CBC,
 //!   Algorithm 2.A/2.B) Standard Security encryptor with [`PdfPermissions`]
 //! - [`imposition`]: N-Up (`2-up`/`4-up`/`6-up`/`9-up`), Saddle-Stitch Booklet signature
 //!   imposition with blank padding to multiples of 4, `/MediaBox`/`/BleedBox`/`/TrimBox`/`/CropBox`,

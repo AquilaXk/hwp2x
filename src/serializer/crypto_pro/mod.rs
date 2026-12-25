@@ -1,6 +1,6 @@
 //! Pure-Rust SHA-384/512, HKDF, AES-256-GCM, ChaCha20-Poly1305, XML Exc-C14N & sealing (Wave 17).
 //!
-//! 100% clean-room, WASM-safe, deterministic, constant-time tag verification, zero `std::time`,
+//! Pure-Rust, WASM-safe, deterministic, constant-time tag verification, zero `std::time`,
 //! and zero `unsafe`.
 //!
 //! Modularized into:
@@ -9,7 +9,7 @@
 //!   and constant-time equality [`ct_eq`].
 //! - [`aead`]: Pure-Rust NIST SP 800-38D `AES-256-GCM` (full FIPS 197 AES-256 key schedule +
 //!   GCTR + GF($2^{128}$) GHASH) and RFC 8439 `ChaCha20-Poly1305` AEAD.
-//! - [`xml_c14n`]: Clean-room W3C Exclusive XML Canonicalization 1.0 (`Exc-C14N 1.0`) for
+//! - [`xml_c14n`]: W3C Exclusive XML Canonicalization 1.0 (`Exc-C14N 1.0`) for
 //!   XML-DSig HWPX package signing.
 //! - [`package_seal`]: Tamper-evident HWPX & HWP5 package seal manifests (`seal_package_hmac` /
 //!   `verify_package_seal`) and HKDF-SHA512 + AEAD envelopes (`seal_envelope_aead` /

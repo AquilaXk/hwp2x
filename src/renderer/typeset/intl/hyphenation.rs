@@ -1,4 +1,4 @@
-//! Clean-Room Liang Pattern Hyphenation Engine Packed in a Compact Flat Trie.
+//! Liang Pattern Hyphenation Engine Packed in a Compact Flat Trie.
 //!
 //! Implements Franklin Mark Liang's TeX hyphenation algorithm (1983):
 //! - Compact BFS-packed flat trie (`Vec<CompactTrieNode>` + flat `(offset, weight)` points pool)
@@ -57,7 +57,7 @@ pub struct HyphenBreak {
     pub from_exception: bool,
 }
 
-/// Clean-room Liang Pattern Hyphenation Engine backed by a compact flat trie.
+/// Liang Pattern Hyphenation Engine backed by a compact flat trie.
 #[derive(Debug, Clone)]
 pub struct Hyphenator {
     nodes: Vec<CompactTrieNode>,
@@ -484,7 +484,7 @@ pub fn default_english_hyphenator() -> &'static Hyphenator {
     DEFAULT_ENGLISH_HYPHENATOR.get_or_init(Hyphenator::english)
 }
 
-/// Clean-room English & Latin core Liang hyphenation patterns derived from English/Latin
+/// English & Latin core Liang hyphenation patterns derived from English/Latin
 /// syllable-division phonology, morphology (prefixes, suffixes, inflectional endings),
 /// consonant digraph/blend protection, and double-consonant splitting rules.
 pub const ENGLISH_LATIN_CORE_PATTERNS: &[&str] = &[

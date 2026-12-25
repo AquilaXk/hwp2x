@@ -1,4 +1,4 @@
-//! Clean-room PDF 1.4–1.7 → Editable HWP/HWPX Document IR importer.
+//! PDF 1.4–1.7 → Editable HWP/HWPX Document IR importer.
 //!
 //! Built independently from the public ISO 32000-1 (PDF 1.7) & ISO 32000-2 specifications:
 //! - Complete stream filter pipeline (`filters.rs`): `FlateDecode` (zlib + raw deflate +
@@ -32,7 +32,7 @@ use crate::model::Document;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Layout reconstruction profile when importing a PDF into clean-room Document IR.
+/// Layout reconstruction profile when importing a PDF into Document IR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ImportProfile {
     /// Reconstruct flowing paragraphs, headings, multi-column layouts, and grid-detected tables for editing.
@@ -98,14 +98,14 @@ pub struct PdfImportStats {
     pub cancelled: bool,
 }
 
-/// Output of importing a PDF into the clean-room `Document` IR.
+/// Output of importing a PDF into the `Document` IR.
 #[derive(Debug, Clone)]
 pub struct PdfImportResult {
     pub document: Document,
     pub stats: PdfImportStats,
 }
 
-/// Import a PDF 1.4–1.7 byte buffer into clean-room `Document` IR.
+/// Import a PDF 1.4–1.7 byte buffer into `Document` IR.
 pub fn import_pdf_bytes(bytes: &[u8], options: &PdfImportOptions) -> Result<PdfImportResult> {
     import_pdf_bytes_with_cancellation(bytes, options, None, None, |_, _| true)
 }
@@ -263,7 +263,7 @@ mod tests {
         pdf
     }
 
-    /// Clean-room MSB-first LZW encoder for verifying both `EarlyChange=1` and `EarlyChange=0`.
+    /// MSB-first LZW encoder for verifying both `EarlyChange=1` and `EarlyChange=0`.
     fn lzw_encode_msb(input: &[u8], early_change: bool) -> Vec<u8> {
         let mut bits: Vec<u8> = Vec::new();
         let mut push_code = |code: usize, width: usize| {
@@ -358,7 +358,7 @@ mod tests {
             .push(Paragraph::styled_text(h1_ps, h1_cs, "Quarterly Report"));
 
         doc.sections[0].paragraphs.push(Paragraph::from_text(
-            "Clean-room PDF round-trip test paragraph with clear ASCII text.",
+            "Pure-Rust PDF round-trip test paragraph with clear ASCII text.",
         ));
 
         let content_w = doc.sections[0].page_def.content_width();
@@ -443,7 +443,7 @@ mod tests {
             .join("\n");
         assert!(all_text.contains("Quarterly Report"), "got: {all_text}");
         assert!(
-            all_text.contains("Clean-room PDF round-trip"),
+            all_text.contains("Pure-Rust PDF round-trip"),
             "got: {all_text}"
         );
 

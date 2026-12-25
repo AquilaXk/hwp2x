@@ -1,6 +1,6 @@
 //! Wave 20 Advanced Mathematical Typesetting & Multi-Syntax Engine (`render_pro2`).
 //!
-//! Unifies four clean-room subsystems into a single validated Paint IR v2 rendering pipeline:
+//! Unifies four subsystems into a single validated Paint IR v2 rendering pipeline:
 //! - [`opentype_math_table`]: Complete pure-Rust OpenType `MATH` v1.0 binary table parser,
 //!   serializer, SFNT extractor, and builder covering all 56 `MathConstants`, `DeviceTable` /
 //!   `VariationIndex`, `MathGlyphInfo` (italics correction, top accent attachment, extended

@@ -1,4 +1,4 @@
-//! Clean-room 32-bit Windows Enhanced Metafile (`[MS-EMF]`) playback engine (~100 opcodes).
+//! 32-bit Windows Enhanced Metafile (`[MS-EMF]`) playback engine (~100 opcodes).
 //!
 //! Features:
 //! - Physical `rclFrame` (0.01 mm) viewport calibration with saturating-sub overflow defense

@@ -23,7 +23,7 @@ use std::io::{Cursor, Read};
 
 fn build_rich_test_lossless() -> DocumentLossless {
     let mut doc = Document::sample_demo();
-    doc.summary.subject = "Clean-Room Round-Trip Verification".to_string();
+    doc.summary.subject = "Round-Trip Verification".to_string();
     doc.summary.keywords = "hwp5,hwpx,hml,hwp3".to_string();
 
     // Add binary PNG asset
@@ -438,10 +438,10 @@ fn build_rich_test_lossless() -> DocumentLossless {
             raw_xml: "<hp:customExt attr=\"ok\"/>".to_string(),
         });
     lossless.paragraph_exts.insert((0, last_p_idx), pext);
-    lossless.preservation.hwpx_aux_entries.insert(
-        "Custom/meta.txt".to_string(),
-        b"cleanroom-preserved".to_vec(),
-    );
+    lossless
+        .preservation
+        .hwpx_aux_entries
+        .insert("Custom/meta.txt".to_string(), b"hwp2x-preserved".to_vec());
 
     lossless
 }
@@ -484,7 +484,7 @@ fn test_hwp5_round_trip_and_determinism() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(joined.contains("공공 문서 표준 보고서"));
-    assert!(joined.contains("클린룸 Rust 엔진"));
+    assert!(joined.contains("순수 Rust 엔진"));
     assert!(
         parsed.sections[0]
             .paragraphs

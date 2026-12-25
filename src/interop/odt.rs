@@ -1,4 +1,4 @@
-//! Bidirectional Clean-Room ODT (OASIS OpenDocument Text 1.2) Bridge.
+//! Bidirectional ODT (OASIS OpenDocument Text 1.2) Bridge.
 //!
 //! - [`parse_odt`]: Parses ODF 1.2 `.odt` ZIP archives (`mimetype`, `meta.xml`, `styles.xml`,
 //!   `content.xml`, `Pictures/*`) into `hwp2x`'s [`Document`] IR.

@@ -375,7 +375,7 @@ fn unique_trigrams(chars: &[char]) -> Vec<String> {
 }
 
 impl DocumentIndexV4 {
-    /// Builds a complete Query Optimizer v4 index from a clean-room [`Document`].
+    /// Builds a complete Query Optimizer v4 index from a [`Document`].
     pub fn build(doc: &Document, revision: u64) -> Self {
         let mut columns = DocumentColumns::new();
         let mut trie = PrefixTrieIndex::new();

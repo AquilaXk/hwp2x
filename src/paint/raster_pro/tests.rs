@@ -464,7 +464,7 @@ fn decode_bmp_all_depths_rle_bitfields_and_top_down() {
     assert_eq!(img_rle4.pixel(2, 0), Some([200, 100, 50, 255]));
 }
 
-/// Minimal clean-room GIF LZW encoder for test fixture generation.
+/// Minimal GIF LZW encoder for test fixture generation.
 fn encode_gif_lzw_test(indices: &[u8], min_code_size: u8) -> Vec<u8> {
     let clear = 1u16 << min_code_size;
     let eoi = clear + 1;

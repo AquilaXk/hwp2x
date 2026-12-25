@@ -19,7 +19,7 @@
 //!   `OCT2DEC`, `BITAND`, `BITOR`, `BITXOR`, `BITLSHIFT`, `BITRSHIFT`
 //! - **Named-Range Registry ([`NamedRangeMap`]) & Cross-Table Evaluation (`Table1!A1:B5`)**!
 //!
-//! 100% clean-room, zero external math/date crates, and 100% WASM-safe.
+//! Pure-Rust, zero external math/date crates, and 100% WASM-safe.
 
 use crate::document_core::table_calc::{
     FormulaClock, FormulaError, FormulaValue, eval_cell_formula_value_with_clock,

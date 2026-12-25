@@ -1,8 +1,8 @@
-# Clean-Room Specification: Renderer, Layout, Pagination, Equations, Shapes & Paint IR
+# Specification: Renderer, Layout, Pagination, Equations, Shapes & Paint IR
 
 **Target Repository:** `hwp2x` (`AquilaXk/hwp2x`, Apache-2.0)  
 **Scope:** Typesetting (`typeset`), Float Placement (`float_placement`), Table Layout (`table_layout`), Pagination & Page Furniture (`pagination`), Equations & Drawing Shapes (`equation`, `shape`), Paint IR (`paint`), and Output Backends (`svg`, `png`, `pdf`, `html5`).  
-**Clean-Room Rule:** Pure behavioral and functional specification written in original engineering prose, domain schemas, algorithms, and edge-case checklists. No third-party source code, comments, or literal lookup tables are included.
+**Specification Scope:** Pure behavioral and functional specification written in original engineering prose, domain schemas, algorithms, and edge-case checklists. No third-party source code, comments, or literal lookup tables are included.
 
 ---
 

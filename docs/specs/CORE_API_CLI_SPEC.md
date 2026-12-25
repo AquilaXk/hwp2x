@@ -1,7 +1,7 @@
-# Clean-Room Specification: `DocumentCore`, Formula Engine, `hwpctl` & `doclang` DSL, Query/Security/Diff & External Surfaces
+# Specification: `DocumentCore`, Formula Engine, `hwpctl` & `doclang` DSL, Query/Security/Diff & External Surfaces
 
-> **Chinese-Wall Provenance & Scope**  
-> This document is an independent, clean-room functional and behavioral specification for the `hwp2x` CQRS editing core (`DocumentCore`), Table Formula Engine, `hwpctl` action layer, `doclang` declarative DSL, Query Optimizer v3, Validator, Security/Sanitize subsystem, Structural Diff & 3-Way Merge engine, CLI (`hwp2x`), WASM API, TypeScript SDK (`@hwp2x/core` & `@hwp2x/editor`), and MCP Server. Zero source code, lookup tables, or comments from external implementations are reproduced; all contracts are specified purely as behavioral requirements, data schemas, grammars, and edge-case checklists.
+> **Scope & Design Principles**  
+> This document is an independent functional and behavioral specification for the `hwp2x` CQRS editing core (`DocumentCore`), Table Formula Engine, `hwpctl` action layer, `doclang` declarative DSL, Query Optimizer v3, Validator, Security/Sanitize subsystem, Structural Diff & 3-Way Merge engine, CLI (`hwp2x`), WASM API, TypeScript SDK (`@hwp2x/core` & `@hwp2x/editor`), and MCP Server. Zero source code, lookup tables, or comments from external implementations are reproduced; all contracts are specified purely as behavioral requirements, data schemas, grammars, and edge-case checklists.
 
 ---
 
@@ -248,7 +248,7 @@ Exposed via `wasm-bindgen` for zero-backend browser & Node.js execution:
 
 ---
 
-## 6. Clean-Room Gap Matrix (`hwp2x` Baseline vs. Target Spec)
+## 6. Implementation Gap Matrix (`hwp2x` Baseline vs. Target Spec)
 
 | Priority | Subsystem | Baseline `hwp2x` State | Concrete Gaps to Close |
 | :--- | :--- | :--- | :--- |

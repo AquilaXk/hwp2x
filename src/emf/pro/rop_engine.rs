@@ -14,7 +14,7 @@
 //! | bit 1 (`0x02`)  | 0             | 0            | 1          |
 //! | bit 0 (`0x01`)  | 0             | 0            | 0          |
 //!
-//! Clean-room implementation from public `[MS-WMF]` / `[MS-EMF]` ROP3 truth tables.
+//! Pure-Rust implementation from public `[MS-WMF]` / `[MS-EMF]` ROP3 truth tables.
 //! 100% safe Rust and WASM-compatible.
 
 /// `0` — Fill destination with 0 bits (`BLACKNESS`, GDI `0x00000042`).

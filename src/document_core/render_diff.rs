@@ -1,4 +1,4 @@
-//! Clean-room pixel-level visual diff engine for PNG renders.
+//! Pixel-level visual diff engine for PNG renders.
 //!
 //! Compares two PNG images at the RGBA pixel level, computing exact mismatch statistics,
 //! Mean Absolute Error (MAE), Root Mean Squared Error (RMSE), Peak Signal-to-Noise Ratio (PSNR),

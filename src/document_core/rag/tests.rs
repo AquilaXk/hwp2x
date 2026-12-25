@@ -547,7 +547,7 @@ fn citation_grounding_maps_spans_and_rag_chunks_to_exact_visual_boxes_across_pag
     let doc = DocumentBuilder::new()
         .title("Visual Grounding Test")
         .heading(1, "1. Introduction")
-        .paragraph("Clean-room RAG grounding verifies exact visual highlight boxes.")
+        .paragraph("Standalone RAG grounding verifies exact visual highlight boxes.")
         .styled_paragraph(
             "두번째 문단은 한국어 하이라이트 좌표 검증을 수행합니다.",
             ParagraphStyle::new().font_size_pt(10.0),
@@ -582,7 +582,7 @@ fn citation_grounding_maps_spans_and_rag_chunks_to_exact_visual_boxes_across_pag
 
     let p0_chunk = chunks
         .iter()
-        .find(|c| c.raw_text.contains("Clean-room RAG grounding"))
+        .find(|c| c.raw_text.contains("Standalone RAG grounding"))
         .expect("page 0 chunk present");
     let p0_cit = ground_chunk(&table, p0_chunk);
     assert_eq!(p0_cit.chunk_id.as_ref(), Some(&p0_chunk.id));

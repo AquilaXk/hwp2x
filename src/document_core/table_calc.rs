@@ -1,4 +1,4 @@
-//! Clean-room Table Formula Engine (`table_calc`).
+//! Table Formula Engine (`table_calc`).
 //!
 //! Features:
 //! - Recursive-descent parser & evaluator with full operator precedence:

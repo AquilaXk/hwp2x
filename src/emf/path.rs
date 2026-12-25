@@ -1,4 +1,4 @@
-//! Clean-room GDI Path Engine and analytical vector geometry builders
+//! GDI Path Engine and analytical vector geometry builders
 //! (cubic Bezier approximations of ellipses, rounded rectangles, arcs, chords,
 //! pies, angle arcs, cardinal splines, plus flattening and widening).
 

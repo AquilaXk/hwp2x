@@ -1,4 +1,4 @@
-//! Clean-room CRDT/OT real-time collaboration, presence & revision log (Wave 14).
+//! CRDT/OT real-time collaboration, presence & revision log (Wave 14).
 //!
 //! Modularized into:
 //! - [`crdt`]: YATA/RGA sequence & rich-text CRDT (`ReplicaId`, `Clock`, `ItemId`,

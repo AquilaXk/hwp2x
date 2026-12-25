@@ -1,4 +1,4 @@
-//! Clean-room PDF 1.4–1.7 (and 2.0 header-tolerant) object graph, lexer, XRef/XRef-stream,
+//! PDF 1.4–1.7 (and 2.0 header-tolerant) object graph, lexer, XRef/XRef-stream,
 //! `/ObjStm`, decryption integration, and page tree parser (ISO 32000-1 §7.3–§7.7).
 
 use crate::error::{Hwp2xError, Result};

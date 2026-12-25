@@ -1,4 +1,4 @@
-//! Clean-Room Password-Encrypted HWPX (OASIS ODF 1.2 + Hancom AES-CBC) & HWP 5.0
+//! Password-Encrypted HWPX (OASIS ODF 1.2 + Hancom AES-CBC) & HWP 5.0
 //! (`EncryptVersion = 4`, UTF-16LE PBKDF2 + AES-128/256-CBC) Writers.
 //!
 //! 100% deterministic when seeded and WASM-safe (zero `SystemTime::now()` calls).

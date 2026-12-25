@@ -202,14 +202,14 @@ pub fn parse_equation_subtree(subtree: &[RecordRef<'_>]) -> (EquationObject, Ric
 
 /// Parse a `SHAPE_COMPONENT` (`0x4C` = tag 76) record into [`ShapeComponentAttr`].
 ///
-/// Supports both compact clean-room 20-byte `SHAPE_COMPONENT` records and full real Hancom
+/// Supports both compact 20-byte `SHAPE_COMPONENT` records and full real Hancom
 /// `SHAPE_COMPONENT` records (including duplicated top-level `ctrl_id`, signed `current_width`/
 /// `current_height`, flip/rotation, 2×3 affine rendering matrix, border line with arrowheads,
 /// fill brush with alpha bytes, and 16-byte `shadow_info`).
 pub fn parse_shape_component(data: &[u8]) -> (ShapeComponentAttr, bool) {
     let mut sc = ShapeComponentAttr::default();
 
-    // Clean-room compact SHAPE_COMPONENT payload has zeroed [0..8] and RGB/width at [8..20].
+    // Compact SHAPE_COMPONENT payload has zeroed [0..8] and RGB/width at [8..20].
     let is_compact = data.len() <= 20 && read_u32_le(data, 0) == Some(0);
     if is_compact {
         if let Some(col) = read_u32_le(data, 8) {
@@ -1072,7 +1072,7 @@ pub fn parse_curve_record(data: &[u8]) -> CurveShape {
 /// crop rectangle, inner margins, `ImageAttr`, border opacity, and optional picture effects.
 pub fn parse_picture_record(data: &[u8]) -> RichPictureObject {
     let mut pic = RichPictureObject::default();
-    // Compact clean-room picture record fallback (< 73 bytes): bin_data_id at offset 0.
+    // Compact picture record fallback (< 73 bytes): bin_data_id at offset 0.
     if data.len() < 73 {
         pic.bin_data_id = read_u16_le(data, 71)
             .or_else(|| read_u16_le(data, 0))
@@ -1402,7 +1402,7 @@ fn extract_form_property_text(data: &[u8]) -> String {
             return s;
         }
     }
-    // UTF-8 fallback if clean-room/text blob
+    // UTF-8 fallback if plain-text blob
     if let Ok(s) = std::str::from_utf8(data)
         && s.contains('=')
     {

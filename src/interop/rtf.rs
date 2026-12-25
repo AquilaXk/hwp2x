@@ -1,4 +1,4 @@
-//! Bidirectional Clean-Room Korean RTF 1.9 (`\ansicpg949`) Bridge.
+//! Bidirectional Korean RTF 1.9 (`\ansicpg949`) Bridge.
 //!
 //! - [`parse_rtf`]: Full group-stack RTF 1.9 parser supporting `\fonttbl`, `\colortbl`,
 //!   `\info`, `\ansicpg949` CP949 hex escapes (`\'xx\'yy`), signed 16-bit Unicode `\uN` +
@@ -36,7 +36,7 @@ fn hwp_to_twips(u: HwpUnit) -> i32 {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Clean-Room CP949 (KS X 1001 + Unified Hangul Code) Codec
+// CP949 (KS X 1001 + Unified Hangul Code) Codec
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// 11,172-bit mask over `U+AC00..=U+D7A3` marking the 2,350 KS X 1001 Hangul syllables

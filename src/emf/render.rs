@@ -1,5 +1,5 @@
 //! Unified vector/raster output sink (`PaintSink`), structured `MetafileScene` IR,
-//! `PaintOp` emission, and clean-room SVG 1.1 exporter for WMF, EMF, and EMF+.
+//! `PaintOp` emission, and SVG 1.1 exporter for WMF, EMF, and EMF+.
 
 use crate::emf::dib::{DecodedDib, DibPngCache, Rop3MaskPairCompositor};
 use crate::emf::gdi::{

@@ -1251,7 +1251,7 @@ pub fn evaluate_word_break_boundary(
     WordBreakPermission::Forbidden
 }
 
-/// Deterministic, clean-room English/Latin syllable hyphenation point finder for
+/// Deterministic, pure-Rust English/Latin syllable hyphenation point finder for
 /// `LatinBreakPolicy::Hyphenate` (`BreakLatinWord::Hyphenation`).
 ///
 /// Returns sorted 0-based char indices `k` indicating valid hyphen splits `word[..k] + "-" + word[k..]`.

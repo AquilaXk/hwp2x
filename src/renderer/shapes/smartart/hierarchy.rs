@@ -1,4 +1,4 @@
-//! Clean-room Reingold-Tilford O(N) Tidy Tree Layout for Organizational Charts.
+//! Reingold-Tilford O(N) Tidy Tree Layout for Organizational Charts.
 //!
 //! Implements the linear-time Buchheim-Jünger-Leipert (2002) refinement of the Reingold-Tilford
 //! tidy tree algorithm extended with:

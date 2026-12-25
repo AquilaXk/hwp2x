@@ -7,7 +7,7 @@
 //! - ISO 32000-1 §8.6.6.5 `/DeviceN` & PDF 1.6+ `/NChannel` multi-ink color spaces with
 //!   `/Attributes << /Subtype /NChannel /Colorants ... /Process ... /MixingHints ... >>`
 //! - ISO 32000-1 §7.10.3 Type 2 Exponential Interpolation tint-transform functions &
-//!   ISO 32000-1 §7.10.5 Type 4 PostScript Calculator tint-transform compiler + clean-room
+//!   ISO 32000-1 §7.10.5 Type 4 PostScript Calculator tint-transform compiler + pure-Rust
 //!   PostScript Type 4 stack virtual machine ([`PsType4Vm`]) for exact numerical verification
 //! - ISO 15930-7 (PDF/X-4) & ISO 19005 (PDF/A-2b/3b) `/OutputIntents` (`GTS_PDFX`, `GTS_PDFA1`,
 //!   `ISO_PDFE1`) embedding validated ICC v2/v4 `/DestOutputProfile` streams integrated with
@@ -629,7 +629,7 @@ enum PsToken {
     Proc(Vec<PsToken>),
 }
 
-/// Clean-room ISO 32000-1 §7.10.5 PostScript Type 4 Calculator Virtual Machine.
+/// ISO 32000-1 §7.10.5 PostScript Type 4 Calculator Virtual Machine.
 ///
 /// Supports the complete PDF Type 4 operator subset (Table 42):
 /// - Arithmetic: `abs`, `add`, `atan`, `ceiling`, `cos`, `cvi`, `cvr`, `div`, `exp`, `floor`,
@@ -1638,7 +1638,7 @@ impl OutputConditionPreset {
         }
     }
 
-    /// Build the matching clean-room [`IccProfile`] from `raster_2d::color_mgmt::icc_parser`.
+    /// Build the matching [`IccProfile`] from `raster_2d::color_mgmt::icc_parser`.
     pub fn build_builtin_icc_profile(self) -> IccProfile {
         match self {
             Self::SrgbIec61966 => IccProfile::srgb(),
@@ -1656,7 +1656,7 @@ pub struct OutputIntentSpec {
     pub output_condition: String,
     pub registry_name: String,
     pub info: String,
-    /// Optional raw ICC profile bytes; when `None`, the preset's built-in clean-room
+    /// Optional raw ICC profile bytes; when `None`, the preset's built-in
     /// [`IccProfile`] is serialized automatically.
     pub custom_icc_bytes: Option<Vec<u8>>,
     /// Whether to Flate-compress the `/DestOutputProfile` ICC stream.

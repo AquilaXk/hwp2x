@@ -1,6 +1,6 @@
 # `@hwp2x/editor`
 
-3-line embeddable clean-room **HWP / HWPX / HML** web editor component backed by [`hwp2x`](https://github.com/AquilaXk/hwp2x) and [`@hwp2x/core`](https://www.npmjs.com/package/@hwp2x/core), with `hwpctl` action dispatch and typed `postMessage` bridge.
+3-line embeddable **HWP / HWPX / HML** web editor component backed by [`hwp2x`](https://github.com/AquilaXk/hwp2x) and [`@hwp2x/core`](https://www.npmjs.com/package/@hwp2x/core), with `hwpctl` action dispatch and typed `postMessage` bridge.
 
 Licensed under **Apache-2.0**.
 

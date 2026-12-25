@@ -1,6 +1,6 @@
 //! High-Throughput Mail-Merge & Parallel Batch Generator.
 //!
-//! 100% clean-room and 100% WASM-safe (native `std::thread::scope` parallel fan-out with
+//! Pure-Rust and 100% WASM-safe (native `std::thread::scope` parallel fan-out with
 //! automatic single-threaded fallback on `wasm32` targets).
 //!
 //! Capabilities:

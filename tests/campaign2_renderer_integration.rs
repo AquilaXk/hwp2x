@@ -566,7 +566,7 @@ mod section_01_shaping_fonts {
         // Minimal Type2 endchar charstring (`14`)
         let endchar = vec![14u8];
         let spec = SyntheticCffFontSpec {
-            font_name: "CleanRoomSansKR".to_string(),
+            font_name: "Hwp2xSansKR".to_string(),
             units_per_em: 1000,
             ascender: 880,
             descender: -120,
@@ -4171,7 +4171,7 @@ mod section_10_backends {
         assert!(built.pdf_bytes.starts_with(b"%PDF-"));
         assert_eq!(built.page_object_ids.len(), 3);
 
-        // Verify generated PDF parses cleanly with our clean-room PDF parser
+        // Verify generated PDF parses cleanly with our pure-Rust PDF parser
         let parsed = PdfDocument::parse(&built.pdf_bytes, &PdfResourceProfile::standard())
             .expect("parse PdfEnginePro output");
         assert_eq!(parsed.total_page_count(), 3);
@@ -4561,7 +4561,7 @@ mod section_11_real_samples {
             (png_out.surface.width, png_out.surface.height)
         );
 
-        // 3. PDF Pro engine + clean-room parser check
+        // 3. PDF Pro engine + pure-Rust parser check
         let pdf_out = PdfEnginePro::new(PdfEngineConfig::default())
             .build_from_paint_document(&layout.paint_document)
             .expect("pdf render HWPX");

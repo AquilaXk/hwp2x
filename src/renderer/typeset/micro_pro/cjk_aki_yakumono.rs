@@ -1,7 +1,7 @@
 //! JLREQ / KLREQ CJK-Latin Spacing (`aki`) & Punctuation Compression (`약물 압축`)
 //! 18-Class Finite-State Machine.
 //!
-//! Implements a clean-room, publication-grade East Asian mojikumi (문자조판 / 文字組版)
+//! Implements a publication-grade East Asian mojikumi (문자조판 / 文字組版)
 //! engine grounded in W3C JLREQ (Requirements for Japanese Text Layout) and KLREQ
 //! (Requirements for Korean Text Layout), plus Hancom Office classic inter-script
 //! spacing (`auto_space_ea_en` / `auto_space_ea_num`) and fullwidth punctuation

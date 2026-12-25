@@ -1,6 +1,6 @@
 //! Southeast Asian & Indic Orthographic Cluster Segmentation for International Line Wrapping.
 //!
-//! Clean-room implementation following Unicode UAX #29 (`Indic_Conjunct_Break` / GB9c),
+//! Pure-Rust implementation following Unicode UAX #29 (`Indic_Conjunct_Break` / GB9c),
 //! standard Brahmic akshar (orthographic syllable) grammar, and Southeast Asian syllable
 //! structure:
 //! - **Indic scripts** (Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu,

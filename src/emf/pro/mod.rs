@@ -1,8 +1,8 @@
 //! Pro-grade vector & GDI engines for EMF/WMF pipelines (Wave 16):
-//! - [`svg_import`]: Clean-room SVG 1.1 → Paint IR v2 (`SceneLayerTree` + `ResourceArena`) importer.
+//! - [`svg_import`]: SVG 1.1 → Paint IR v2 (`SceneLayerTree` + `ResourceArena`) importer.
 //! - [`rop_engine`]: Complete 256-opcode MS-GDI ternary ROP3 bit-parallel `u64` SWAR engine.
 //! - [`gdi_regions`]: Canonical Y-X scanline-band `GdiRegion` boolean algebra & hit-testing.
-//! - [`eps_subset`]: Clean-room EPS / PostScript vector path & binary DOS EPS importer.
+//! - [`eps_subset`]: EPS / PostScript vector path & binary DOS EPS importer.
 
 pub mod eps_subset;
 pub mod gdi_regions;

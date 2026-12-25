@@ -405,8 +405,7 @@ fn streaming_zip_stored_deflate_chunked_and_deterministic_timestamp() {
         let mut big_payload = Vec::with_capacity(256 * 1024);
         for i in 0..4096u32 {
             big_payload.extend_from_slice(
-                format!("line-{i:04}: clean-room deterministic streaming zip payload!\n")
-                    .as_bytes(),
+                format!("line-{i:04}: deterministic streaming zip payload!\n").as_bytes(),
             );
         }
         let mut entry = zw

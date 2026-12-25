@@ -501,7 +501,7 @@ mod tests {
             doc.sections[0]
                 .paragraphs
                 .push(Paragraph::from_text(format!(
-                    "반복 테스트 문단 #{i}: 클린룸 레이아웃 캐시 성능 검증용 본문 텍스트입니다."
+                    "반복 테스트 문단 #{i}: 레이아웃 캐시 성능 검증용 본문 텍스트입니다."
                 )));
         }
 

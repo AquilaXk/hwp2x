@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 fn build_rich_accessibility_doc() -> Document {
     let mut doc = Document::sample_demo();
     doc.summary.title = "Accessible Standard Report & Spec".to_string();
-    doc.summary.author = "Clean-Room Team".to_string();
+    doc.summary.author = "hwp2x Team".to_string();
     doc.summary.subject = "PDF/A-1b & PDF/UA-1 Conformance Test".to_string();
     doc.summary.keywords = "PDFA, PDFUA, Accessibility".to_string();
 
@@ -74,7 +74,7 @@ fn build_rich_accessibility_doc() -> Document {
                 height: HwpUnit::from_mm(25.0),
                 treat_as_char: true,
                 wrap_mode: TextWrapMode::TopAndBottom,
-                alt_text: "Architecture Diagram of Clean-Room Engine".to_string(),
+                alt_text: "Architecture Diagram of hwp2x Engine".to_string(),
             }),
         )],
         ..Paragraph::default()
@@ -348,7 +348,7 @@ fn test_export_tagged_pdf_full_structure_tree_output_intent_and_mcids() {
     assert!(text.contains("/RowSpan 2"));
     assert!(text.contains("/Scope /Column"));
     assert!(text.contains("/S /Figure"));
-    assert!(text.contains("/Alt (Architecture Diagram of Clean-Room Engine)"));
+    assert!(text.contains("/Alt (Architecture Diagram of hwp2x Engine)"));
     assert!(text.contains("/S /L "));
     assert!(text.contains("/S /LI "));
     assert!(text.contains("/S /Lbl "));

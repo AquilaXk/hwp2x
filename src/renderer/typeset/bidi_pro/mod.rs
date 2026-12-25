@@ -1,7 +1,7 @@
 //! Complete Unicode UAX #9 Bidirectional Algorithm, Paired-Bracket Algorithm (BPA),
 //! Visual↔Logical Caret Mapping, and RTL Layout Mirroring Engine (Wave 19).
 //!
-//! Clean-room, pure-Rust, `wasm32`-safe (`zero unsafe`, zero `std::time`) implementation
+//! Pure-Rust, `wasm32`-safe (`zero unsafe`, zero `std::time`) implementation
 //! of the full Unicode Bidirectional Algorithm (UAX #9) and high-precision document
 //! layout helpers for mixed Korean (Hangul), CJK, Latin, Arabic, Hebrew, Syriac, Thaana,
 //! and N'Ko typesetting.

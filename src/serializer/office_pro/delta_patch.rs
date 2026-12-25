@@ -15,7 +15,7 @@
 //! [N-4..N]   CRC32:             u32 LE (IEEE 802.3 over bytes [0..N-4])
 //! ```
 //!
-//! 100% clean-room, WASM-safe, and byte-deterministic.
+//! Pure-Rust, WASM-safe, and byte-deterministic.
 
 use crate::error::{Hwp2xError, Result};
 use crate::model::{

@@ -4429,7 +4429,7 @@ mod tests {
         );
 
         let opts = PdfRenderOptions {
-            title: Some("Cleanroom PDF 1.7".to_string()),
+            title: Some("hwp2x PDF 1.7".to_string()),
             author: Some("hwp2x".to_string()),
             ..PdfRenderOptions::default()
         };

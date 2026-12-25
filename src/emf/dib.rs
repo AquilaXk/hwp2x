@@ -1,4 +1,4 @@
-//! Clean-room Windows Device-Independent Bitmap (DIB) decoder, PNG encoder/cache,
+//! Windows Device-Independent Bitmap (DIB) decoder, PNG encoder/cache,
 //! and ternary Raster Operation (`ROP3`) mask-pair compositor.
 //!
 //! Supports `BITMAPCOREHEADER` (12B), `BITMAPINFOHEADER` (40B), `BITMAPV4HEADER` (108B),

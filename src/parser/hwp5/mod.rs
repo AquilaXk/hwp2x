@@ -346,7 +346,7 @@ pub fn parse_hwp5_lossless_with_password(
 }
 
 /// Resolve password stream cipher from either `EncryptVersion = 4` verifier block
-/// (`/EncryptionInfo` or `FileHeader[48..]`) or clean-room PBKDF2-SHA256 `FileHeader[44..80]`.
+/// (`/EncryptionInfo` or `FileHeader[48..]`) or compact PBKDF2-SHA256 `FileHeader[44..80]`.
 fn resolve_password_cipher(
     comp: &mut CfbBackend<'_>,
     header_bytes: &[u8],
@@ -370,7 +370,7 @@ fn resolve_password_cipher(
         ));
     }
 
-    // Legacy / clean-room FileHeader [44..80] PBKDF2-SHA256 AES-128-CBC parameters.
+    // Legacy / compact FileHeader [44..80] PBKDF2-SHA256 AES-128-CBC parameters.
     let (iterations, salt, iv) = extract_hwp5_password_params(header_bytes)?;
     let key = crypto::derive_password_key_sha256(password, &salt, iterations);
     Ok(crypto::Hwp5StreamCipher::Aes128Cbc { key, iv })

@@ -1,6 +1,6 @@
 //! Structured Rich-Text & Table Operational Transform (`ot`).
 //!
-//! Clean-room Jupiter / Ellis-Gibbs Operational Transformation over paragraphs,
+//! Jupiter / Ellis-Gibbs Operational Transformation over paragraphs,
 //! character formatting, and tables with full **TP1 convergence**:
 //!
 //! `apply(apply(doc, a), b') == apply(apply(doc, b), a')`
@@ -121,7 +121,7 @@ impl OtDocument {
         Self::default()
     }
 
-    /// Constructs an [`OtDocument`] from a clean-room [`Document`].
+    /// Constructs an [`OtDocument`] from a [`Document`].
     pub fn from_document(doc: &Document) -> Self {
         let mut out = Self {
             title: doc.summary.title.clone(),
@@ -178,7 +178,7 @@ impl OtDocument {
         Self::from_document(core.document())
     }
 
-    /// Materializes this [`OtDocument`] back into a clean-room [`Document`].
+    /// Materializes this [`OtDocument`] back into a [`Document`].
     pub fn to_document(&self) -> Document {
         let mut doc = Document::new_blank();
         doc.summary.title = self.title.clone();

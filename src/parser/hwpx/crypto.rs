@@ -1,4 +1,4 @@
-//! Clean-room OASIS ODF 1.2 / HWPX `META-INF/manifest.xml` encryption descriptor parser,
+//! OASIS ODF 1.2 / HWPX `META-INF/manifest.xml` encryption descriptor parser,
 //! PBKDF2-HMAC-SHA1/SHA256 key derivation, and AES-128/256-CBC entry encryptor/decryptor.
 
 use crate::error::{Hwp2xError, Result};

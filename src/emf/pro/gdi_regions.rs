@@ -9,7 +9,7 @@
 //! Because the representation is strictly canonical, structural equality (`PartialEq`/`Eq`) is
 //! exact set equality in $\mathbb{Z}^2$.
 //!
-//! Clean-room implementation from public MS-GDI Region specifications. 100% safe Rust & WASM-safe.
+//! Pure-Rust implementation from public MS-GDI Region specifications. 100% safe Rust & WASM-safe.
 
 use crate::paint::{ClipShape, FillRule, VectorPath};
 use crate::units::RectPx;

@@ -86,7 +86,7 @@ struct JsonRpcResponse {
     error: Option<Value>,
 }
 
-/// Stateful MCP server exposing 57 unified clean-room tools (single-shot, PDF import,
+/// Stateful MCP server exposing 57 unified tools (single-shot, PDF import,
 /// DocLang/OTSL, HTML5/Markdown/EPUB3, cross-office DOCX/ODT/RTF/LaTeX, HQL & Corpus BM25F,
 /// AI/RAG chunking, split-run TemplateEngine, Auto-Fix, Forensics Pro, Korean Linter,
 /// AST diff/3-way merge/canonicalizer, multi-syntax equation conversion, sandboxed HwpScript VM,
@@ -3128,7 +3128,7 @@ mod tests {
 
         let core = DocumentBuilder::new()
             .title("MCP PDF Import")
-            .paragraph("Clean-room MCP PDF roundtrip content.")
+            .paragraph("Pure-Rust MCP PDF roundtrip content.")
             .build_core();
         let tree0 = core.build_page_layer_tree(0).unwrap();
         let pdf_bytes = pdf::render_pdf_bytes_with_options(&[tree0], false);

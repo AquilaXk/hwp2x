@@ -100,7 +100,7 @@ impl ParameterSet {
 }
 
 /// Complete catalog of 100+ `hwpctl`-compatible actions matching Hancom Web Editor API
-/// plus extended clean-room document automation actions.
+/// plus extended document automation actions.
 pub const SUPPORTED_HWPCTL_ACTIONS: &[&str] = &[
     // Caret & Navigation (16)
     "MoveDocBegin",

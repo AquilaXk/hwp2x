@@ -1,4 +1,4 @@
-//! Clean-Room W3C Exclusive XML Canonicalization 1.0 (`Exc-C14N 1.0`).
+//! W3C Exclusive XML Canonicalization 1.0 (`Exc-C14N 1.0`).
 //!
 //! Implements the W3C Exclusive XML Canonicalization specification
 //! (`http://www.w3.org/2001/10/xml-exc-c14n#` and

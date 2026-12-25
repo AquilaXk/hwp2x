@@ -1,7 +1,7 @@
-//! Clean-Room EPS / PostScript Vector Path Importer (`eps_subset`).
+//! EPS / PostScript Vector Path Importer (`eps_subset`).
 //!
 //! Parses binary DOS EPS headers (`0xC5D0D3C6`), Adobe DSC `%%BoundingBox:` and
-//! `%%HiResBoundingBox:` comments, and a clean-room subset of PostScript path, graphics-state,
+//! `%%HiResBoundingBox:` comments, and a subset of PostScript path, graphics-state,
 //! color, and affine-transform operators directly into Paint IR v2 [`SceneLayerTree`].
 //!
 //! Supported PostScript operators:
@@ -15,7 +15,7 @@
 //! - Basic stack/procedure helpers: `pop`, `dup`, `exch`, `clear`, `neg`, `add`, `sub`, `mul`,
 //!   `div`, `def`, `bind`, `showpage`
 //!
-//! Clean-room implementation from public Adobe PostScript Language Reference Manual (PLRM) &
+//! Pure-Rust implementation from public Adobe PostScript Language Reference Manual (PLRM) &
 //! EPSF 3.0 specifications. 100% safe Rust and WASM-compatible.
 
 use crate::error::{Hwp2xError, Result};

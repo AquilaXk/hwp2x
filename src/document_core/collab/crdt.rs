@@ -1,4 +1,4 @@
-//! Clean-room YATA/RGA Sequence & Rich-Text CRDT (`crdt`).
+//! YATA/RGA Sequence & Rich-Text CRDT (`crdt`).
 //!
 //! Implements a deterministic, WASM-safe Yet Another Transformation Approach (YATA)
 //! sequence CRDT with:
@@ -466,7 +466,7 @@ pub struct FormattedSpan {
     pub format: ResolvedFormat,
 }
 
-/// Clean-room YATA/RGA rich-text sequence CRDT.
+/// YATA/RGA rich-text sequence CRDT.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CrdtText {
     pub replica_id: ReplicaId,
@@ -1658,7 +1658,7 @@ impl CrdtDocument {
         self.next_clock = self.state_vector().get(new_replica).0;
     }
 
-    /// Bridges an existing clean-room [`Document`] into a [`CrdtDocument`].
+    /// Bridges an existing [`Document`] into a [`CrdtDocument`].
     pub fn from_document(doc: &Document, replica_id: ReplicaId) -> Self {
         let mut crdt = Self::new(replica_id);
         crdt.title = doc.summary.title.clone();
@@ -1735,7 +1735,7 @@ impl CrdtDocument {
         Self::from_document(core.document(), replica_id)
     }
 
-    /// Materializes this [`CrdtDocument`] back into a clean-room [`Document`].
+    /// Materializes this [`CrdtDocument`] back into a [`Document`].
     pub fn to_document(&self) -> Document {
         let mut doc = Document::new_blank();
         doc.summary.title = self.title.clone();

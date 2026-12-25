@@ -1,6 +1,6 @@
 //! Streaming ZIP/CFB writers, compact H2AST binary snapshot, bit-exact record builder & bundler (Wave 15).
 //!
-//! 100% clean-room, WASM-safe, and byte-deterministic (zero `SystemTime::now()` calls).
+//! Pure-Rust, WASM-safe, and byte-deterministic (zero `SystemTime::now()` calls).
 //!
 //! Modularized into:
 //! - [`ast_codec`]: Ultra-compact `H2AST` binary AST snapshot codec (LEB128 varints,

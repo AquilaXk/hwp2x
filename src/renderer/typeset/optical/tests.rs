@@ -276,7 +276,7 @@ fn hz_shrinks_slightly_overfull_line_with_negative_discrete_steps() {
 
 #[test]
 fn hz_apply_to_clusters_mutates_ratio_and_advance_in_place() {
-    let mut clusters: Vec<ShapedCluster> = "Clean room typography"
+    let mut clusters: Vec<ShapedCluster> = "Optical kerning typography"
         .chars()
         .map(|ch| make_cluster(ch, if ch == ' ' { 4.0 } else { 9.0 }, 14.0))
         .collect();

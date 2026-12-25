@@ -331,7 +331,7 @@ fn build_icc_srgb_curv_tag() -> Vec<u8> {
 /// `XYZ `, `acsp` signature, D50-adapted primaries, 256-point sRGB TRC, and MD5 Profile ID).
 pub fn build_srgb_icc_v2_profile() -> Vec<u8> {
     let desc_data = build_icc_text_description_tag("sRGB IEC61966-2.1");
-    let cprt_data = build_icc_text_tag("Public Domain - hwp2x clean-room sRGB ICC v2");
+    let cprt_data = build_icc_text_tag("Public Domain - hwp2x sRGB ICC v2");
     // Media white point (D65) & D50-adapted IEC 61966-2.1 Bradford primaries
     let wtpt_data = build_icc_xyz_tag(0.95045, 1.00000, 1.08905);
     let rxyz_data = build_icc_xyz_tag(0.43607, 0.22249, 0.01392);
@@ -577,7 +577,7 @@ pub struct StructTreeEmission {
     pub elem_count: usize,
 }
 
-/// Clean-room builder for PDF Logical Structure Trees (`/StructTreeRoot`, `/ParentTree`,
+/// Builder for PDF Logical Structure Trees (`/StructTreeRoot`, `/ParentTree`,
 /// `/RoleMap`, `/StructElem`, and Marked Content `BDC`/`EMC` helpers).
 #[derive(Debug, Clone)]
 pub struct StructTreeBuilder {
@@ -1029,7 +1029,7 @@ impl TaggedPageBuf {
     }
 }
 
-/// Export a clean-room [`Document`] to a deterministic, tagged PDF/A-1b & PDF/UA-1 byte stream
+/// Export a [`Document`] to a deterministic, tagged PDF/A-1b & PDF/UA-1 byte stream
 /// containing an uncompressed XMP metadata packet, embedded IEC 61966-2.1 sRGB ICC v2 `/OutputIntents`,
 /// complete `/StructTreeRoot` + `/ParentTree` + `/RoleMap` + `/StructElem` hierarchy, and
 /// `/<Tag> << /MCID N >> BDC ... EMC` marked content streams.

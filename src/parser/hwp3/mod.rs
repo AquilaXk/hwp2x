@@ -1,4 +1,4 @@
-//! Clean-room Hancom HWP 3.x (V3.00) binary document parser.
+//! Hancom HWP 3.x (V3.00) binary document parser.
 //!
 //! Modularized into:
 //! - [`hanja_table`]: 4,888-entry KS X 1001 / KSC 5601 Hanja lookup & reverse encoder (`0x4000..=0x5317`).
@@ -45,7 +45,7 @@ pub const HWP3_SIGNATURE: &[u8; 30] = b"HWP Document File V3.00 \x1A\x01\x02\x03
 const MAX_HWP3_BODY_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_HWP3_INFLATE_RATIO: u64 = 256;
 
-/// Clean-room parser for legacy Hancom HWP 3.x binary documents.
+/// Parser for legacy Hancom HWP 3.x binary documents.
 pub fn parse_hwp3(bytes: &[u8]) -> Result<Document> {
     parse_hwp3_with_password(bytes, None)
 }
@@ -232,7 +232,7 @@ pub fn parse_hwp3_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
     })
 }
 
-/// Build a valid clean-room HWP 3.00 binary for testing & legacy interop.
+/// Build a valid HWP 3.00 binary for testing & legacy interop.
 pub fn encode_hwp3_minimal(
     title: &str,
     author: &str,
@@ -242,7 +242,7 @@ pub fn encode_hwp3_minimal(
     encode_hwp3_with_page_setup(title, author, paragraphs, None, compress)
 }
 
-/// Build a clean-room HWP 3.00 binary with optional explicit page margins & orientation in the 128-byte DocInfo.
+/// Build an HWP 3.00 binary with optional explicit page margins & orientation in the 128-byte DocInfo.
 pub fn encode_hwp3_with_page_setup(
     title: &str,
     author: &str,

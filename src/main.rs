@@ -48,7 +48,7 @@ use std::time::Instant;
 #[command(
     name = "hwp2x",
     version,
-    about = "Clean-room Rust HWP 5.0 / HWP 3.x / HWPX / HML / PDF document engine, layout/pagination engine, SVG/PNG/PDF renderer, visual diff tool, validator, CLI, and MCP server"
+    about = "Pure-Rust HWP 5.0 / HWP 3.x / HWPX / HML / PDF document engine, layout/pagination engine, SVG/PNG/PDF renderer, visual diff tool, validator, CLI, and MCP server"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -303,7 +303,7 @@ enum Commands {
         #[arg(short = 'o', long)]
         output: PathBuf,
     },
-    /// Generate a rich clean-room sample document (.hwp / .hwpx / .hml) for immediate testing.
+    /// Generate a rich sample document (.hwp / .hwpx / .hml) for immediate testing.
     InitSample {
         #[arg(short = 'o', long)]
         output: PathBuf,
@@ -449,7 +449,7 @@ fn run() -> hwp2x::Result<()> {
             let caps = json!({
                 "name": "hwp2x",
                 "version": env!("CARGO_PKG_VERSION"),
-                "cleanRoom": true,
+                "pureRust": true,
                 "formats": {
                     "read": ["hwp5", "hwp5-distribution", "hwp3", "hwpx", "hml", "pdf", "doclang"],
                     "write": [
@@ -1661,7 +1661,7 @@ fn run() -> hwp2x::Result<()> {
         Commands::InitSample { output } => {
             let core = DocumentCore::new(Document::sample_demo());
             save_core_to_path(&core, &output.to_string_lossy())?;
-            println!("Created clean-room sample document at {}", output.display());
+            println!("Created sample document at {}", output.display());
         }
         Commands::Hql {
             file,

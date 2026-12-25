@@ -1,5 +1,5 @@
 //! Cost-based Query Optimizer v3 and revision-tracked inverted/bitmap/spatial index
-//! for clean-room HWP documents.
+//! for HWP documents.
 //!
 //! Provides:
 //! - [`DocumentIndex`]: revision-tracked UTF-8/Hangul trigram inverted index (with `BitSet`
@@ -7,7 +7,7 @@
 //!   style-attribute inverted bitmap index ([`StyleIndex`]), structural [`BitSet`] masks
 //!   (`has_table`, `in_table`, `has_equation`, `has_footnote`, `has_picture`, `by_control`),
 //!   contiguous `section_ranges`, and optional layout-backed [`SpatialIndex`].
-//! - [`BoundedRegex`]: clean-room Thompson NFA regex engine (guaranteed `O(N * M)` time,
+//! - [`BoundedRegex`]: pure-Rust Thompson NFA regex engine (guaranteed `O(N * M)` time,
 //!   immune to catastrophic backtracking / ReDoS) with literal-anchor extraction for
 //!   trigram pre-filtering.
 //! - [`QueryExpr`] (aliased as [`QueryPredicate`]): composable boolean query AST supporting
@@ -246,7 +246,7 @@ impl Iterator for BitSetOnesIter<'_> {
 impl std::iter::FusedIterator for BitSetOnesIter<'_> {}
 
 // ============================================================================
-// 2. Clean-Room Bounded Thompson NFA Regex Engine (ReDoS-Immune)
+// 2. Bounded Thompson NFA Regex Engine (ReDoS-Immune)
 // ============================================================================
 
 /// Error returned when compiling an invalid or overly complex regex pattern.
@@ -983,7 +983,7 @@ fn extract_regex_anchors(ast: &RegexAst) -> AnchorSummary {
     }
 }
 
-/// Clean-room Thompson NFA bounded regular expression engine.
+/// Thompson NFA bounded regular expression engine.
 ///
 /// Guarantees `O(N * M)` linear execution time in text length `N` and state count `M`,
 /// eliminating catastrophic exponential backtracking (ReDoS). Automatically extracts
@@ -5947,7 +5947,7 @@ mod tests {
         let doc = DocumentBuilder::new()
             .paragraph("대한민국 공공기관 예산 보고서 2026년")
             .paragraph("행정안전부 표준 공문서 지침")
-            .paragraph("Cleanroom Rust HWP engine benchmark")
+            .paragraph("Standalone Rust HWP engine benchmark")
             .build();
         let idx = DocumentIndex::build(&doc, 1);
 
@@ -5965,7 +5965,7 @@ mod tests {
             AccessStrategy::TrigramIndexScan { .. }
         ));
 
-        let res_en = planner.run_query(&QueryExpr::TextContains("Cleanroom".to_string()));
+        let res_en = planner.run_query(&QueryExpr::TextContains("Standalone".to_string()));
         assert_eq!(res_en.hits.len(), 1);
         assert!(res_en.hits[0].snippet.contains("benchmark"));
     }

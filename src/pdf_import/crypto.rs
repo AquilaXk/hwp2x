@@ -1,4 +1,4 @@
-//! Clean-room PDF Standard Security Handler (ISO 32000-1 §7.6 & ISO 32000-2 §7.6.4).
+//! PDF Standard Security Handler (ISO 32000-1 §7.6 & ISO 32000-2 §7.6.4).
 //!
 //! Implements Revisions R2–R4 (MD5 + RC4 / AES-128-CBC) and R5–R6
 //! (SHA-256/384/512 + Algorithm 2.A/2.B + AES-256-CBC) with user and owner password

@@ -1,4 +1,4 @@
-//! Clean-Room AutoCAD ASCII DXF to Paint IR v2 Importer (`dxf_import`).
+//! AutoCAD ASCII DXF to Paint IR v2 Importer (`dxf_import`).
 //!
 //! Parses AutoCAD ASCII DXF sections directly into Paint IR v2 [`SceneLayerTree`]:
 //! - `HEADER`: `$EXTMIN`, `$EXTMAX`, `$LTSCALE`, `$CLAYER`, `$INSUNITS`
@@ -11,7 +11,7 @@
 //!   `SPLINE` (exact Cox-de Boor / De Boor B-spline & NURBS rational evaluation), `SOLID`/`3DFACE`,
 //!   `HATCH` (solid & pattern boundary loops), `TEXT`, and `MTEXT` (formatting-code stripping)
 //!
-//! Clean-room implementation from public AutoCAD DXF Reference specifications.
+//! Pure-Rust implementation from public AutoCAD DXF Reference specifications.
 //! 100% safe Rust (zero `unsafe`, zero `std::time`) and WASM-compatible.
 
 use crate::error::{Hwp2xError, Result};

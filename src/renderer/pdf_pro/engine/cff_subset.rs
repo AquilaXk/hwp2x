@@ -1836,7 +1836,7 @@ pub fn emit_cff_font_objects(
 }
 
 // ============================================================================
-// Clean-Room Synthetic OpenType CFF (`OTTO`) Builder (for Testing & Synthesis)
+// Synthetic OpenType CFF (`OTTO`) Builder (for Testing & Synthesis)
 // ============================================================================
 
 /// Glyph specification used by [`build_synthetic_otf_cff`] to synthesize valid `OTTO` CFF fonts.

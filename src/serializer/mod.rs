@@ -1,4 +1,4 @@
-//! Clean-Room Multi-Format Document Serializers (`HWP 5.0`, `HWPX`, `HML 2.x`, `HWP 3.x`, `HTML5`, `Markdown`).
+//! Multi-Format Document Serializers (`HWP 5.0`, `HWPX`, `HML 2.x`, `HWP 3.x`, `HTML5`, `Markdown`).
 //!
 //! 100% deterministic and WASM-safe (zero `SystemTime::now()` calls across all serializers).
 

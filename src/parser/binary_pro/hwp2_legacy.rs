@@ -1,4 +1,4 @@
-//! Clean-room Legacy HWP 2.x (`V2.00` / `V2.10`) & HWP 1.5x KSSM / Johab Importer.
+//! Legacy HWP 2.x (`V2.00` / `V2.10`) & HWP 1.5x KSSM / Johab Importer.
 //!
 //! Decodes 1990s Hancom HWP binary archives (`HWP Document File V2.10`, `V2.00`, `V1.5x`)
 //! into the canonical [`crate::model::Document`] IR so historical Korean archives migrate
@@ -12,7 +12,7 @@
 //! - Dual body decoder: 16-bit LE `hnchar` stream (V2.00/V2.10) & mixed 8-bit ASCII / 16-bit BE
 //!   KSSM Johab stream (V1.5x DOS)
 //! - Legacy special-code filtering (`0x0000..=0x001F`), tab & page-break preservation
-//! - Clean-room HWP 2.x & 1.5x binary encoders for testing and round-trip verification
+//! - HWP 2.x & 1.5x binary encoders for testing and round-trip verification
 //!
 //! 100% safe Rust, WASM-compatible.
 
@@ -670,10 +670,10 @@ fn decode_kssm_mixed_body(body: &[u8], stats: &mut Hwp2ParseStats) -> Vec<Paragr
 }
 
 // ---------------------------------------------------------------------------
-// Clean-Room Legacy HWP 2.x / 1.5x Binary Encoders (for tests & archival tools)
+// Legacy HWP 2.x / 1.5x Binary Encoders (for tests & archival tools)
 // ---------------------------------------------------------------------------
 
-/// Build a clean-room legacy HWP 2.00 or 2.10 binary with 128-byte DocInfo, 1008-byte Summary,
+/// Build a legacy HWP 2.00 or 2.10 binary with 128-byte DocInfo, 1008-byte Summary,
 /// KSSM/Johab `hnchar` paragraphs, optional page breaks (by 0-based paragraph index), and optional deflate compression.
 pub fn encode_hwp2_legacy(
     version: Hwp2Version,
@@ -732,7 +732,7 @@ pub fn encode_hwp2_legacy(
     Ok(out)
 }
 
-/// Build a clean-room legacy HWP 1.5x binary using mixed 8-bit ASCII + 16-bit BE KSSM Johab bytes.
+/// Build a legacy HWP 1.5x binary using mixed 8-bit ASCII + 16-bit BE KSSM Johab bytes.
 pub fn encode_hwp15_kssm(
     patch: u8,
     title: &str,

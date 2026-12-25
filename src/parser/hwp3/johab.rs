@@ -1,4 +1,4 @@
-//! Clean-room HWP 3.x `hnchar` (16-bit) & KSSM Johab character codec.
+//! HWP 3.x `hnchar` (16-bit) & KSSM Johab character codec.
 //!
 //! Covers:
 //! - ASCII (`0x0020..=0x007E`) and HWP 3.x extended 1-byte punctuation (`0x0080..=0x00FF`)

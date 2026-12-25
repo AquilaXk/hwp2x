@@ -1,7 +1,7 @@
 //! Rich Find/Replace, Korean Typography/Josa/Number NLP, High-Throughput Mail-Merge &
 //! Extended 120+ Spreadsheet Formula Engine (`src/document_core/editing/`).
 //!
-//! Modularized clean-room Wave 14 editing & NLP subsystem (100% WASM-safe):
+//! Modularized Wave 14 editing & NLP subsystem (100% WASM-safe):
 //! - [`find_replace`]: Split-run, style-aware, Hangul Choseong & linear-time capture-group
 //!   [`BoundedRegex`] Find/Replace engine with single-Undo atomic transaction replacement.
 //! - [`korean_nlp`]: Batchim-aware Korean Josa (`조사`) auto-inflector (Hangul, `ㄹ`-batchim

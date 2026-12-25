@@ -32,7 +32,7 @@ fn sample_png_bytes() -> Vec<u8> {
 /// hyperlinks, footnotes, headers/footers, and equations.
 fn build_rich_interop_document() -> Document {
     let mut doc = Document::new_blank();
-    doc.summary.title = "클린룸 상호운용성 보고서".to_string();
+    doc.summary.title = "상호운용성 보고서".to_string();
     doc.summary.author = "홍길동".to_string();
     doc.summary.subject = "DOCX/ODT/RTF/EPUB/LaTeX 검증".to_string();
     doc.summary.keywords = "hwp2x, interop, 한글".to_string();
@@ -148,7 +148,7 @@ fn build_rich_interop_document() -> Document {
         InlineControl::Footnote(Box::new(FootnoteObject {
             number: 1,
             is_endnote: false,
-            paragraphs: vec![Paragraph::from_text("각주 설명: 클린룸 표준 사양 준수")],
+            paragraphs: vec![Paragraph::from_text("각주 설명: 표준 사양 준수")],
         })),
     ));
     sec.paragraphs.push(rich_p);
@@ -285,7 +285,7 @@ fn docx_roundtrip_and_determinism() {
 
     // Parse back into Document IR
     let parsed = parse_docx(&bytes1).expect("parse_docx");
-    assert_eq!(parsed.summary.title, "클린룸 상호운용성 보고서");
+    assert_eq!(parsed.summary.title, "상호운용성 보고서");
     assert_eq!(parsed.summary.author, "홍길동");
     assert_eq!(parsed.sections.len(), 1);
     let sec = &parsed.sections[0];
@@ -363,7 +363,7 @@ fn docx_roundtrip_and_determinism() {
         matches!(
             &r.control,
             Some(InlineControl::Footnote(f))
-                if f.paragraphs.iter().any(|fp| fp.plain_text().contains("클린룸 표준 사양"))
+                if f.paragraphs.iter().any(|fp| fp.plain_text().contains("표준 사양"))
         )
     });
     assert!(has_footnote, "Footnote should round-trip through DOCX");
@@ -445,7 +445,7 @@ fn odt_roundtrip_and_determinism() {
 
     // Parse back into Document IR
     let parsed = parse_odt(&bytes1).expect("parse_odt");
-    assert_eq!(parsed.summary.title, "클린룸 상호운용성 보고서");
+    assert_eq!(parsed.summary.title, "상호운용성 보고서");
     assert_eq!(parsed.summary.author, "홍길동");
     let sec = &parsed.sections[0];
 
@@ -519,7 +519,7 @@ fn odt_roundtrip_and_determinism() {
         matches!(
             &r.control,
             Some(InlineControl::Footnote(f))
-                if f.paragraphs.iter().any(|fp| fp.plain_text().contains("클린룸 표준 사양"))
+                if f.paragraphs.iter().any(|fp| fp.plain_text().contains("표준 사양"))
         )
     });
     assert!(has_note, "Footnote should round-trip through ODT");
@@ -592,7 +592,7 @@ fn rtf_korean_roundtrip_and_determinism() {
     assert!(rtf_str.contains("\\pngblip"));
 
     let parsed = parse_rtf(&bytes1).expect("parse_rtf");
-    assert_eq!(parsed.summary.title, "클린룸 상호운용성 보고서");
+    assert_eq!(parsed.summary.title, "상호운용성 보고서");
     assert_eq!(parsed.summary.author, "홍길동");
 
     let sec = &parsed.sections[0];
@@ -654,7 +654,7 @@ fn rtf_korean_roundtrip_and_determinism() {
         matches!(
             &r.control,
             Some(InlineControl::Footnote(f))
-                if f.paragraphs.iter().any(|fp| fp.plain_text().contains("클린룸 표준 사양"))
+                if f.paragraphs.iter().any(|fp| fp.plain_text().contains("표준 사양"))
         )
     });
     assert!(has_note, "Footnote should round-trip through RTF");
@@ -710,7 +710,7 @@ fn epub3_structure_xhtml_svg_and_determinism() {
     assert!(opf.contains("version=\"3.0\""));
     assert!(opf.contains("properties=\"nav\""));
     assert!(opf.contains("properties=\"svg\""));
-    assert!(opf.contains("클린룸 상호운용성 보고서"));
+    assert!(opf.contains("상호운용성 보고서"));
 
     for entry in [
         "META-INF/container.xml",
@@ -785,7 +785,7 @@ fn latex_document_and_equation_syntax_and_determinism() {
     assert!(tex1.contains("\\subsection{1.1 서론 및 특징}"));
     assert!(tex1.contains("\\textbf{\\textit{\\sout{\\uline{강조된 한글 뷁}}}}"));
     assert!(tex1.contains("\\href{https://example.org/hwp2x}{공식 사이트}"));
-    assert!(tex1.contains("\\footnote{각주 설명: 클린룸 표준 사양 준수}"));
+    assert!(tex1.contains("\\footnote{각주 설명: 표준 사양 준수}"));
     assert!(tex1.contains("\\begin{itemize}"));
     assert!(tex1.contains("\\begin{enumerate}"));
     assert!(tex1.contains("\\multicolumn{2}{l}"));

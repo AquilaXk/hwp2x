@@ -694,7 +694,7 @@ fn test_json_roundtrip_on_lossless_form_objects_and_radio_groups() {
 
     // Import updated payload switching radio group to "bank" and selecting multi-list items
     let updated_json = r#"{
-        "company": "클린룸주식회사",
+        "company": "러스트문서주식회사",
         "agree": true,
         "payment": "bank",
         "tags": ["A", "C"],
@@ -709,7 +709,7 @@ fn test_json_roundtrip_on_lossless_form_objects_and_radio_groups() {
     let rt_after = FormRuntime::from_lossless(&lossless);
     assert_eq!(
         rt_after.get_text_value("company").as_deref(),
-        Some("클린룸주식회사")
+        Some("러스트문서주식회사")
     );
     assert_eq!(
         rt_after.get_value("agree"),

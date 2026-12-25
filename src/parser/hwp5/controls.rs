@@ -358,7 +358,7 @@ pub fn parse_cold_ctrl(data: &[u8]) -> ColDef {
     let mut off = 8usize;
     if !same_width && count > 1 {
         // Two HWP 5.0 wire formats exist for unequal columns:
-        // (a) `count` x u16 widths (old/clean-room compact)
+        // (a) `count` x u16 widths (legacy compact)
         // (b) `count` x (width_weight: u16, gap_weight: u16) summing to 32768 (proportional pairs)
         let pair_bytes = usize::from(count) * 4;
         let single_bytes = usize::from(count) * 2;

@@ -2936,7 +2936,7 @@ fn c2_20_rag_visual_citation_grounding_deep_links_and_coalescing() {
     let doc = DocumentBuilder::new()
         .title("Citation Grounding")
         .heading(1, "1. Page One")
-        .paragraph("Clean-room RAG grounding maps spans to exact boxes.")
+        .paragraph("Standalone RAG grounding maps spans to exact boxes.")
         .page_break()
         .heading(1, "2. Page Two")
         .paragraph("Second page clause for multi-page citation grounding.")
@@ -5135,7 +5135,7 @@ fn c2_43_rag_cross_module_hwpx_roundtrip_to_outline_chunk_and_ground() {
     use hwp2x::serializer::serialize_hwpx;
 
     let doc = DocumentBuilder::new()
-        .title("클린룸 RAG 파이프라인")
+        .title("순수 Rust RAG 파이프라인")
         .paragraph("제1장 시스템 개요")
         .paragraph("제1조 목적")
         .paragraph("본 엔진은 HWPX 파싱 후 RAG 청킹과 시각적 근거 좌표를 제공합니다.")
@@ -5241,7 +5241,7 @@ fn c2_45_serializer_archive_pro_lz4_hc_xml_norm_and_bmp_slack() {
     let mut xml = String::new();
     for i in 0..80 {
         xml.push_str(&format!(
-            "<hp:p id=\"{i}\" paraPrIDRef=\"0\"><hp:run charPrIDRef=\"0\"><hp:t>반복 문단 {i}: 클린룸 아카이브 테스트</hp:t></hp:run></hp:p>\n"
+            "<hp:p id=\"{i}\" paraPrIDRef=\"0\"><hp:run charPrIDRef=\"0\"><hp:t>반복 문단 {i}: 아카이브 테스트</hp:t></hp:run></hp:p>\n"
         ));
     }
     let fast = lz4_compress_block_fast(xml.as_bytes(), 1);
@@ -5516,7 +5516,7 @@ fn c2_48_cross_domain_end_to_end_template_script_autofix_seal_forensics_corpus()
     // 1. Author template via HwpDoc DX builder & bind variables
     let mut doc = HwpDoc::builder()
         .title("2026 {{dept}} 통합 검증 보고서")
-        .author("클린룸팀")
+        .author("hwp2x팀")
         .heading(1, "제1장 요약")
         .paragraph("담당 부서: {{dept}} / 상태: PENDING")
         .table_from_rows(["항목", "금액"], [["개발", "300"], ["합계", "=SUM(ABOVE)"]])

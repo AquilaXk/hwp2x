@@ -1,4 +1,4 @@
-//! Clean-room Unified Document Intermediate Representation (`model`).
+//! Unified Document Intermediate Representation (`model`).
 //!
 //! Modularized into:
 //! - [`docinfo`]: 7-script `FaceName`/`FontFace`, `PanoseInfo`, `SubstFont`, rich `CharShape`/`ParaShape`,
@@ -50,7 +50,7 @@ use crate::units::{ColorRef, HwpUnit};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// Unified clean-room Document Intermediate Representation (IR).
+/// Unified Document Intermediate Representation (IR).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Document {
     pub format: DocumentFormat,
@@ -87,7 +87,7 @@ impl Document {
     /// equations, headers/footers, and multi-paragraph layout.
     pub fn sample_demo() -> Self {
         let mut doc = Self::new_blank();
-        doc.summary.title = "hwp2x Clean-Room 데모 문서".to_string();
+        doc.summary.title = "hwp2x 데모 문서".to_string();
         doc.summary.author = "hwp2x".to_string();
 
         let title_cs = doc.doc_info.push_char_shape(CharShape {
@@ -112,9 +112,7 @@ impl Document {
         sec.headers.push(HeaderFooter {
             is_footer: false,
             target: ApplyPageTarget::Both,
-            paragraphs: vec![Paragraph::from_text(
-                "hwp2x Clean-Room — 기밀 아님 / 테스트 문서",
-            )],
+            paragraphs: vec![Paragraph::from_text("hwp2x — 기밀 아님 / 테스트 문서")],
         });
         sec.footers.push(HeaderFooter {
             is_footer: true,
@@ -160,7 +158,7 @@ impl Document {
         sec.paragraphs.push(Paragraph::styled_text(
             body_ps,
             0,
-            "본 문서는 클린룸 Rust 엔진으로 생성된 HWP 5.0 / HWPX / HML 호환 문서이며, 표 수식 계산, 수식 조판, 페이지 분할 및 SVG/PDF 렌더링을 검증합니다.",
+            "본 문서는 순수 Rust 엔진으로 생성된 HWP 5.0 / HWPX / HML 호환 문서이며, 표 수식 계산, 수식 조판, 페이지 분할 및 SVG/PDF 렌더링을 검증합니다.",
         ));
 
         let content_w = sec.page_def.content_width();

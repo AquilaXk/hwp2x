@@ -1476,7 +1476,7 @@ impl XorShift64 {
     }
 }
 
-/// Clean-room 5x7 bitmap mask used by `DotPatternKind::VoidTextMask`.
+/// 5x7 bitmap mask used by `DotPatternKind::VoidTextMask`.
 struct BitmapMask {
     width: usize,
     height: usize,

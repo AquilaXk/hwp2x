@@ -5,7 +5,7 @@
 <h1 align="center">hwp2x</h1>
 
 <p align="center">
-  순수 Rust &amp; WebAssembly로 구현한 고성능 클린룸 HWP 5.0 / HWP 3.x / HWPX / HML / PDF 문서 엔진.
+  순수 Rust &amp; WebAssembly로 구현한 고성능 HWP 5.0 / HWP 3.x / HWPX / HML / PDF 문서 엔진.
 </p>
 
 <p align="center">
@@ -28,7 +28,7 @@
 
 ## 주요 특징
 
-- **100% 클린룸 순수 Rust & WebAssembly (코어 `unsafe` 0건).** 공개 파일 포맷 표준(한컴 HWP 5.0 / 3.00, KS X 6101 / OWPML HWPX, HWPML 2.91, ISO 32000-1/2 PDF, PDF/A-2b/3b, PDF/UA-1, PDF/X-4, OASIS ODF 1.2 암호화, MS-WMF/EMF/EMF+, ECMA-376 OOXML DrawingML, OpenType GSUB/GPOS/USE/MATH, UAX #9/#14/#24/#29/#50/#51, W3C EPUB 3.3, WCAG 2.1)만을 바탕으로 독립 설계·구현했습니다. 네이티브와 `wasm32-unknown-unknown`을 모두 지원하며, 결정론적 WASM 안전 MS-CFB v3 라이터(`CleanCfbWriter`)와 포렌식 CFB 조각 모음기를 내장합니다.
+- **100% 순수 Rust & WebAssembly (코어 `unsafe` 0건).** 공개 파일 포맷 표준(한컴 HWP 5.0 / 3.00, KS X 6101 / OWPML HWPX, HWPML 2.91, ISO 32000-1/2 PDF, PDF/A-2b/3b, PDF/UA-1, PDF/X-4, OASIS ODF 1.2 암호화, MS-WMF/EMF/EMF+, ECMA-376 OOXML DrawingML, OpenType GSUB/GPOS/USE/MATH, UAX #9/#14/#24/#29/#50/#51, W3C EPUB 3.3, WCAG 2.1)만을 바탕으로 독립 설계·구현했습니다. 네이티브와 `wasm32-unknown-unknown`을 모두 지원하며, 결정론적 WASM 안전 MS-CFB v3 라이터(`CleanCfbWriter`)와 포렌식 CFB 조각 모음기를 내장합니다.
 - **무손실 포맷·암호화·포렌식 및 이기종 포맷 상호운용성 전면 지원.** HWP 5.0(`DocInfoSeal`/`UnknownPreservation`, `ViewText` AES-128-ECB, PBKDF2 + AES-128/256-CBC, 정밀 패처, CFB 슬랙/폴리글랏 포렌식 및 디프래그), HWPX(OASIS ODF 1.2 AES-128/256-CBC, `masterpage*.xml`, `Chart/*.xml`, 재현 가능 ZIP), HML(XXE/DTD/제어문자 손실 방지 사전 검사 및 `<BINDATASTORAGE>`), 레거시 HWP 3.x(128B DocInfo, KSSM 조합형 한글/KSC 5601 한자, 32종 제어문자)의 읽기·쓰기를 지원합니다. 순수 Rust PDF 1.4–1.7 임포트(`Flate`+PNG/TIFF, `LZW`, `ASCII85`, `RunLength`, `/XRef`/`/ObjStm`, `Editable`/`Fidelity`) 및 **DOCX / ODT / RTF / XeLaTeX / EPUB 3.3** 상호운용 내보내기를 제공합니다.
 - **심층 한컴 조판, OpenType 셰이핑, 9개 렌더링/내보내기 백엔드 및 12-plane Paint IR v2.** 순수 Rust OpenType GSUB/GPOS/USE/인도계/아랍어/옛한글/MATH 셰이퍼, 가변 폰트(`gvar`/`COLR`/`sbix`/WOFF/WOFF2), Knuth-Plass 및 DP 페이지네이션, Active-Set QP 표 솔버, STR R-Tree 2D 부동 배치, 한컴 마이크로 타이포그래피(`aki`/`yakumono`, 광학 돌출, 금칙처리, 세로쓰기 `tategaki` + `tate-chu-yoko`, 덧말 Ruby, UAX #9 BiDi), 한컴 수식 v6.0 ↔ LaTeX / MathML / OMML / Typst / AsciiMath / SymPy, 80+ 프리셋 도형, WordArt-24/3D, SmartArt/Sugiyama DAG/BPMN, MS-WMF/EMF/EMF+, **18+ OOXML/OLE 및 3D·통계 차트 패밀리**를 구현했습니다. **9개 렌더링/내보내기 백엔드**를 구동합니다: SVG 2.0 중복제거, 타일 병렬 PNG / WebP-VP8L(`tiny-skia` + 256단계 AA + 16비트 HDR 컴포지터), 결정론적 PDF/A-UA-X4(TrueType/CFF CIDFontType2 서브세팅, `/Outlines`, `/OCG`, `/Annots`, 임포지션/타일링, 프리플라이트), HTML5 / EPUB 3.3, **`H2GPU1` WebGPU/WebGL2 바이너리 와이어**, Markdown, JSON, PlainText, DOCX/ODT/RTF/XeLaTeX 상호운용.
 - **Query Optimizer v4 및 샤딩 코퍼스 검색.** Zero-copy `RecordCursor`, SWAR UTF-16LE 스캐닝, 리비전 키 기반 O(1) `LayoutCache`(**49,900×** 가속), **Query Optimizer v4**(Roaring BitSet, RadixTrie/초성 색인, W-TinyLFU 캐시, 선언형 **HQL**, Myers/BK-tree 퍼지 검색, ReDoS 안전 정규식, 구문/근접 BM25, `EXPLAIN`), **Sharded BM25F Block-Max WAND** 다중 문서 코퍼스 검색을 제공합니다.
@@ -46,7 +46,7 @@
 | **WMF / EMF / EMF+ / SVG / 차트** | 지원 | — | 지원 | 45+ WMF 옵코드, EMF/EMF+ 변환·경로·클립·그라데이션·알파, SVG 1.1/DXF 임포트; 18+ OOXML/OLE 및 3D·통계 차트 패밀리 |
 | **SVG 2.0 / PNG / WebP-VP8L** | — | 지원 | 지원 | 중복 제거 SVG 2.0(`--debug-overlay`, `--text-as-paths`), 타일 병렬 `tiny-skia` PNG / WebP-VP8L, 지각 기반 `diff-visual` (SSIM/MS-SSIM/CIEDE2000) |
 | **HTML5 / EPUB 3.3 / H2GPU1** | — | 지원 | 지원 | 고정·시맨틱 HTML5, W3C EPUB 3.3 OCF + MathML, 제로카피 `H2GPU1` WebGPU/WebGL2 및 Canvas2D 와이어 스트림 |
-| **DOCX / ODT / RTF / XeLaTeX** | — | 지원 | — | 표·수식·`kotex`를 지원하는 클린룸 상호운용 내보내기(`interop-export` / MCP `hwp_export_{docx,odt,rtf,latex}`) |
+| **DOCX / ODT / RTF / XeLaTeX** | — | 지원 | — | 표·수식·`kotex`를 지원하는 상호운용 내보내기(`interop-export` / MCP `hwp_export_{docx,odt,rtf,latex}`) |
 | **Markdown / `doclang` / OTSL / RAG / JSON / Text** | `doclang` | 지원 | — | 구조화 Markdown, `doclang` DSL, OTSL 표, 계층형 RAG JSONL, Document IR, Paint IR v2, PlainText |
 
 ## 빠른 시작
@@ -141,7 +141,7 @@ use hwp2x::DocumentBuilder;
 let core = DocumentBuilder::new()
     .title("분기 보고서")
     .heading(1, "요약")
-    .paragraph("클린룸 HWP 5.0 / HWPX 문서 엔진.")
+    .paragraph("순수 Rust HWP 5.0 / HWPX 문서 엔진.")
     .table_from_rows(["항목", "금액"], [["합계", "1000"]])
     .build_core();
 
@@ -158,7 +158,7 @@ assert_eq!(hits.hits.len(), 1);
 | `hwp2x info <file>` / `inspect <file>` / `capabilities` | 메타데이터, 고속 구조·BinData·검증 JSON 요약, 전체 엔진 기능 매니페스트 출력 |
 | `hwp2x convert <in> -o <out>` / `import-pdf` | HWP 5.0/3.x/HWPX/HML 무손실 검사 변환 및 순수 Rust PDF 1.4–1.7 임포트 (`editable`\|`fidelity`) |
 | `hwp2x export-svg` / `export-png` / `export-pdf` / `epub` | 중복 제거 SVG 2.0, 타일 병렬 PNG, 결정론적 PDF/A-UA-X4, W3C EPUB 3.3 내보내기 |
-| `hwp2x interop-export <in> --format <fmt>` | `docx`, `odt`, `rtf`, `latex` (`kotex`), `epub` 클린룸 상호운용 내보내기 |
+| `hwp2x interop-export <in> --format <fmt>` | `docx`, `odt`, `rtf`, `latex` (`kotex`), `epub` 상호운용 내보내기 |
 | `hwp2x hql` / `query` / `explain-query` / `corpus-search` | 선언형 HQL, Query Optimizer v4(Roaring/RadixTrie/W-TinyLFU), `EXPLAIN`, Sharded BM25F Block-Max WAND 코퍼스 검색 |
 | `hwp2x rag` / `template` / `script` / `doclang` | 레이아웃 인지 RAG JSONL 청킹, 분리 런 안전 템플릿 치환, 샌드박스 `HwpScript` VM, `doclang`/OTSL |
 | `hwp2x render-diff` / `diff-visual` / `diff-ast` / `merge` | 정확 픽셀 디프, 지각 기반 SSIM/MS-SSIM/GMSD/CIEDE2000 히트맵, Patience+Myers AST 디프(`.h2mp`), 3-way 병합 |
@@ -245,7 +245,7 @@ Wave 22 (`215fe1c`, `--release`, 96 DPI 시각 오라클, 픽셀 불일치 임�
 | `src/model/` | **23,691** | 34,644 | 21 | 무손실 Document IR(`LosslessDocument`, `DocInfoSeal`, `UnknownPreservation`, 18종 테두리, 표·도형·구역·양식 개체) |
 | `src/ooxml_chart/` | **21,194** | 28,853 | 22 | 18+ OOXML/OLE, 3D 및 통계 차트 패밀리, Wilkinson 눈금, 회귀/추세선, 테마/HSL 변환, XML 패처 |
 | `src/emf/` | **20,126** | 25,807 | 23 | MS-WMF(45+ 옵코드), MS-EMF, EMF+ GDI 벡터 엔진, SVG 1.1/DXF/EPS/PDF 벡터 코덱 및 256 ROP3 블릿 |
-| `src/interop/` | **10,051** | 11,863 | 7 | 클린룸 DOCX, ODT, RTF, XeLaTeX(`kotex`), EPUB 3.3 상호운용 내보내기 |
+| `src/interop/` | **10,051** | 11,863 | 7 | 순수 Rust DOCX, ODT, RTF, XeLaTeX(`kotex`), EPUB 3.3 상호운용 내보내기 |
 | `src/pdf_import/` | **8,214** | 10,465 | 8 | 순수 Rust PDF 1.4–1.7 파서(`Flate`/PNG/TIFF, `LZW`, `ASCII85`, `RunLength`, `XRef`/`ObjStm`), 인터프리터 및 재구성기 |
 | `src/validator/` | **7,207** | 9,670 | 11 | 구조, KS X 6101 스키마, 공문서(`public-official`), WCAG 2.1 접근성(`accessibility`), 자동 수정 및 SARIF 진단 |
 | `src/dx/` | **5,392** | 7,066 | 6 | 고수준 DX 파사드, 분리 런 안전 템플릿 엔진, 빌더 및 진단 헬퍼 |
@@ -259,11 +259,9 @@ Wave 22 (`215fe1c`, `--release`, 96 DPI 시각 오라클, 픽셀 불일치 임�
 
 ## 문서
 
-- [docs/CLEANROOM_SPEC.md](docs/CLEANROOM_SPEC.md) — 클린룸 설계 원칙 및 서브시스템 기능 매트릭스
 - [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — Wave 22 시각적 픽셀 디프 오라클 표, 211개 코퍼스 및 릴리스 벤치마크
-- [docs/CLEANROOM_AUDIT.md](docs/CLEANROOM_AUDIT.md) — 클린룸 출처 검증, 모듈별 LOC 집계, 의존성 감사 및 릴리스 승인
 - [CHANGELOG.md](CHANGELOG.md) — 변경 이력 (`0.3.0` 캠페인 1–2 Wave 1–22)
-- [CONTRIBUTING.md](CONTRIBUTING.md) — 클린룸 기여 규칙 및 로컬 CI 검증 체크리스트
+- [CONTRIBUTING.md](CONTRIBUTING.md) — 기여 규칙 및 로컬 CI 검증 체크리스트
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant 2.1 커뮤니티 행동 강령
 - [SECURITY.md](SECURITY.md) — 보안 모델 및 취약점 비공개 제보 안내
 - [THIRD_PARTY.md](THIRD_PARTY.md) — 서드파티 Rust 및 TypeScript 의존성 라이선스 고지

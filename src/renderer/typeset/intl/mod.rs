@@ -12,7 +12,7 @@
 //!   syllable composer covering all 125 Old Choseong, 95 Old Jungseong, 137 Old Jongseong,
 //!   Bangjeom tone marks (`〮`/`〯`), 6-way bounding-box composition, and Hancom PUA
 //!   (`U+E0BC..=U+F8F7`) lossless round-trip mapping.
-//! - [`hyphenation`]: Clean-room Liang Pattern Hyphenation Engine packed in a compact
+//! - [`hyphenation`]: Liang Pattern Hyphenation Engine packed in a compact
 //!   flat trie (`Hyphenator`) with built-in English/Latin core patterns,
 //!   `left_hyphen_min = 2`, `right_hyphen_min = 3`, soft-hyphen (`U+00AD`) override,
 //!   and custom exception dictionary.

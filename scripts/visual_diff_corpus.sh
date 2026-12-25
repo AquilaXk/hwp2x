@@ -133,8 +133,8 @@ if os.path.isdir(corpus):
             for stem, mm, ssim, mae in over:
                 print(f"  [OVER] {stem:<48} mismatch={mm:6.3f}%  SSIM={ssim:.4f}  MAE={mae:.3f}")
 
-# 3. Clean-Room Self Round-Trip Parity (HWP5 <-> HWPX and PDF -> HWPX)
-print("\n--- [3/3] Clean-Room Self Round-Trip Visual Parity ---")
+# 3. Self Round-Trip Parity (HWP5 <-> HWPX and PDF -> HWPX)
+print("\n--- [3/3] Self Round-Trip Visual Parity ---")
 sample_hwp = os.path.join(out_dir, "sample.hwp")
 sample_hwpx = os.path.join(out_dir, "sample.hwpx")
 sample_pdf = os.path.join(out_dir, "sample.pdf")

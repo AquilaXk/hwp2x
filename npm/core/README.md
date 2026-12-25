@@ -1,6 +1,6 @@
 # `@hwp2x/core`
 
-Clean-room Rust + WebAssembly SDK for **HWP 5.0**, **HWP 3.x**, **HWPX (KS X 6101 / OWPML)**, **HML (HWPML 2.91)**, **PDF**, and **EPUB 3.3** document parsing, editing, layout, multi-plane rendering, HQL querying, RAG chunking, Korean linting, and binary forensics.
+Pure-Rust + WebAssembly SDK for **HWP 5.0**, **HWP 3.x**, **HWPX (KS X 6101 / OWPML)**, **HML (HWPML 2.91)**, **PDF**, and **EPUB 3.3** document parsing, editing, layout, multi-plane rendering, HQL querying, RAG chunking, Korean linting, and binary forensics.
 
 Part of [`hwp2x`](https://github.com/AquilaXk/hwp2x) — licensed under **Apache-2.0**.
 

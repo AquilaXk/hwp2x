@@ -10,7 +10,7 @@
 //! - Per-stream Shannon entropy (0.0..=8.0 bits/byte) & encrypted/compressed payload classification
 //! - Per-stream and container slack space metadata extraction
 //!
-//! 100% clean-room, safe Rust, WASM-compatible.
+//! Pure safe Rust, WASM-compatible.
 
 use crate::error::{Hwp2xError, Result};
 use crate::parser::binary_pro::bit_reader::utf16le_to_utf8_fast;
@@ -650,7 +650,7 @@ fn collect_slack(allocated: &[u8], declared_size: u64) -> StreamSlackMetadata {
     }
 }
 
-/// Perform full clean-room MS-CFB forensic inspection on raw OLE2 container bytes.
+/// Perform full MS-CFB forensic inspection on raw OLE2 container bytes.
 pub fn inspect_cfb(bytes: &[u8]) -> Result<CfbForensicReport> {
     if bytes.len() < 512 {
         return Err(Hwp2xError::InvalidFormat(format!(
@@ -1350,7 +1350,7 @@ pub fn inspect_cfb(bytes: &[u8]) -> Result<CfbForensicReport> {
 }
 
 /// Extract the raw bytes of a named stream (e.g. `"/\x05HwpSummaryInformation"` or `"FileHeader"`)
-/// directly using the clean-room MS-CFB reader.
+/// directly using the MS-CFB reader.
 pub fn extract_cfb_stream(bytes: &[u8], stream_path: &str) -> Result<Vec<u8>> {
     let report = inspect_cfb(bytes)?;
     let target = report.stream(stream_path).ok_or_else(|| {

@@ -1,4 +1,4 @@
-//! Clean-Room HWP 3.x (`V3.00`) Binary Serializer.
+//! HWP 3.x (`V3.00`) Binary Serializer.
 //!
 //! Emits a valid HWP 3.00 file:
 //! 1. 30-byte magic signature (`HWP Document File V3.00 \x1A\x01\x02\x03\x04\x05`)

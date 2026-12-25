@@ -1,4 +1,4 @@
-//! Clean-room PDF 1.4–1.7 content stream interpreter (ISO 32000-1 §8–§9).
+//! PDF 1.4–1.7 content stream interpreter (ISO 32000-1 §8–§9).
 //!
 //! Tracks the complete graphics state stack (`q`/`Q`, `cm`, `gs`, stroke/fill color spaces
 //! & colors, line width/cap/join/dash, clipping paths), full text state (`BT`/`ET`, `Tf`,

@@ -1,4 +1,4 @@
-//! Clean-Room Lossless HWP 5.0 Binary Serializer (`FileHeader`, `DocInfo`, `BodyText`/`ViewText`,
+//! Lossless HWP 5.0 Binary Serializer (`FileHeader`, `DocInfo`, `BodyText`/`ViewText`,
 //! `\x05HwpSummaryInformation`, `PrvText`, `PrvImage`, `BinData`, and Hancom contract streams).
 //!
 //! 100% deterministic and WASM-safe (zero `SystemTime::now()` calls).

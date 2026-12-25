@@ -1,4 +1,4 @@
-//! Bidirectional Clean-Room DOCX (ECMA-376 WordprocessingML) Bridge.
+//! Bidirectional DOCX (ECMA-376 WordprocessingML) Bridge.
 //!
 //! - [`parse_docx`]: Parses `[Content_Types].xml`, `docProps/core.xml`,
 //!   `word/_rels/document.xml.rels`, `word/styles.xml`, `word/numbering.xml`,
@@ -2215,7 +2215,7 @@ fn build_section_from_sect_pr(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// DOCX Exporter (Clean-Room ECMA-376 Package Writer)
+// DOCX Exporter (ECMA-376 Package Writer)
 // ─────────────────────────────────────────────────────────────────────────────
 
 struct DocxExportState<'a> {

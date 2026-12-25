@@ -1,6 +1,6 @@
 //! RTL Document, Table, Paragraph, Tab Stop, List Hang-Indent & Digit Shaping Mirroring Engine.
 //!
-//! Provides both standalone layout-geometry mirroring and direct clean-room adapters for
+//! Provides both standalone layout-geometry mirroring and direct adapters for
 //! `crate::model` document primitives (`Table`, `BorderFill`, `RichBorderFill`, `TableZone`,
 //! `ParaShape`, `RichTabDef`, `Margins`, `Alignment`, `TabAlign`):
 //! - **RTL Table Mirroring**: Reverses visual column order while preserving `col_span` and

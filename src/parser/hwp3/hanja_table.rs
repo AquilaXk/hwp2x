@@ -1,4 +1,4 @@
-//! Clean-room KS X 1001 (KSC 5601) Hanja lookup table for HWP 3.x `hnchar` (`0x4000..=0x5317`).
+//! KS X 1001 (KSC 5601) Hanja lookup table for HWP 3.x `hnchar` (`0x4000..=0x5317`).
 //!
 //! Covers all 4,888 Hanja characters in KS X 1001 rows `0xCA..=0xFD`, cols `0xA1..=0xFE`.
 

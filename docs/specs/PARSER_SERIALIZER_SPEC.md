@@ -1,7 +1,7 @@
-# Clean-Room Specification: Document IR, Parsers & Lossless Serializers
+# Specification: Document IR, Parsers & Lossless Serializers
 
-> **Chinese-Wall Provenance & Scope**  
-> This document is an independent, clean-room functional and behavioral specification for the `hwp2x` Document Intermediate Representation (`model`), multi-format parsers (`HWP 5.0`, `HWPX / KS X 6101`, `HWP 3.x`, `HML / HWPML 2.x`, `PDF 1.4–1.7`), and lossless round-trip serializers. It contains zero copied source code, lookup arrays, or comments from external implementations; all requirements are stated purely as architectural contracts, data schemas, binary/XML format rules, and edge-case checklists.
+> **Scope & Design Principles**  
+> This document is an independent functional and behavioral specification for the `hwp2x` Document Intermediate Representation (`model`), multi-format parsers (`HWP 5.0`, `HWPX / KS X 6101`, `HWP 3.x`, `HML / HWPML 2.x`, `PDF 1.4–1.7`), and lossless round-trip serializers. It contains zero copied source code, lookup arrays, or comments from external implementations; all requirements are stated purely as architectural contracts, data schemas, binary/XML format rules, and edge-case checklists.
 
 ---
 
@@ -376,7 +376,7 @@ Filters may be chained as a single name or an ordered array with matching `/Deco
 
 ---
 
-## 7. Clean-Room Gap Matrix (`hwp2x` Baseline vs. Target Spec)
+## 7. Implementation Gap Matrix (`hwp2x` Baseline vs. Target Spec)
 
 | Priority | Subsystem | Baseline `hwp2x` State | Concrete Gaps to Close |
 | :--- | :--- | :--- | :--- |

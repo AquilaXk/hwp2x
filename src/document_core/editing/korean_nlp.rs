@@ -1,6 +1,6 @@
 //! Korean Typography, Batchim-Aware Josa Auto-Inflector & Number-to-Hangul/Hanja Engine.
 //!
-//! 100% clean-room, zero external NLP crates, and 100% WASM-safe.
+//! Pure-Rust, zero external NLP crates, and 100% WASM-safe.
 //!
 //! Capabilities:
 //! - **Batchim-Aware Korean Josa (`조사`) Selector**: [`attach_josa`], [`select_josa`],

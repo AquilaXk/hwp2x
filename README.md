@@ -5,7 +5,7 @@
 <h1 align="center">hwp2x</h1>
 
 <p align="center">
-  Clean-room, high-performance HWP 5.0 / HWP 3.x / HWPX / HML / PDF document engine in pure Rust &amp; WebAssembly.
+  High-performance HWP 5.0 / HWP 3.x / HWPX / HML / PDF document engine in pure Rust &amp; WebAssembly.
 </p>
 
 <p align="center">
@@ -28,7 +28,7 @@
 
 ## Highlights
 
-- **100% clean-room pure Rust & WebAssembly (zero `unsafe` in core).** Independently engineered from public file-format specifications (Hancom HWP 5.0 / 3.00, KS X 6101 / OWPML HWPX, HWPML 2.91, ISO 32000-1/2 PDF, PDF/A-2b/3b, PDF/UA-1, PDF/X-4, OASIS ODF 1.2 encryption, MS-WMF/EMF/EMF+, ECMA-376 OOXML DrawingML, OpenType GSUB/GPOS/USE/MATH, UAX #9/#14/#24/#29/#50/#51, W3C EPUB 3.3, WCAG 2.1). Compiles natively and to `wasm32-unknown-unknown` with a deterministic WASM-safe MS-CFB v3 writer (`CleanCfbWriter`) and forensic CFB defragmenter.
+- **100% pure Rust & WebAssembly (zero `unsafe` in core).** Independently engineered from public file-format specifications (Hancom HWP 5.0 / 3.00, KS X 6101 / OWPML HWPX, HWPML 2.91, ISO 32000-1/2 PDF, PDF/A-2b/3b, PDF/UA-1, PDF/X-4, OASIS ODF 1.2 encryption, MS-WMF/EMF/EMF+, ECMA-376 OOXML DrawingML, OpenType GSUB/GPOS/USE/MATH, UAX #9/#14/#24/#29/#50/#51, W3C EPUB 3.3, WCAG 2.1). Compiles natively and to `wasm32-unknown-unknown` with a deterministic WASM-safe MS-CFB v3 writer (`CleanCfbWriter`) and forensic CFB defragmenter.
 - **Full lossless format, crypto, forensics & interop coverage.** Lossless read/write for HWP 5.0 (`DocInfoSeal` / `UnknownPreservation`, `ViewText` AES-128-ECB, PBKDF2 + AES-128/256-CBC, surgical patchers, CFB slack/polyglot forensics & defrag), HWPX (OASIS ODF 1.2 AES-128/256-CBC, `masterpage*.xml`, `Chart/*.xml`, reproducible ZIP), HML (XXE/DTD/control-char preflight + `<BINDATASTORAGE>`), and legacy HWP 3.x (128B DocInfo, KSSM Johab Hangul & KSC 5601 Hanja, 32 controls). Pure-Rust PDF 1.4–1.7 import (`Flate`+PNG/TIFF, `LZW`, `ASCII85`, `RunLength`, `/XRef`/`/ObjStm`, `Editable` & `Fidelity` modes) plus **DOCX / ODT / RTF / XeLaTeX / EPUB 3.3** interoperability export.
 - **Deep Hancom typesetting, OpenType shaping, 9 rendering/export backends & 12-plane Paint IR v2.** Pure-Rust OpenType GSUB/GPOS/USE/Indic/Arabic/Old Hangul/MATH shaper, variable fonts (`gvar`/`COLR`/`sbix`/WOFF/WOFF2), Knuth-Plass & DP pagination, Active-Set QP table solver, STR R-Tree 2D float placement, Hancom micro-typography (`aki`/`yakumono`, optical protrusion, Kinsoku, `tategaki` + `tate-chu-yoko`, Ruby/Dutmal, UAX #9 BiDi), Hancom Equation Script v6.0 ↔ LaTeX / MathML / OMML / Typst / AsciiMath / SymPy, 80+ preset shapes, WordArt-24/3D, SmartArt/Sugiyama DAG/BPMN, MS-WMF/EMF/EMF+, and **18+ OOXML/OLE & 3D/statistical chart families**. Drives **9 rendering/export backends**: SVG 2.0 dedup, tile-parallel PNG / WebP-VP8L (`tiny-skia` + 256-level AA + 16-bit HDR compositor), deterministic PDF/A-UA-X4 (TrueType/CFF CIDFontType2 subsetting, `/Outlines`, `/OCG`, `/Annots`, imposition/tiling, preflight), HTML5 / EPUB 3.3, **`H2GPU1` WebGPU/WebGL2 wire stream**, Markdown, JSON, PlainText, and DOCX/ODT/RTF/XeLaTeX interop.
 - **Query Optimizer v4 & federated corpus search.** Zero-copy `RecordCursor`, SWAR UTF-16LE scanning, revision-keyed O(1) `LayoutCache` (**49,900×** speedup), **Query Optimizer v4** (Roaring BitSet, RadixTrie/Choseong Hangul index, W-TinyLFU cache, declarative **HQL**, Myers/BK-tree fuzzy search, ReDoS-safe bounded regex, phrase/proximity BM25, `EXPLAIN`), and **Sharded BM25F Block-Max WAND** multi-document corpus search.
@@ -46,7 +46,7 @@
 | **WMF / EMF / EMF+ / SVG / Charts** | Yes | — | Yes | 45+ WMF opcodes, EMF/EMF+ transforms/paths/clip/gradients/alpha, SVG 1.1/DXF import; 18+ OOXML/OLE & 3D/stat chart families |
 | **SVG 2.0 / PNG / WebP-VP8L** | — | Yes | Yes | Deduplicated SVG 2.0 (`--debug-overlay`, `--text-as-paths`), tile-parallel `tiny-skia` PNG / WebP-VP8L, perceptual `diff-visual` (SSIM/MS-SSIM/CIEDE2000) |
 | **HTML5 / EPUB 3.3 / H2GPU1** | — | Yes | Yes | Fixed & Semantic HTML5, W3C EPUB 3.3 OCF + MathML, zero-copy `H2GPU1` WebGPU/WebGL2 & Canvas2D wire stream |
-| **DOCX / ODT / RTF / XeLaTeX** | — | Yes | — | Clean-room interoperability export (`interop-export` / MCP `hwp_export_{docx,odt,rtf,latex}`) with tables, equations & `kotex` |
+| **DOCX / ODT / RTF / XeLaTeX** | — | Yes | — | Interoperability export (`interop-export` / MCP `hwp_export_{docx,odt,rtf,latex}`) with tables, equations & `kotex` |
 | **Markdown / `doclang` / OTSL / RAG / JSON / Text** | `doclang` | Yes | — | Structured Markdown, `doclang` DSL, OTSL tables, hierarchical RAG JSONL, Document IR, Paint IR v2, PlainText |
 
 ## Quick start
@@ -141,7 +141,7 @@ use hwp2x::DocumentBuilder;
 let core = DocumentBuilder::new()
     .title("Quarterly Report")
     .heading(1, "Summary")
-    .paragraph("Clean-room HWP 5.0 / HWPX document engine.")
+    .paragraph("Rust-native HWP 5.0 / HWPX document engine.")
     .table_from_rows(["Item", "Amount"], [["Total", "1000"]])
     .build_core();
 
@@ -158,7 +158,7 @@ Key CLI subcommands (**42 total**):
 | `hwp2x info <file>` / `inspect <file>` / `capabilities` | Metadata, structural + BinData + validation JSON report, or full engine capability manifest |
 | `hwp2x convert <in> -o <out>` / `import-pdf` | Loss-checked conversion across HWP 5.0/3.x/HWPX/HML and pure-Rust PDF 1.4–1.7 import (`editable`\|`fidelity`) |
 | `hwp2x export-svg` / `export-png` / `export-pdf` / `epub` | Deduplicated SVG 2.0, tile-parallel PNG, deterministic PDF/A-UA-X4, and W3C EPUB 3.3 export |
-| `hwp2x interop-export <in> --format <fmt>` | Clean-room export to `docx`, `odt`, `rtf`, `latex` (`kotex`), or `epub` |
+| `hwp2x interop-export <in> --format <fmt>` | Interoperability export to `docx`, `odt`, `rtf`, `latex` (`kotex`), or `epub` |
 | `hwp2x hql` / `query` / `explain-query` / `corpus-search` | Declarative HQL, Query Optimizer v4 (Roaring/RadixTrie/W-TinyLFU), `EXPLAIN`, and Sharded BM25F Block-Max WAND corpus search |
 | `hwp2x rag` / `template` / `script` / `doclang` | Layout-aware RAG JSONL chunking, split-run-safe template filling, sandboxed `HwpScript` VM, and `doclang`/OTSL |
 | `hwp2x render-diff` / `diff-visual` / `diff-ast` / `merge` | Exact pixel diff, perceptual SSIM/MS-SSIM/GMSD/CIEDE2000 heatmap, Patience+Myers AST diff (`.h2mp`), and 3-way merge |
@@ -230,7 +230,7 @@ Steady-state micro-benchmarks (`hwp2x bench --iterations 100 biz_plan.hwp` — 3
 
 ## Architecture
 
-`hwp2x` separates binary/XML format codecs, a lossless unified Document IR, a transactional CQRS & WYSIWYG core (`DocumentCore`), pure-Rust OpenType shaping & Hancom pagination, and a 12-plane **Paint IR v2** (`PaintDocument` / `LayerNode` / `PaintCommand` + `PageLayerTree` v1 compatibility) powering all 9 rendering and export backends. Across Campaigns 1–2 (Waves 1–22), the clean-room codebase reached **607,441 pure core production LOC** (**921,172 total `.rs` LOC** across **750 `.rs` files**) with zero `unsafe` in core and full `wasm32` safety.
+`hwp2x` separates binary/XML format codecs, a lossless unified Document IR, a transactional CQRS & WYSIWYG core (`DocumentCore`), pure-Rust OpenType shaping & Hancom pagination, and a 12-plane **Paint IR v2** (`PaintDocument` / `LayerNode` / `PaintCommand` + `PageLayerTree` v1 compatibility) powering all 9 rendering and export backends. Across Campaigns 1–2 (Waves 1–22), the pure-Rust codebase reached **607,441 pure core production LOC** (**921,172 total `.rs` LOC** across **750 `.rs` files**) with zero `unsafe` in core and full `wasm32` safety.
 
 <details>
 <summary>Module-by-module architecture &amp; repository layout (750 Rust files, 607,441 pure core prod LOC)</summary>
@@ -245,7 +245,7 @@ Steady-state micro-benchmarks (`hwp2x bench --iterations 100 biz_plan.hwp` — 3
 | `src/model/` | **23,691** | 34,644 | 21 | Lossless Document IR (`LosslessDocument`, `DocInfoSeal`, `UnknownPreservation`, 18 borders, rich tables/shapes/sections/forms) |
 | `src/ooxml_chart/` | **21,194** | 28,853 | 22 | 18+ OOXML/OLE, 3D & statistical chart families, Wilkinson ticks, regression/trendlines, theme/HSL transforms, XML patcher |
 | `src/emf/` | **20,126** | 25,807 | 23 | MS-WMF (45+ opcodes), MS-EMF, EMF+ GDI vector engine, SVG 1.1/DXF/EPS/PDF-vector codecs & 256 ROP3 blits |
-| `src/interop/` | **10,051** | 11,863 | 7 | Clean-room DOCX, ODT, RTF, XeLaTeX (`kotex`), and EPUB 3.3 interoperability exporters |
+| `src/interop/` | **10,051** | 11,863 | 7 | Pure-Rust DOCX, ODT, RTF, XeLaTeX (`kotex`), and EPUB 3.3 interoperability exporters |
 | `src/pdf_import/` | **8,214** | 10,465 | 8 | Pure-Rust PDF 1.4–1.7 parser (`Flate`/PNG/TIFF, `LZW`, `ASCII85`, `RunLength`, `XRef`/`ObjStm`), interpreter & reconstructor |
 | `src/validator/` | **7,207** | 9,670 | 11 | Structural, KS X 6101 schema, `public-official` (Korean Gov), WCAG 2.1 `accessibility`, auto-fix & SARIF diagnostics |
 | `src/dx/` | **5,392** | 7,066 | 6 | High-level DX facade, split-run-safe template engine, builder & diagnostic helpers |
@@ -259,11 +259,9 @@ Steady-state micro-benchmarks (`hwp2x bench --iterations 100 biz_plan.hwp` — 3
 
 ## Documentation
 
-- [docs/CLEANROOM_SPEC.md](docs/CLEANROOM_SPEC.md) — Clean-room engineering principles and subsystem capability matrix
 - [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — Wave 22 visual pixel-diff oracle tables, 211-file corpus & release benchmarks
-- [docs/CLEANROOM_AUDIT.md](docs/CLEANROOM_AUDIT.md) — Provenance verification, module-by-module LOC accounting, dependency hygiene & release sign-off
 - [CHANGELOG.md](CHANGELOG.md) — Release history (`0.3.0` Campaign 1–2 Waves 1–22)
-- [CONTRIBUTING.md](CONTRIBUTING.md) — Clean-room contribution rules and local CI verification checklist
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Contribution guidelines and local CI verification checklist
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant 2.1 community standards
 - [SECURITY.md](SECURITY.md) — Security hardening scope and private vulnerability disclosure
 - [THIRD_PARTY.md](THIRD_PARTY.md) — Third-party Rust & TypeScript dependency notices and licenses

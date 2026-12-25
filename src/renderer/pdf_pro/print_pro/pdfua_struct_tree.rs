@@ -1337,7 +1337,7 @@ impl PdfUaAuditReport {
     }
 }
 
-/// Clean-room Matterhorn Protocol 1.1 PDF/UA-1 Compliance Auditor.
+/// Matterhorn Protocol 1.1 PDF/UA-1 Compliance Auditor.
 #[derive(Debug, Clone)]
 pub struct PdfUaAuditor {
     /// Require every `TH` cell to specify `/Scope` or `/Headers` (`15-003`).

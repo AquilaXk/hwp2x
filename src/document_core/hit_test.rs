@@ -439,7 +439,7 @@ mod tests {
     #[test]
     fn hit_test_caret_geometry_and_selection_rects_work_end_to_end() {
         let core = DocumentBuilder::new()
-            .paragraph("Hello clean-room editor world")
+            .paragraph("Hello standalone editor world")
             .paragraph("두번째 문단 테스트")
             .build_core();
         let pages = core.layout_pages();
@@ -449,7 +449,7 @@ mod tests {
             "text source table should index rendered runs"
         );
 
-        // Locate caret rect for paragraph 0, char 6 ("clean-room")
+        // Locate caret rect for paragraph 0, char 6 ("standalone")
         let pos = CaretPos::new(0, 0, 6);
         let rect = caret_geometry(&table, pos).expect("caret rect should resolve");
         assert_eq!(rect.page_idx, 0);

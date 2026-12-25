@@ -1,4 +1,4 @@
-//! Clean-room PDF Font Encoding, CMap, Adobe Glyph List (AGL), and Glyph Width Engine
+//! PDF Font Encoding, CMap, Adobe Glyph List (AGL), and Glyph Width Engine
 //! (ISO 32000-1 §9.6–§9.10 & Annex D).
 
 use crate::pdf_import::parser::{PdfDocument, PdfObj};

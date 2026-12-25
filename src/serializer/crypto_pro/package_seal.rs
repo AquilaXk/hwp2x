@@ -8,7 +8,7 @@
 //! - Constant-time **HMAC-SHA256 / HMAC-SHA384 / HMAC-SHA512** seal verification
 //! - **HKDF-SHA512** + **AES-256-GCM / ChaCha20-Poly1305** authenticated package envelopes
 //!
-//! 100% clean-room, WASM-safe, deterministic, zero `std::time`, zero `unsafe`.
+//! Pure-Rust, WASM-safe, deterministic, zero `std::time`, zero `unsafe`.
 
 use crate::error::{Hwp2xError, Result};
 use crate::parser::hwp5::OLE2_MAGIC;
@@ -40,7 +40,7 @@ pub const ENVELOPE_WIRE_VERSION: u8 = 1;
 /// XML-DSig core namespace URI.
 pub const NS_XMLDSIG: &str = "http://www.w3.org/2000/09/xmldsig#";
 
-/// Clean-room HWP2X package-seal extension namespace URI.
+/// HWP2X package-seal extension namespace URI.
 pub const NS_HWP2X_SEAL: &str = "urn:hwp2x:package-seal:1.0";
 
 const ZIP_LOCAL_MAGIC: [u8; 4] = [0x50, 0x4B, 0x03, 0x04];

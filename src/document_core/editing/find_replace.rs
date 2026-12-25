@@ -1,6 +1,6 @@
 //! Rich Style-Aware, Split-Run & Capture-Group Regex Find/Replace Engine.
 //!
-//! 100% clean-room, ReDoS-proof (linear-time Pike-VM NFA), and 100% WASM-safe.
+//! Pure-Rust, ReDoS-proof (linear-time Pike-VM NFA), and 100% WASM-safe.
 //!
 //! Capabilities:
 //! - Literal, case-insensitive, whole-word, Hangul Choseong (`ㅎㄱ` → `한글`/`한국`),

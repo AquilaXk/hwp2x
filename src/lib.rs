@@ -1,4 +1,4 @@
-//! Clean-room Rust implementation of an HWP 5.0 / HWP 3.x / HWPX / HML / PDF document engine.
+//! Pure-Rust implementation of an HWP 5.0 / HWP 3.x / HWPX / HML / PDF document engine.
 //!
 //! Built independently from public file format specifications (Hancom HWP 5.0 binary spec,
 //! HWP 3.x legacy format, KS X 6101 / OWPML HWPX standard, HWPML 2.91 XML structure, and

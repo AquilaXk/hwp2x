@@ -1,4 +1,4 @@
-//! Comprehensive unit tests for the clean-room Document IR (`src/model/**`).
+//! Comprehensive unit tests for the Document IR (`src/model/**`).
 
 use super::*;
 use crate::units::{ColorRef, HwpUnit, Margins};

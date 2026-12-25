@@ -1,4 +1,4 @@
-//! Clean-room Exact Planar Sweepline Polygon Boolean Engine, Polygon Offsetter,
+//! Exact Planar Sweepline Polygon Boolean Engine, Polygon Offsetter,
 //! Cubic Bezier Intersector & Smooth Spline Fitter (`boolean_pro`).
 //!
 //! 100% pure-Rust, zero `unsafe`, zero unconditional `std::time` (100% `wasm32`-safe).

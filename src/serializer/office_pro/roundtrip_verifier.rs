@@ -12,7 +12,7 @@
 //! 6. **Hyperlinks** (count, target URL/command, display text)
 //! 7. **Images** (embedded picture count, `BinData` SHA-256 byte preservation, dimensions)
 //!
-//! 100% clean-room, WASM-safe, and deterministic.
+//! Pure-Rust, WASM-safe, and deterministic.
 
 use crate::error::{Hwp2xError, Result};
 use crate::interop::{export_docx, export_odt, export_rtf, parse_docx, parse_odt, parse_rtf};

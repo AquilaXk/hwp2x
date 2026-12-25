@@ -1,4 +1,4 @@
-//! Full Clean-Room HML (HWPML 2.x) XML Serializer.
+//! Full HML (HWPML 2.x) XML Serializer.
 //!
 //! Emits complete `<HWPML Version="2.8" SubVersion="10.0.0.0" Style="embed">` with:
 //! - `<HEAD>`: `<DOCSUMMARY>`, `<DOCSETTING>` (`<BEGINNUMBER>`, `<CARETPOS>`), and full `<MAPPINGTABLE>`

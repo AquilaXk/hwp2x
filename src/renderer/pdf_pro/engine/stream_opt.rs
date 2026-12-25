@@ -2261,7 +2261,7 @@ impl PdfStreamCompiler {
 }
 
 // ============================================================================
-// Clean-Room PDF Content-Stream Lexer & Operator Parser
+// PDF Content-Stream Lexer & Operator Parser
 // ============================================================================
 
 #[derive(Debug, Clone)]

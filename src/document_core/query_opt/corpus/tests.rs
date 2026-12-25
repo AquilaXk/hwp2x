@@ -1,4 +1,4 @@
-//! Comprehensive Clean-Room Test Suite for `document_core::query_opt::corpus` (18 Tests).
+//! Comprehensive Test Suite for `document_core::query_opt::corpus` (18 Tests).
 
 use super::*;
 use crate::document_core::query_opt::corpus::bm25f_ranker::WeightedQueryTerm;
@@ -925,7 +925,7 @@ fn test_17_federated_hql_error_diagnostics_and_did_you_mean() {
 
 #[test]
 fn test_18_model_document_ingestion_and_parallel_shard_consistency() {
-    // 1. Ingest a real clean-room IR Document::sample_demo()
+    // 1. Ingest a real IR Document::sample_demo()
     let demo = Document::sample_demo();
     let mut single_doc_corpus = CorpusIndex::with_shards(2);
     let demo_id = single_doc_corpus.add_model_document("/demo/sample.hwp5", &demo);

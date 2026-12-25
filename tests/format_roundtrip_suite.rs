@@ -1,4 +1,4 @@
-//! Wave 9 Deep Clean-Room Regression Suite 1: Format Parsers, Lossless Round-Trip,
+//! Wave 9 Deep Regression Suite 1: Format Parsers, Lossless Round-Trip,
 //! PDF 1.4–1.7 Importer, Malformed-Input Resilience, and Cross-Format Determinism.
 
 use flate2::Compression;
@@ -589,7 +589,7 @@ fn hwp5_lossless_all_18_border_styles_7script_facename_panose_summary_and_prvtex
         subject: "회귀 테스트 주제".to_string(),
         author: "홍길동".to_string(),
         keywords: "HWP5,PANOSE,BorderFill".to_string(),
-        comments: "Clean-room lossless round-trip".to_string(),
+        comments: "Lossless round-trip".to_string(),
         ..SummaryInformation::default()
     };
     lossless.preview = Some(Preview {
@@ -743,10 +743,7 @@ fn hwp5_lossless_all_18_border_styles_7script_facename_panose_summary_and_prvtex
     assert_eq!(reparsed.summary_info.subject, "회귀 테스트 주제");
     assert_eq!(reparsed.summary_info.author, "홍길동");
     assert_eq!(reparsed.summary_info.keywords, "HWP5,PANOSE,BorderFill");
-    assert_eq!(
-        reparsed.summary_info.comments,
-        "Clean-room lossless round-trip"
-    );
+    assert_eq!(reparsed.summary_info.comments, "Lossless round-trip");
     assert_eq!(
         reparsed.preview.as_ref().and_then(|p| p.text.as_deref()),
         Some("미리보기 전용 PrvText 스트림 확인")

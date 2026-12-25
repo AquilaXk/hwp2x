@@ -4,7 +4,7 @@
 //! - RFC 8439 **ChaCha20-Poly1305** (ChaCha20 quarter-round stream cipher + constant-time
 //!   5×26-bit limb Poly1305 MAC over $2^{130}-5$)
 //!
-//! 100% clean-room, WASM-safe, deterministic, constant-time tag verification, zero `unsafe`.
+//! Pure-Rust, WASM-safe, deterministic, constant-time tag verification, zero `unsafe`.
 
 use crate::error::{Hwp2xError, Result};
 use crate::serializer::crypto_pro::hashes::ct_eq_fixed;

@@ -1015,7 +1015,7 @@ mod tests {
 
     #[test]
     fn decompress_stream_recovers_truncated_deflate_prefix() {
-        let payload = b"hwp2x clean-room deflate recovery payload ".repeat(32);
+        let payload = b"hwp2x deflate recovery payload ".repeat(32);
         let compressed = compress_stream(&payload).expect("compress");
         // Truncate the last few bytes of the deflate stream
         let truncated = &compressed[..compressed.len().saturating_sub(4)];

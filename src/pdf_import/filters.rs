@@ -1,4 +1,4 @@
-//! Clean-room PDF 1.4–1.7 stream filter pipeline (ISO 32000-1 §7.4).
+//! PDF 1.4–1.7 stream filter pipeline (ISO 32000-1 §7.4).
 //!
 //! Supports chained `/Filter` arrays with matching `/DecodeParms`, strict bounded
 //! decompression ceilings to guard against zip-bombs, and TIFF/PNG predictors.

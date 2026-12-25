@@ -1243,7 +1243,7 @@ fn test_full_composed_page_passes_validate_scene_tree() {
     spec.marginalia.footnotes.footnotes.push(FootnoteEntry::new(
         1,
         "1)",
-        vec![FootnoteLine::simple("Clean-room compositor footnote.", 9.5)],
+        vec![FootnoteLine::simple("Compositor footnote.", 9.5)],
     ));
     spec.marginalia.memos.items.push(MarginMemoItem::new(
         1,

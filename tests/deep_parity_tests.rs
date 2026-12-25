@@ -117,7 +117,7 @@ fn bit_packed_char_and_para_shape_attr_bits_roundtrip() {
 #[test]
 fn swar_utf16le_control_scanner_accuracy() {
     // Mix Korean Hangul, ASCII, and embedded HWP control codes (< 32) across SWAR 4-unit boundaries.
-    let mut units: Vec<u16> = "대한민국 Clean-Room HWP5 SWAR Scanner Test 2026"
+    let mut units: Vec<u16> = "대한민국 Pure-Rust HWP5 SWAR Scanner Test 2026"
         .encode_utf16()
         .collect();
     let ctrl_idx_1 = units.len();
@@ -680,7 +680,7 @@ fn query_optimizer_stress_500_paragraphs_selectivity_and_linear_equivalence() {
     let mut builder = DocumentBuilder::new()
         .title("500-Paragraph Stress Benchmark")
         .author("Audit Verifier")
-        .header("Clean-Room Stress Report")
+        .header("hwp2x Stress Report")
         .footer("Confidential");
 
     // Section 0: 350 paragraphs + 1 rare needle + 1 table + 1 equation + 1 field
@@ -787,7 +787,7 @@ fn layout_cache_o1_hit_speedup_and_invalidation() {
     let mut builder = DocumentBuilder::new().title("Layout Cache Stress");
     for i in 0..80 {
         builder = builder.paragraph(format!(
-            "문단 #{i}: Clean-Room pagination & revision-keyed LayoutCache performance validation."
+            "문단 #{i}: Pagination & revision-keyed LayoutCache performance validation."
         ));
     }
     let mut core = builder.build_core();

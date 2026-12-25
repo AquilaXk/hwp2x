@@ -363,7 +363,7 @@ fn wave3_pdf_import_roundtrip_editable_fidelity_and_cancellation() {
     let mut builder = DocumentBuilder::new()
         .title("PDF Roundtrip Report")
         .heading(1, "Quarterly Engineering Summary")
-        .paragraph("Clean-room PDF importer validates Editable and Fidelity profiles.")
+        .paragraph("Pure-Rust PDF importer validates Editable and Fidelity profiles.")
         .table_from_rows(
             ["Metric", "Value"],
             [["Latency", "1.2ms"], ["Parity", "99.5%"]],
@@ -665,7 +665,7 @@ fn wave3_vertical_rotate_latin_and_new_paint_ops_across_svg_png_pdf() {
 
 // ============================================================================
 // 5. Query Optimizer v2 (TZCNT BitSet, Rewrite, BM25, LRU Cache, Fluent API)
-//    + Clean-Room Pixel Visual Diff Engine (render_diff)
+//    + Pixel Visual Diff Engine (render_diff)
 // ============================================================================
 
 #[test]

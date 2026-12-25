@@ -1,4 +1,4 @@
-//! Clean-room lenient Microsoft Compound File Binary (MS-CFB / OLE2) reader.
+//! Lenient Microsoft Compound File Binary (MS-CFB / OLE2) reader.
 //!
 //! Invoked as a fallback when the strict `cfb` crate rejects quirky real-world
 //! HWP 5.0 files (duplicate FAT sector IDs in DIFAT, mismatched DIFAT counts,

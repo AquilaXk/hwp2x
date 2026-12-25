@@ -593,7 +593,7 @@ fn gdi_region_offset_hit_testing_ellipse_and_polygon() {
 #[test]
 fn eps_vector_paths_state_transforms_colors_and_dos_eps_extraction() {
     let ascii_eps = r#"%!PS-Adobe-3.0 EPSF-3.0
-%%Title: Clean-Room Wave 16 Sample
+%%Title: Wave 16 Sample
 %%Creator: hwp2x
 %%BoundingBox: (atend)
 %%HiResBoundingBox: 10.5 20.5 210.5 120.5
@@ -657,7 +657,7 @@ showpage
     let res = import_eps_bytes(&dos_bytes).expect("DOS EPS import should succeed");
     assert!(res.dos_header.is_some());
     assert!(res.hi_res_bounding_box);
-    assert_eq!(res.title.as_deref(), Some("Clean-Room Wave 16 Sample"));
+    assert_eq!(res.title.as_deref(), Some("Wave 16 Sample"));
     assert!((res.bounding_box.llx - 10.5).abs() < 1e-9);
     assert!((res.bounding_box.width() - 200.0).abs() < 1e-9);
     assert!((res.bounding_box.height() - 100.0).abs() < 1e-9);

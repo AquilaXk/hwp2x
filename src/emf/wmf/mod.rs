@@ -1,4 +1,4 @@
-//! Clean-room Windows Metafile (WMF) 16-bit binary parser (`[MS-WMF]`).
+//! Windows Metafile (WMF) 16-bit binary parser (`[MS-WMF]`).
 //!
 //! Modular architecture:
 //! - [`records`]: ~70 MS-WMF opcodes, Aldus Placeable + `META_HEADER` framing, bounds lookahead, font/region decoders.
@@ -110,7 +110,7 @@ pub fn parse_wmf_to_svg(
     Ok(parse_wmf_to_scene(bytes, dest_x, dest_y, dest_w, dest_h)?.to_svg())
 }
 
-/// Build a valid clean-room Aldus Placeable WMF sample exercising window org/ext,
+/// Build a valid Aldus Placeable WMF sample exercising window org/ext,
 /// pen/brush creation + selection, rectangle, ellipse, line, polygon, and polyline.
 pub fn build_sample_wmf() -> Vec<u8> {
     let mut records = Vec::new();

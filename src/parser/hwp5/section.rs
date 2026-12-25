@@ -208,9 +208,9 @@ pub(crate) fn parse_paragraph_in_list(
 /// Consume all paragraphs owned by a `LIST_HEADER` at `list_level`.
 ///
 /// Real Hancom HWP 5.0 writers emit `PARA_HEADER` at `level == list_level` (sibling to
-/// `LIST_HEADER`), whereas some clean-room writers emit `PARA_HEADER` at `list_level + 1`.
+/// `LIST_HEADER`), whereas some writers emit `PARA_HEADER` at `list_level + 1`.
 /// Supporting both ensures nested tables, pictures, fields, and textbox contents are
-/// preserved identically across real Hancom files and clean-room round-trips.
+/// preserved identically across real Hancom files and local round-trips.
 pub(crate) fn consume_list_paragraphs(
     subtree: &[RecordRef<'_>],
     start: usize,

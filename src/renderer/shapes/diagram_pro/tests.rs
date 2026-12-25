@@ -191,9 +191,7 @@ fn build_21_node_mindmap() -> DiagramGraph {
         .with_title("Document Engine Architecture")
         .with_root("root");
 
-    g.add_node(
-        DiagramNode::new("root", "Clean-Room Engine").with_shape(NodeShapeKind::MindmapRoot),
-    );
+    g.add_node(DiagramNode::new("root", "hwp2x Engine").with_shape(NodeShapeKind::MindmapRoot));
     let branches = [
         ("parse", "Parsers", vec!["HWP5", "HWPX", "HML", "PDF"]),
         ("layout", "Layout", vec!["Pagination", "Tables", "Columns"]),

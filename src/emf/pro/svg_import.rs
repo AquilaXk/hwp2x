@@ -1,4 +1,4 @@
-//! Clean-Room SVG 1.1 to Paint IR v2 Importer (`svg_import`).
+//! SVG 1.1 to Paint IR v2 Importer (`svg_import`).
 //!
 //! Parses embedded `.svg` XML directly into [`SceneLayerTree`] + [`ResourceArena`] with strict
 //! security bounds (fail-closed XXE / `DOCTYPE` / `ENTITY` rejection, nesting depth, element
@@ -15,7 +15,7 @@
 //!   `<text>` / `<tspan>`, `<g>`
 //! - Inline CSS `style="..."` and presentation attributes with SVG inheritance
 //!
-//! Clean-room implementation from public W3C SVG 1.1 Second Edition specifications.
+//! Pure-Rust implementation from public W3C SVG 1.1 Second Edition specifications.
 //! 100% safe Rust and WASM-compatible.
 
 use crate::error::{Hwp2xError, Result};

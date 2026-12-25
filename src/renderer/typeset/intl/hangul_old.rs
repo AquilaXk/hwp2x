@@ -1,7 +1,7 @@
 //! Complete Old Hangul (`옛한글`) & Modern Hangul Jamo Geometric Syllable Composer
 //! and Hancom PUA (`U+E0BC..=U+F8F7`) Lossless Round-Trip Codec.
 //!
-//! Clean-room implementation following the Unicode Hangul Jamo (`U+1100..=U+11FF`),
+//! Pure-Rust implementation following the Unicode Hangul Jamo (`U+1100..=U+11FF`),
 //! Hangul Jamo Extended-A (`U+A960..=U+A97C`), Hangul Jamo Extended-B (`U+D7B0..=U+D7FF`),
 //! Hangul Syllables (`U+AC00..=U+D7A3`), Bangjeom tone marks (`U+302E`, `U+302F`),
 //! traditional 6-way Korean typographic geometric layout (육벌식), and Hancom/Hanyang

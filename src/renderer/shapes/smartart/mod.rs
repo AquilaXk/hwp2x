@@ -1,7 +1,7 @@
 //! SmartArt / diagram layout engine & A* obstacle-avoiding orthogonal connector router (Wave 17).
 //!
 //! Modular architecture:
-//! - [`hierarchy`]: Clean-room Reingold-Tilford O(N) tidy tree layout for Organizational Charts
+//! - [`hierarchy`]: Reingold-Tilford O(N) tidy tree layout for Organizational Charts
 //!   (top-down, left-right, assistant nodes, sibling & subtree contour separation, zero-overlap
 //!   guarantee, orthogonal elbow connectors + rounded boxes emitted into `paint::SceneLayerTree`).
 //! - [`process_cycle`]: Process diagrams (Chevron Flow, Stepped Process, Timeline with milestones)

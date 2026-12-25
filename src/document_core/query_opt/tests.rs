@@ -499,7 +499,7 @@ fn build_rich_test_document() -> Document {
     };
     p1.runs.push(Run::text(
         normal_10_cs,
-        "한국어 클린룸 쿼리 옵티마이저 v4는 Roaring 압축 비트셋과 한글 초성 검색 및 컬럼형 필터 푸시다운을 지원합니다. 담당자: ",
+        "한국어 순수 Rust 쿼리 옵티마이저 v4는 Roaring 압축 비트셋과 한글 초성 검색 및 컬럼형 필터 푸시다운을 지원합니다. 담당자: ",
     ));
     p1.runs.push(Run::control(
         normal_10_cs,

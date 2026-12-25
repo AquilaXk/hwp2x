@@ -1,4 +1,4 @@
-//! Fluent, ergonomic [`DocumentBuilder`] for constructing clean-room HWP/HWPX/HML documents.
+//! Fluent, ergonomic [`DocumentBuilder`] for constructing HWP/HWPX/HML documents.
 
 use crate::document_core::DocumentCore;
 use crate::model::{
@@ -96,7 +96,7 @@ impl ParagraphStyle {
     }
 }
 
-/// Fluent builder for constructing clean-room [`Document`] and [`DocumentCore`] instances.
+/// Fluent builder for constructing [`Document`] and [`DocumentCore`] instances.
 ///
 /// # Example
 /// ```
@@ -105,7 +105,7 @@ impl ParagraphStyle {
 /// let core = DocumentBuilder::new()
 ///     .title("Quarterly Report")
 ///     .heading(1, "Summary")
-///     .paragraph("Clean-room HWP/HWPX document engine.")
+///     .paragraph("Pure-Rust HWP/HWPX document engine.")
 ///     .table_from_rows(["Item", "Amount"], [["Total", "1000"]])
 ///     .build_core();
 ///
@@ -459,7 +459,7 @@ mod tests {
             .header("Confidential Draft")
             .footer("Page Footer")
             .heading(1, "1. Executive Summary")
-            .paragraph("Clean-room builder test paragraph.")
+            .paragraph("Pure-Rust builder test paragraph.")
             .styled_paragraph(
                 "Highlighted Notice",
                 ParagraphStyle::new()

@@ -28,7 +28,7 @@ Campaign 1 & Campaign 2 (Waves 3–22) milestone release delivering **607,441 pu
   - Extended 18+ OOXML/OLE, 3D & statistical/treemap charts with Wilkinson ticks, regression/trendlines, and theme/HSL transforms.
   - **PDF/A-2b/3b, PDF/UA-1, PDF/X-4 & Prepress:** 10-table TrueType & CFF `CIDFontType2` subsetting, XObject/stream optimization, interactive `/Outlines`/`/OCG`/`/PageLabels`/AcroForm/R6, PAdES/Exc-C14N primitives, ICC/3D-LUT/halftone/spot colors, PDF linearization, preflight validator, and `print_engine` imposition/tiling.
   - **Streaming SVG 2.0 & Web/EPUB Publishing:** Deduplicated ARIA SVG 2.0, zero-CDN standalone viewer, and W3C EPUB 3.3 OCF + MathML publisher.
-  - **Interoperability Exporters (`src/interop/`):** Clean-room **DOCX**, **ODT**, **RTF**, **XeLaTeX (`kotex`)**, and **EPUB 3.3** export (`interop-export` CLI & MCP tools).
+  - **Interoperability Exporters (`src/interop/`):** Pure-Rust **DOCX**, **ODT**, **RTF**, **XeLaTeX (`kotex`)**, and **EPUB 3.3** export (`interop-export` CLI & MCP tools).
 - **WYSIWYG Editor Pro, Query Optimizer v4, AI/RAG, Scripting & Analytics (Waves 13–21):**
   - **WYSIWYG Editor Pro:** PieceTable + WAL + Swiss-interner kernel, Korean IME composition, Hancom keymaps, Korean orthography/spacing linter, Josa/Korean NLP, and YATA/RGA CRDT + OT real-time collaboration.
   - **Query Optimizer v4 & Corpus Search:** Roaring BitSet, B-Tree, RadixTrie/Choseong Hangul index, W-TinyLFU cache, declarative **HQL**, Korean stemmer, Myers/BK-tree fuzzy matching, and **Sharded BM25F Block-Max WAND** multi-document corpus search.
@@ -51,7 +51,7 @@ Campaign 1 & Campaign 2 (Waves 3–22) milestone release delivering **607,441 pu
 - **General-Purpose `hwp2x` Engine Identity & Open-Source Governance:** Apache-2.0 `LICENSE`, bug-report-only `.github/ISSUE_TEMPLATE/bug_report.yml` (`blank_issues_enabled: false`), Dependabot, `CONTRIBUTING.md`, `SECURITY.md`, and bilingual `README.md` / `README.ko.md`.
 - **Lossless Unified Document IR & 4-Format Round-Trip:** `DocInfoSeal`, `UnknownPreservation`, 18 `BorderLineStyle` variants, 7-script `FaceName`/PANOSE, `SectionDef` (unequal columns, master pages, line numbering, Track Changes), `RichTable` / `RichShapeObject` / `FormObject`, HWP 5.0 `RecordCursor`/`EQEDIT`/`gso `, HWPX ODF 1.2 PBKDF2 + AES-128/256-CBC crypto, HML XXE/DTD/control-char preflight, and full HWP 3.x reader/writer (32 special controls, Johab/KSC 5601 Hanja, tables).
 - **Pure-Rust PDF 1.4–1.7 Importer (`hwp2x import-pdf`):** Classic xref & `/XRef`/`/ObjStm`, `Flate` (+ PNG Paeth & TIFF predictors), `LZW` (`EarlyChange` 0/1), `ASCIIHex`, `ASCII85`, `RunLength`, `/ToUnicode` CMap, `Editable` & `Fidelity` reconstruction, and `PdfResourceProfile` resource caps.
-- **MS-WMF / MS-EMF / EMF+ & 18-Family OOXML Charts:** Clean-room 45+ WMF opcodes, EMF/EMF+ vector GDI engine, and 18 OOXML/OLE chart families.
+- **MS-WMF / MS-EMF / EMF+ & 18-Family OOXML Charts:** Pure-Rust 45+ WMF opcodes, EMF/EMF+ vector GDI engine, and 18 OOXML/OLE chart families.
 - **CQRS Core, `doclang`/OTSL, 105 `hwpctl`, Security & Validation:** Transactional CQRS core, 65+ `EditCommand`s, `doclang` DSL / OTSL export, 105 `hwpctl` actions, threat/PII/BiDi/prompt-injection scanners, redaction/sanitization, and Structural / `public-official` (GOV) / WCAG 2.1 `accessibility` validator.
 
 ### Fixed
@@ -76,7 +76,7 @@ Campaign 1 & Campaign 2 (Waves 3–22) milestone release delivering **607,441 pu
 ## [0.1.0] - 2026-12-20
 
 ### Added
-- **Clean-Room Core Architecture:** Unified Document IR (`HwpUnit`, `ColorRef`, DocInfo, Sections, Paragraphs, Tables, Equations, Fields) with zero legacy/proprietary code dependencies.
+- **Standalone Core Architecture:** Unified Document IR (`HwpUnit`, `ColorRef`, DocInfo, Sections, Paragraphs, Tables, Equations, Fields) with zero legacy/proprietary code dependencies.
 - **Core Parsers & Serializers:** Initial HWP 5.0, HWPX (KS X 6101 / OWPML), and HML (HWPML 2.91) read/write support.
 - **CQRS Document Core:** Command/query separation with Undo/Redo history, table formula calculation, and `hwpctl` compatibility surface.
 - **Layout, Paint IR & Initial Tooling:** 4-plane `PageLayerTree` v1 + Text IR v2 glyph outline sidecar, pagination & vertical writing layout engine, layered SVG renderer, Markdown/HTML exporters, CLI, and initial MCP server.

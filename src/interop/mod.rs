@@ -1,4 +1,4 @@
-//! Clean-room cross-office interoperability: DOCX, ODT, RTF 1.9 Korean, EPUB 3 & XeLaTeX (Wave 14).
+//! Cross-office interoperability: DOCX, ODT, RTF 1.9 Korean, EPUB 3 & XeLaTeX (Wave 14).
 //!
 //! 100% deterministic and WASM-safe (zero `SystemTime::now()` / `Instant::now()` calls, fixed
 //! DOS epoch `1980-01-01 00:00:00` for all ZIP-packaged formats).

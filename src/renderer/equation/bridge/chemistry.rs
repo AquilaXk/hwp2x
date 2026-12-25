@@ -822,7 +822,7 @@ pub enum BondOrder {
     Dashed,
 }
 
-/// Standard molecular ring templates supported by the clean-room chemistry renderer.
+/// Standard molecular ring templates supported by the chemistry renderer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RingTemplate {
     Cyclopropane,

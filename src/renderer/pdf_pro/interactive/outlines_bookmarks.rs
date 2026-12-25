@@ -8,7 +8,7 @@
 //!   and exact non-negative visible count on the `/Outlines` root)
 //! - UTF-16BE BOM (`<FEFF...>`) encoding for Korean/CJK/Unicode bookmark titles
 //! - Per-bookmark RGB color (`/C [r g b]`) and bold/italic flags (`/F`)
-//! - Auto-extraction from clean-room [`Document`] headings (`Heading1`..`Heading6`, Korean
+//! - Auto-extraction from [`Document`] headings (`Heading1`..`Heading6`, Korean
 //!   `개요 1`..`개요 6` / `제목 1`..`제목 6`, `TOC` styles, `ParaShape.heading_kind == Outline`,
 //!   and optional large-bold font heuristic)
 //! - Balanced `/Names /Dests` name tree with strict byte-lexicographical sorting, `/Limits`,
@@ -689,7 +689,7 @@ fn validate_outline_node(
 }
 
 // ============================================================================
-// Auto-Extraction of Outlines & Named Destinations from Clean-Room Document IR
+// Auto-Extraction of Outlines & Named Destinations from Document IR
 // ============================================================================
 
 /// Visual styling applied to extracted bookmarks at a specific heading level (1..=6).
@@ -806,7 +806,7 @@ struct ExtractedHeading {
 }
 
 /// Automatically extract a hierarchical [`OutlineTree`] and matching [`NamedDestRegistry`] from a
-/// clean-room [`Document`], recognizing `Heading1`..`Heading6`, Korean `개요 1`..`개요 6` /
+/// [`Document`], recognizing `Heading1`..`Heading6`, Korean `개요 1`..`개요 6` /
 /// `제목 1`..`제목 6`, `TOC` styles, `ParaShape.heading_kind == Outline`, and optional large-bold
 /// title heuristics.
 pub fn extract_outlines_from_document(

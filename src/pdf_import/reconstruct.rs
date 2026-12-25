@@ -272,7 +272,7 @@ impl StyleInterner {
     }
 }
 
-/// Reconstruct a unified clean-room `Document` IR from interpreted PDF pages.
+/// Reconstruct a unified `Document` IR from interpreted PDF pages.
 pub fn reconstruct_document(
     pages: &[PdfPageContent],
     metadata: &PdfMetadata,

@@ -1,14 +1,14 @@
 # Contributing to `hwp2x`
 
-Thank you for considering contributing to **`hwp2x`** — a general-purpose, 100% clean-room Rust + WebAssembly engine for HWP 5.0, HWP 3.x, HWPX (KS X 6101 / OWPML), HML (HWPML 2.91), and PDF import/export.
+Thank you for considering contributing to **`hwp2x`** — a general-purpose, pure-Rust + WebAssembly engine for HWP 5.0, HWP 3.x, HWPX (KS X 6101 / OWPML), HML (HWPML 2.91), and PDF import/export.
 
 ## Scope & Issue Policy
 
 `hwp2x` is a personal open-source project. **GitHub Issues are strictly for reproducible bug reports** (crashes, parse/serialization errors, rendering regressions, and CLI/WASM/MCP defects) using the structured [Bug Report template](.github/ISSUE_TEMPLATE/bug_report.yml). All participants are expected to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Clean-Room Policy (Mandatory)
+## Original Implementation & Licensing Policy (Mandatory)
 
-`hwp2x` is an independent clean-room implementation licensed under the Apache License, Version 2.0. All contributions **must** strictly follow these rules:
+`hwp2x` is an independent implementation licensed under the Apache License, Version 2.0. All contributions **must** strictly follow these rules:
 
 - Base implementations **only** on publicly available specifications and black-box testing:
   - Hancom HWP 5.0 Binary File Format Specification & HWP 3.x format documentation

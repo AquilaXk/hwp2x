@@ -372,7 +372,7 @@ fn inflate_prefix_salvage_captures_truncated_deflate_prefix() {
     let payload: String = (0..250)
         .map(|i| {
             format!(
-                "Line #{i:04}: 클린룸 스트리밍 인플레이트 테스트 payload=0x{:08X} val={}\n",
+                "Line #{i:04}: 스트리밍 인플레이트 테스트 payload=0x{:08X} val={}\n",
                 (i as u32).wrapping_mul(2654435761),
                 i * i + 7
             )

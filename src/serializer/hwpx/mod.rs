@@ -1,4 +1,4 @@
-//! Clean-Room Lossless HWPX (KS X 6101 / OWPML) ZIP Package Serializer.
+//! Lossless HWPX (KS X 6101 / OWPML) ZIP Package Serializer.
 //!
 //! Produces 100% byte-deterministic ZIP archives (fixed DOS epoch `1980-01-01 00:00:00`,
 //! `mimetype` stored first uncompressed, zero `SystemTime::now()` calls).

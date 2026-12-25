@@ -1,7 +1,7 @@
 //! Deterministic Reproducible Archive Serializer, Pure-Rust LZ4/Dictionary Codec,
 //! CFB Defragmenter & Content-Addressed Asset Deduplicator (Wave 19).
 //!
-//! 100% clean-room, `wasm32`-safe (zero `std::time` calls), zero `unsafe`, and byte-deterministic.
+//! Pure-Rust, `wasm32`-safe (zero `std::time` calls), zero `unsafe`, and byte-deterministic.
 //!
 //! Modularized into:
 //! - [`reproducible_zip`]: Bit-for-bit reproducible HWPX/ZIP archive builder, canonical HWPX
@@ -13,7 +13,7 @@
 //! - [`lz4_dict_codec`]: Pure-Rust xxHash32, LZ4 Block (Fast + HC chain with lazy matching),
 //!   LZ4 Frame v1.6.4 encoder/decoder, and pre-trained 64 KiB HWPX/OWPML XML dictionary
 //!   pre-warming ([`HwpxXmlDictionary`]).
-//! - [`cfb_defrag`]: Clean-room MS-CFB v3/v4 forensic slack auditor, deleted-entry &
+//! - [`cfb_defrag`]: MS-CFB v3/v4 forensic slack auditor, deleted-entry &
 //!   freed/orphan-sector scrubber, and contiguous stream compactor/defragmenter
 //!   ([`defragment_cfb`]).
 //! - [`asset_dedup`]: SHA-256 content-addressed `BinData` deduplicator across [`Document`] and

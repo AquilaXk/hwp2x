@@ -1,4 +1,4 @@
-//! Clean-Room Pixel-Parity Oracle & Perceptual Visual Regression Suite (`visual_diff_pro`).
+//! Pixel-Parity Oracle & Perceptual Visual Regression Suite (`visual_diff_pro`).
 //!
 //! 100% pure Rust, zero `unsafe`, zero `std::time`, and 100% `wasm32`-safe.
 //!

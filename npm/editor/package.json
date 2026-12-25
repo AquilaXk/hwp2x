@@ -1,7 +1,7 @@
 {
   "name": "@hwp2x/editor",
   "version": "0.3.0",
-  "description": "3-line embeddable clean-room HWP / HWPX / HML web editor component with hwpctl and postMessage bridge",
+  "description": "3-line embeddable HWP / HWPX / HML web editor component with hwpctl and postMessage bridge",
   "keywords": [
     "hwp",
     "hwpx",

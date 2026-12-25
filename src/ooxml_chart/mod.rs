@@ -1,4 +1,4 @@
-//! Clean-room OOXML DrawingML (`<c:chartSpace>`) & Legacy OLE (`VtChart 6` / `VtDataGrid`)
+//! OOXML DrawingML (`<c:chartSpace>`) & Legacy OLE (`VtChart 6` / `VtDataGrid`)
 //! chart engine — modular parser, theme resolver, axis/numFmt engine, trendline & error-bar
 //! analytics, layout solver, vector `PaintOp`/SVG renderer, and lossless XML byte-span patcher.
 

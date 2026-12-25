@@ -467,7 +467,7 @@ pub fn build_acroform_field_spec(
     }
 }
 
-/// Export a clean-room [`Document`] with interactive PDF AcroForm fields (converting `ClickHere`
+/// Export a [`Document`] with interactive PDF AcroForm fields (converting `ClickHere`
 /// fields and any `options.extra_forms` [`FormObject`] placements).
 pub fn export_acroform_pdf(doc: &Document, options: &AcroFormOptions) -> Result<Vec<u8>> {
     let page_def = doc.sections.first().map(|s| s.page_def).unwrap_or_default();

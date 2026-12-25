@@ -35,7 +35,7 @@ When submitting a report, please include:
 
 `hwp2x` is designed to parse, convert, validate, and render untrusted documents safely in both native and WebAssembly environments:
 
-- **Memory Safety:** Clean-room pure-Rust core avoiding unsafe parsing of binary containers (HWP 5.0 OLE/MS-CFB, HWP 3.x legacy streams, HWPX/ZIP archives, HML XML, PDF 1.4–1.7 streams, EMF/WMF metafiles).
+- **Memory Safety:** Pure-Rust core avoiding unsafe parsing of binary containers (HWP 5.0 OLE/MS-CFB, HWP 3.x legacy streams, HWPX/ZIP archives, HML XML, PDF 1.4–1.7 streams, EMF/WMF metafiles).
 - **Resource & Decompression Bounds:** Deflate/zlib stream inflation, ZIP entry extraction, and PDF import (`PdfResourceProfile`) enforce bounded memory, page counts, and nesting limits to mitigate decompression bombs and stack exhaustion.
 - **Cryptography:** Password-protected HWP 5.0 (PBKDF2-HMAC-SHA256 + AES-128/256-CBC), distribution `ViewText` streams (AES-128-ECB), and OASIS ODF 1.2 / HWPX manifest encryption (PBKDF2-HMAC-SHA1/SHA256 + AES-128/256-CBC with checksum verification) are implemented in pure Rust from public specifications.
 - **Privacy & Document Hygiene:** `hwp2x redact` and `hwp2x sanitize` strip sensitive text, summary metadata, and optional fields/headers-footers before sharing documents.

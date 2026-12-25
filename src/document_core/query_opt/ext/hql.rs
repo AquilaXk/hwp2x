@@ -1,4 +1,4 @@
-//! HWP Query Language (`HQL`) — Clean-Room Recursive-Descent Lexer, Parser, Compiler & Executor.
+//! HWP Query Language (`HQL`) — Recursive-Descent Lexer, Parser, Compiler & Executor.
 //!
 //! Supports declarative, human-friendly DX queries such as:
 //! ```text

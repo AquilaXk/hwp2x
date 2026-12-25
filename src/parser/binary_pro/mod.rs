@@ -11,7 +11,7 @@
 //! - [`ole_props`]: Complete MS-OLEPS bidirectional PropertySet codec supporting all standard
 //!   `VT_*` types (including `VT_VECTOR` and `VT_BLOB`), multi-section streams, PID 0 dictionaries,
 //!   `FILETIME` ↔ ISO-8601, and full 11,172-syllable CP949 & UTF-16LE codecs.
-//! - [`hwp2_legacy`]: Clean-room 1990s HWP `V2.10` / `V2.00` / `V1.5x` KSSM/Johab importer
+//! - [`hwp2_legacy`]: 1990s HWP `V2.10` / `V2.00` / `V1.5x` KSSM/Johab importer
 //!   into canonical [`crate::model::Document`].
 //!
 //! 100% pure safe Rust & WASM-safe.

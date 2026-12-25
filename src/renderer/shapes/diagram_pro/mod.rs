@@ -1,6 +1,6 @@
 //! Technical Diagram Auto-Layout Engine (`diagram_pro`, Wave 20).
 //!
-//! Clean-room, deterministic, `wasm32`-safe technical diagram layout and Paint IR v2
+//! Pure-Rust, deterministic, `wasm32`-safe technical diagram layout and Paint IR v2
 //! scene emission engine supporting six major diagram families:
 //! - [`sugiyama_dag`]: Full 4-phase Sugiyama hierarchical layered DAG layout (feedback-arc
 //!   cycle removal, longest-path & Coffman-Graham layer assignment with dummy nodes,

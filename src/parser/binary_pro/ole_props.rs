@@ -15,7 +15,7 @@
 //! - `VT_VECTOR` (`0x1000 | base_vt`, including `VT_VECTOR | VT_VARIANT`)
 //! - Property Dictionary (`PID = 0`) & CodePage (`PID = 1`)
 //!
-//! 100% clean-room, safe Rust, WASM-compatible.
+//! Pure safe Rust, WASM-compatible.
 
 use crate::error::{Hwp2xError, Result};
 use crate::model::SummaryInformation;

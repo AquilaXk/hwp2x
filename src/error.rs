@@ -80,7 +80,7 @@ impl fmt::Display for DiagnosticContext {
     }
 }
 
-/// Unified error type for clean-room HWP/HWPX/HML operations.
+/// Unified error type for HWP/HWPX/HML operations.
 #[derive(Debug, Error)]
 pub enum Hwp2xError {
     #[error("I/O error: {0}")]

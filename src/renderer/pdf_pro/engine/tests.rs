@@ -58,7 +58,7 @@ fn build_test_name_keyed_otf() -> Vec<u8> {
         });
     }
     let spec = SyntheticCffFontSpec {
-        font_name: "CleanRoomSans".to_string(),
+        font_name: "Hwp2xSans".to_string(),
         units_per_em: 1000,
         ascender: 880,
         descender: -120,
@@ -112,7 +112,7 @@ fn build_test_cid_keyed_otf() -> Vec<u8> {
     }
 
     let spec = SyntheticCffFontSpec {
-        font_name: "CleanRoomCJK".to_string(),
+        font_name: "Hwp2xCJK".to_string(),
         units_per_em: 1000,
         ascender: 880,
         descender: -120,

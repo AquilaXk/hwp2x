@@ -1,8 +1,8 @@
-# Clean-Room Specification: MS-WMF, MS-EMF / EMF+, OOXML DrawingML Charts & Legacy OLE Charts
+# Specification: MS-WMF, MS-EMF / EMF+, OOXML DrawingML Charts & Legacy OLE Charts
 
 **Target Repository:** `hwp2x` (`AquilaXk/hwp2x`, Apache-2.0)  
 **Scope:** 16-bit MS-WMF (`wmf`), 32-bit MS-EMF & EMF+ (`emf`), OOXML DrawingML Charts (`ooxml_chart`), and Legacy Hancom OLE Charts (`ole_chart`).  
-**Clean-Room Rule:** Pure behavioral and functional specification written in original engineering prose, binary/XML structural schemas, playback algorithms, and security/edge-case checklists. Authoritative references are Microsoft `[MS-WMF]`, `[MS-EMF]`, `[MS-EMFPLUS]`, ECMA-376 Part 1 (DrawingML Charts), and published Hancom OLE chart container conventions. No third-party source code, comments, or literal lookup tables are included.
+**Specification Scope:** Pure behavioral and functional specification written in original engineering prose, binary/XML structural schemas, playback algorithms, and security/edge-case checklists. Authoritative references are Microsoft `[MS-WMF]`, `[MS-EMF]`, `[MS-EMFPLUS]`, ECMA-376 Part 1 (DrawingML Charts), and published Hancom OLE chart container conventions. No third-party source code, comments, or literal lookup tables are included.
 
 ---
 

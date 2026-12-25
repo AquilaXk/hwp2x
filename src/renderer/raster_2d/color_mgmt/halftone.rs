@@ -1,4 +1,4 @@
-//! Clean-room print & monochrome halftoning suite.
+//! Print & monochrome halftoning suite.
 //!
 //! Provides:
 //! - **Ordered Bayer** dithering (`2×2`, `4×4`, `8×8`) with unbiased rank-centered thresholds

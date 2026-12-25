@@ -1,4 +1,4 @@
-//! Comprehensive clean-room test suite for `paint::scene_pro`.
+//! Comprehensive test suite for `paint::scene_pro`.
 //!
 //! Covers:
 //! - O(changed) Merkle subtree-skip diffing & patch application soundness
@@ -1132,7 +1132,7 @@ fn test_h2ps_bit_exact_scene_tree_roundtrip() {
         PaintCommand::DrawText {
             x: 20.0,
             y: 310.0,
-            text: "Clean-room Paint IR v2 한글 테스트".to_string(),
+            text: "Paint IR v2 한글 테스트".to_string(),
             font_family: "Batang".to_string(),
             font_resource_id: Some(FontResourceId(2)),
             font_size_px: 16.0,

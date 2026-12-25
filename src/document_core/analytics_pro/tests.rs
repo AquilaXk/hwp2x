@@ -90,7 +90,7 @@ fn make_footnote(num: u16, is_endnote: bool, body: &str) -> Run {
 #[test]
 fn test_korean_manuscript_200_paper_and_eojeol_metrics() {
     let p1 = "대한민국 공공기관은 문서 표준화와 디지털 전환을 통해 행정 효율을 높이고 있습니다.";
-    let p2 = "본 보고서는 클린룸 Rust 엔진의 2026년 운영 성과와 향후 추진 계획을 정리합니다.";
+    let p2 = "본 보고서는 순수 Rust 엔진의 2026년 운영 성과와 향후 추진 계획을 정리합니다.";
     let p3 = "모든 문서는 정확하고 간결한 우리말로 작성해야 독자가 빠르게 이해할 수 있습니다.";
 
     let doc = doc_from_paragraphs("공공 문서 표준 보고서", "행정안전부", &[p1, p2, p3]);
@@ -265,7 +265,7 @@ fn test_bilingual_reading_speaking_time_and_vocabulary_mtld() {
         "expected diverse MTLD ({mtld_div}) >> repetitive MTLD ({mtld_rep})"
     );
 
-    let bilingual = "클린룸 Rust 엔진은 HWP5 및 HWPX 문서 포맷을 정밀하게 파싱하고 레이아웃을 계산합니다. \
+    let bilingual = "순수 Rust 엔진은 HWP5 및 HWPX 문서 포맷을 정밀하게 파싱하고 레이아웃을 계산합니다. \
         The deterministic layout pipeline guarantees bit-exact SVG and PDF rendering across Linux and WebAssembly targets. \
         또한 표 수식 계산기와 보안 위협 탐지 모듈을 통합하여 기업용 문서 검증 워크플로우를 지원합니다. \
         Enterprise auditing enforces WCAG contrast, metadata completeness, and SARIF reporting for continuous integration.";
@@ -381,7 +381,7 @@ fn test_bilingual_keyword_and_keyphrase_extraction() {
     let text = "\
 HWPX document layout engine renders typography accurately. \
 The HWPX document layout engine also supports Korean table pagination and equation typesetting. \
-클린룸 문서 엔진은 한국어 가독성 분석과 공문서 컴플라이언스 검증을 지원합니다. \
+순수 Rust 문서 엔진은 한국어 가독성 분석과 공문서 컴플라이언스 검증을 지원합니다. \
 한국어 가독성 분석 모듈은 원고지 매수와 어휘 다양성을 계산하며 공문서 컴플라이언스 정책을 평가합니다.";
 
     let cfg = SummaryConfig {

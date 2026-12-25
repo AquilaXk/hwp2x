@@ -141,7 +141,7 @@ fn build_hql_test_index() -> DocumentIndexV4 {
         c.paragraphs = vec![Paragraph::styled_text(
             body_ps,
             italic_16_cs,
-            "한국어 클린룸 예산표",
+            "한국어 순수러스트 예산표",
         )];
     }
     sec.paragraphs.push(Paragraph::with_table(tbl));
@@ -559,7 +559,7 @@ fn jamo_bk_tree_fuzzy_search_suggestions_and_pruning() {
         ("계약금", 35),
         ("보고서", 70),
         ("대한민국", 150),
-        ("클린룸", 60),
+        ("순수엔진", 60),
         ("알고리즘", 45),
         ("옵티마이저", 30),
         ("데이터베이스", 25),

@@ -1,4 +1,4 @@
-//! Clean-room MS-EMF+ (`[MS-EMFPLUS]`) comment-stream graphics engine.
+//! MS-EMF+ (`[MS-EMFPLUS]`) comment-stream graphics engine.
 //!
 //! Parses `"EMF+"` (`0x2B464D45`) sub-records strictly on valid 4-byte-aligned EMF `EMR_COMMENT`
 //! record boundaries. Implements fail-closed `GetDC` dual-mode safety so any interleaved GDI

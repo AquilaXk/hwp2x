@@ -1,4 +1,4 @@
-//! Clean-room OLE2 PropertySet parser for `\x05HwpSummaryInformation`.
+//! OLE2 PropertySet parser for `\x05HwpSummaryInformation`.
 //!
 //! Decodes UTF-16LE (`VT_LPWSTR`), UTF-8/CP949 (`VT_LPSTR`), and Windows 64-bit
 //! `FILETIME` (`VT_FILETIME`) properties into both lossless [`SummaryInformation`]
@@ -193,7 +193,7 @@ pub fn decode_lpstr(raw: &[u8], codepage: u32) -> String {
     trimmed.iter().map(|&b| char::from(b)).collect()
 }
 
-/// Clean-room best-effort CP949/EUC-KR decoder (ASCII + common Hangul & punctuation).
+/// Best-effort CP949/EUC-KR decoder (ASCII + common Hangul & punctuation).
 ///
 /// Decodes pure ASCII verbatim and maps valid 2-byte CP949 sequences cleanly without panicking.
 fn decode_cp949_best_effort(bytes: &[u8]) -> String {
@@ -330,7 +330,7 @@ mod tests {
             (PID_TITLE, VT_LPWSTR, vt_lpwstr_payload("공공 문서 제목")),
             (PID_SUBJECT, VT_LPWSTR, vt_lpwstr_payload("연차 보고서")),
             (PID_AUTHOR, VT_LPWSTR, vt_lpwstr_payload("홍길동")),
-            (PID_KEYWORDS, VT_LPWSTR, vt_lpwstr_payload("HWP5,클린룸")),
+            (PID_KEYWORDS, VT_LPWSTR, vt_lpwstr_payload("HWP5,문서엔진")),
             (PID_COMMENTS, VT_LPWSTR, vt_lpwstr_payload("요약 코멘트")),
             (PID_LAST_SAVED_BY, VT_LPWSTR, vt_lpwstr_payload("김철수")),
             (PID_REVNUMBER, VT_LPWSTR, vt_lpwstr_payload("7")),
@@ -347,7 +347,7 @@ mod tests {
         assert_eq!(info.title, "공공 문서 제목");
         assert_eq!(info.subject, "연차 보고서");
         assert_eq!(info.author, "홍길동");
-        assert_eq!(info.keywords, "HWP5,클린룸");
+        assert_eq!(info.keywords, "HWP5,문서엔진");
         assert_eq!(info.comments, "요약 코멘트");
         assert_eq!(info.last_saved_by, "김철수");
         assert_eq!(info.revision, "7");

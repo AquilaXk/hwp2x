@@ -1,6 +1,6 @@
 //! Legacy HWP 1.x / 2.x / Hangul-97 KSSM (조합형 Johab) & KS C 5601 Encoding Bridge.
 //!
-//! Pure-Rust clean-room implementation of:
+//! Pure-Rust implementation of:
 //! - Bit-level KSSM 16-bit Johab (`0x8441..=0xD3FE`, 5-5-5 bit Choseong / Jungseong /
 //!   Jongseong decomposition) ↔ Unicode Modern Hangul Syllables (`U+AC00..=U+D7A3`),
 //!   Compatibility Jamo (`U+3131..=U+3163`), and Old Hangul Jamo (`U+1100..=U+11FF`)
@@ -1378,7 +1378,7 @@ pub fn extract_legacy_hwp_text(data: &[u8]) -> LegacyExtractionResult {
     }
 }
 
-/// Synthesize a deterministic clean-room legacy HWP 1.52 binary fixture with a 30-byte signature,
+/// Synthesize a deterministic legacy HWP 1.52 binary fixture with a 30-byte signature,
 /// 128-byte Document Information header, and mixed ASCII + KSSM Johab body text (for testing).
 pub fn synthesize_legacy_hwp1_fixture(paragraphs: &[&str]) -> Vec<u8> {
     let mut out = Vec::new();

@@ -531,7 +531,7 @@ fn ole_props_all_vt_types_and_multi_section_roundtrip() {
     )
     .set(
         PIDDSI_COMPANY,
-        OlePropertyValue::LpWstr("한글과컴퓨터 클린룸팀".to_string()),
+        OlePropertyValue::LpWstr("문서엔진개발팀".to_string()),
     )
     .set(PIDDSI_LINECOUNT, OlePropertyValue::I4(1420))
     .set(PIDDSI_PARCOUNT, OlePropertyValue::I4(-42))
@@ -619,7 +619,7 @@ fn ole_props_all_vt_types_and_multi_section_roundtrip() {
     // Verify DocumentSummaryProps high-level projection
     let ds = decoded.to_document_summary_props();
     assert_eq!(ds.category, "공공기관 보고서 (똠방각하)");
-    assert_eq!(ds.company, "한글과컴퓨터 클린룸팀");
+    assert_eq!(ds.company, "문서엔진개발팀");
     assert_eq!(ds.line_count, Some(1420));
     assert_eq!(ds.scale_crop, Some(true));
     assert_eq!(ds.links_dirty, Some(false));
@@ -638,7 +638,7 @@ fn ole_props_all_vt_types_and_multi_section_roundtrip() {
 fn ole_props_summary_information_utf16_and_cp949_roundtrip() {
     let summary = SummaryInformation {
         title: "2026년 연차보고서".to_string(),
-        subject: "클린룸 아키텍처".to_string(),
+        subject: "문서 엔진 아키텍처".to_string(),
         author: "홍길동".to_string(),
         date: "2026년 12월 21일".to_string(),
         keywords: "HWP5,OLEPS,CP949".to_string(),

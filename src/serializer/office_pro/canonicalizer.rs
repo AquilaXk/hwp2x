@@ -5,7 +5,7 @@
 //! editor noise (timestamps, caret positions, `PARA_LINE_SEG` caches, random paragraph/table IDs)
 //! all converge to **byte-identical** canonical IR, HWPX, HWP5, and SHA-256 hashes.
 //!
-//! 100% clean-room, WASM-safe, and deterministic (zero `SystemTime::now()` calls).
+//! Pure-Rust, WASM-safe, and deterministic (zero `SystemTime::now()` calls).
 
 use crate::error::Result;
 use crate::model::cascade::{CompactionReport, compact_doc_info};

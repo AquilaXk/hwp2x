@@ -163,7 +163,7 @@ fn test_hwpx_surgical_patch_preserves_untouched_entries_and_hancom_extensions() 
         .upsert_bin_data("BIN0002.png", sample_png_bytes(0xBB), None)
         .inject_custom_entry(
             "Custom/audit.xml",
-            b"<audit version=\"1\">cleanroom</audit>".to_vec(),
+            b"<audit version=\"1\">hwp2x</audit>".to_vec(),
             true,
         );
 

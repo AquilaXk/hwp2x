@@ -81,7 +81,7 @@ assert.equal(valReport.valid, true);
 const dlSrc = [
   '---',
   'title: WASM DocLang Report',
-  'author: CleanRoom',
+  'author: hwp2x',
   '---',
   '# Quarterly Summary',
   '',

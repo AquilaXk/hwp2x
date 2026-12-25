@@ -1,6 +1,6 @@
 //! Korean Morphological Stemmer & N-Gram Tokenizer for High-Recall BM25.
 //!
-//! Provides a clean-room, 100% WASM-safe Korean text analysis pipeline:
+//! Provides a pure-Rust, 100% WASM-safe Korean text analysis pipeline:
 //! - Safe stripping of common Korean postpositions (조사: `은/는/이/가/을/를/의/에/에서/에게/으로/로/와/과/도/만/까지/부터/처럼/보다`,
 //!   plus compound postpositions such as `에서는`, `으로는`, `까지는`, `부터는`, `보다는`, `에게서`)
 //! - Safe stripping of frequent verbal/adjectival endings (`합니다`, `습니다`, `입니다`, `됩니다`,
@@ -480,7 +480,7 @@ pub struct KoreanAnalysisResult {
     pub bm25_terms: Vec<String>,
 }
 
-/// Clean-room Korean Morphological Stemmer, Jamo Decomposer & N-Gram Tokenizer.
+/// Korean Morphological Stemmer, Jamo Decomposer & N-Gram Tokenizer.
 #[derive(Debug, Clone)]
 pub struct KoreanAnalyzer {
     config: KoreanAnalyzerConfig,

@@ -169,14 +169,14 @@ fn fixed_html_renders_from_layout_pages_and_document() {
     assert!(html.contains("공공 문서 표준 보고서"));
 
     let doc_html = render_document_to_fixed_html(&doc, &FixedHtmlOptions::default());
-    assert!(doc_html.contains("hwp2x Clean-Room 데모 문서"));
+    assert!(doc_html.contains("hwp2x 데모 문서"));
 }
 
 #[test]
 fn semantic_html_renders_headings_tables_figures_ruby_footnotes_equations_charts_and_images() {
     let mut doc = Document::new_blank();
     doc.summary.title = "Semantic Report".to_string();
-    doc.summary.author = "Cleanroom Author".to_string();
+    doc.summary.author = "hwp2x Author".to_string();
     doc.sections[0].paragraphs.clear();
 
     // Embed a real PNG into DocInfo.bin_data

@@ -1,4 +1,4 @@
-# `hwp2x` Clean-Room Visual Parity & Release Performance Report (Wave 3 → Wave 22)
+# `hwp2x` Visual Parity & Release Performance Report (Wave 3 → Wave 22)
 
 **Project:** **`hwp2x`** (`https://github.com/AquilaXk/hwp2x`, v0.3.0, Apache-2.0)  
 **Verified Commit:** `215fe1c` (Campaign 2 Final — Wave 22)  
@@ -53,7 +53,7 @@ All PNG comparisons below were executed at **96 DPI** using `./scripts/visual_di
 | `HWP5-nopassword-123456` *(417 paras)* | 1 | `8.367%` *(OVER)* | **`1.235%`** | **0.9763** | 1.059 | **PASS (1/1)** |
 | **Grand Total (All 40 Real Pairs)** | **40** | **37/40 (avg `0.729%`, SSIM `0.9766`)** | **40/40 (min `0.000%` / avg `0.052%` / max `1.235%`)** | **avg `0.9988`** (`0.9763–1.0000`) | — | **100.0% PASS** |
 
-### 2.3 Clean-Room Self Round-Trip Visual Parity (Page 0 @ 96 DPI & 120 DPI)
+### 2.3 Self Round-Trip Visual Parity (Page 0 @ 96 DPI & 120 DPI)
 
 | Round-Trip Pipeline | Wave 3 Mismatch % | Wave 10 Mismatch % | Wave 22 Mismatch % | Wave 22 8×8 SSIM | Wave 22 MAE | Gate (`<= 2.0%`) |
 | :--- | ---: | ---: | ---: | ---: | ---: | :---: |

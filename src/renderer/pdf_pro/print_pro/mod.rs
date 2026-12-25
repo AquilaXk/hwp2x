@@ -4,7 +4,7 @@
 //! 100% pure Rust (Edition 2024), zero `unsafe`, zero `std::time`, deterministic and `wasm32`-safe:
 //! - [`spot_devicen`]: `/Separation` (Pantone, KS, Metallic, Varnish, White Underprint, DieCut,
 //!   `/All`) & multi-ink `/DeviceN` (`NChannel`) compiler with Type 2 & Type 4 PostScript
-//!   calculator tint transforms (+ clean-room [`PsType4Vm`]), `/OutputIntents` (`GTS_PDFX`,
+//!   calculator tint transforms (+ [`PsType4Vm`]), `/OutputIntents` (`GTS_PDFX`,
 //!   `GTS_PDFA1`) ICC embedding via [`crate::renderer::raster_2d::color_mgmt::icc_parser::IccProfile`],
 //!   and Overprint (`/OP`, `/op`, `/OPM 1`) + TrapNet validation
 //! - [`page_boxes_marks`]: Prepress Page Box Hierarchy (`/MediaBox` ⊇ `/CropBox` ⊇ `/BleedBox` ⊇

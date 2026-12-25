@@ -384,7 +384,7 @@ pub struct CorpusDocInput {
 }
 
 impl CorpusDocInput {
-    /// Extracts a [`CorpusDocInput`] directly from a clean-room IR [`Document`].
+    /// Extracts a [`CorpusDocInput`] directly from an IR [`Document`].
     pub fn from_document(path: impl Into<String>, doc: &Document) -> Self {
         let mut headings = Vec::new();
         let mut body_paragraphs = Vec::new();
@@ -918,7 +918,7 @@ impl CorpusIndex {
         doc_id
     }
 
-    /// Ingests a parsed clean-room IR [`Document`] directly into the corpus.
+    /// Ingests a parsed IR [`Document`] directly into the corpus.
     pub fn add_model_document(&mut self, path: impl Into<String>, doc: &Document) -> CorpusDocId {
         let input = CorpusDocInput::from_document(path, doc);
         self.add_document(input)

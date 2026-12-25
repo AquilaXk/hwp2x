@@ -1,4 +1,4 @@
-//! Clean-Room EPUB 3 E-Book Exporter.
+//! EPUB 3 E-Book Exporter.
 //!
 //! Emits deterministic fixed-epoch EPUB 3.0 ZIP packages (`mimetype` stored first uncompressed,
 //! `META-INF/container.xml`, `OEBPS/content.opf`, `OEBPS/nav.xhtml`, `OEBPS/toc.ncx`,
@@ -23,7 +23,7 @@ use zip::ZipWriter;
 
 const EPUB_MIMETYPE: &str = "application/epub+zip";
 
-/// Options controlling clean-room EPUB 3 e-book generation.
+/// Options controlling EPUB 3 e-book generation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EpubOptions {
     /// Override book title (defaults to `doc.summary.title` or `"Untitled Document"`).

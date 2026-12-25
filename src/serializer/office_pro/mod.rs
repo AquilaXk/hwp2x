@@ -1,6 +1,6 @@
 //! KS X 6101 schema validator, canonical normalizer, structural delta patch & verifier (Wave 16).
 //!
-//! 100% clean-room, WASM-safe, and deterministic (zero `SystemTime::now()` calls).
+//! Pure-Rust, WASM-safe, and deterministic (zero `SystemTime::now()` calls).
 //!
 //! Modularized into:
 //! - [`hwpx_schema`]: KS X 6101 / OWPML HWPX package & XML schema conformance validator

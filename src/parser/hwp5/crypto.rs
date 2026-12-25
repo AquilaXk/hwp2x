@@ -128,7 +128,7 @@ pub fn encrypt_distribution_stream(payload: &[u8], seed: u32, key: [u8; 16]) -> 
 }
 
 // ============================================================================
-// Pure-Rust Clean-Room SHA-1, SHA-256, HMAC, PBKDF2 & AES-CBC-PKCS7
+// Pure-Rust SHA-1, SHA-256, HMAC, PBKDF2 & AES-CBC-PKCS7
 // ============================================================================
 
 /// Compute SHA-1 digest (FIPS 180-4 / RFC 3174).

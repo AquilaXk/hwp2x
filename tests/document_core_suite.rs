@@ -282,7 +282,7 @@ fn undo_redo_bounded_delta_eviction_and_redo_invalidation() {
 fn edit_commands_exercise_65_plus_variants_and_error_paths() {
     let mut core = DocumentBuilder::new()
         .title("Command Matrix")
-        .paragraph("Hello world from cleanroom")
+        .paragraph("Hello world from hwp2x")
         .paragraph("Second paragraph alpha")
         .build_core();
 
@@ -311,7 +311,7 @@ fn edit_commands_exercise_65_plus_variants_and_error_paths() {
     exercised.insert("InsertText");
     assert_eq!(
         core.document().sections[0].paragraphs[0].plain_text(),
-        "Hello Rust world from cleanroom"
+        "Hello Rust world from hwp2x"
     );
 
     core.execute(EditCommand::DeleteText {
@@ -324,7 +324,7 @@ fn edit_commands_exercise_65_plus_variants_and_error_paths() {
     exercised.insert("DeleteText");
     assert_eq!(
         core.document().sections[0].paragraphs[0].plain_text(),
-        "Hello world from cleanroom"
+        "Hello world from hwp2x"
     );
 
     core.execute(EditCommand::ReplaceText {
@@ -1804,7 +1804,7 @@ fn table_calc_kahn_dag_order_cycle_detection_and_error_propagation() {
 fn doclang_compile_export_roundtrip_and_xml_loss_report() {
     let src = r#"---
 title: 분기 보고서
-author: 클린룸팀
+author: hwp2x팀
 subject: 성능 및 품질 검증
 page: A4
 margins: 20mm 20mm 20mm 20mm
@@ -1861,7 +1861,7 @@ series: 매출 | 100, 150, 210
 
     let mut doc = parse_doclang(src).unwrap();
     assert_eq!(doc.summary.title, "분기 보고서");
-    assert_eq!(doc.summary.author, "클린룸팀");
+    assert_eq!(doc.summary.author, "hwp2x팀");
     assert_eq!(doc.sections.len(), 2);
     assert!(!doc.sections[0].page_def.landscape);
     assert!(doc.sections[1].page_def.landscape);
@@ -2751,30 +2751,30 @@ fn query_optimizer_trigram_style_bitmap_phrase_proximity_bm25_rewrites_and_expla
     let crimson = ColorRef::rgb(180, 20, 20);
     let mut core = DocumentBuilder::new()
         .title("Query Optimizer Benchmark Doc")
-        .heading(1, "Cleanroom Architecture Overview")
+        .heading(1, "Standalone Architecture Overview")
         .styled_paragraph(
-            "Rust cleanroom query optimizer with trigram index and cleanroom engine.",
+            "Rust standalone query optimizer with trigram index and standalone engine.",
             ParagraphStyle::new()
                 .bold(true)
                 .font_size_pt(14.0)
                 .color(crimson)
                 .alignment(Alignment::Left),
         )
-        .paragraph("A very long paragraph mentioning cleanroom once among many unrelated filler words that dilute term frequency significantly in BM25 scoring calculations.")
-        .paragraph("클린룸 한글 검색 최적화 엔진 테스트 문단입니다.")
-        .paragraph("Rust fast proximity search test where cleanroom sits near optimizer.")
+        .paragraph("A very long paragraph mentioning standalone once among many unrelated filler words that dilute term frequency significantly in BM25 scoring calculations.")
+        .paragraph("순수러스트 한글 검색 최적화 엔진 테스트 문단입니다.")
+        .paragraph("Rust fast proximity search test where standalone sits near optimizer.")
         .table_from_rows(
             ["Subsystem", "Status"],
-            [["Cleanroom Query", "Ready"], ["Layout Cache", "Active"]],
+            [["Standalone Query", "Ready"], ["Layout Cache", "Active"]],
         )
         .equation("E = mc^2")
         .field("release", "v0.3")
         .new_section()
-        .paragraph("Section one independent cleanroom note.")
+        .paragraph("Section one independent standalone note.")
         .build_core();
 
     // 1. Trigram prefilter (Latin & Hangul) + exact linear equivalence + EXPLAIN strategy check
-    for q_str in ["cleanroom", "클린룸"] {
+    for q_str in ["standalone", "순수러스트"] {
         let expr = QueryExpr::TextContains(q_str.to_string());
         let res = core.run_query(&expr);
         let linear = run_linear_scan(core.document(), &expr);
@@ -2815,7 +2815,7 @@ fn query_optimizer_trigram_style_bitmap_phrase_proximity_bm25_rewrites_and_expla
     ));
 
     let prox_expr = QueryExpr::Proximity {
-        terms: vec!["cleanroom".into(), "optimizer".into()],
+        terms: vec!["standalone".into(), "optimizer".into()],
         max_distance: 4,
     };
     let prox_res = core.run_query(&prox_expr);
@@ -2831,7 +2831,7 @@ fn query_optimizer_trigram_style_bitmap_phrase_proximity_bm25_rewrites_and_expla
     // BM25 ranking: scores must be monotonically descending; dense 2-TF paragraph must strictly
     // outscore the long diluted 1-TF paragraph, and short 2-word table cell gets length-norm boost.
     let all_ranked = core.run_query_scored(
-        &QueryExpr::ExactToken("cleanroom".into()),
+        &QueryExpr::ExactToken("standalone".into()),
         &QueryOptions {
             limit: None,
             offset: 0,
@@ -2862,7 +2862,7 @@ fn query_optimizer_trigram_style_bitmap_phrase_proximity_bm25_rewrites_and_expla
 
     // Pagination (offset + limit) slices the ranked results deterministically
     let paged = core.run_query_scored(
-        &QueryExpr::ExactToken("cleanroom".into()),
+        &QueryExpr::ExactToken("standalone".into()),
         &QueryOptions {
             limit: Some(2),
             offset: 1,
@@ -2878,7 +2878,7 @@ fn query_optimizer_trigram_style_bitmap_phrase_proximity_bm25_rewrites_and_expla
         .query()
         .in_section(0)
         .in_table()
-        .contains("cleanroom")
+        .contains("standalone")
         .explain();
     let explain_text = explain.to_text();
     let explain_json = explain.to_json().unwrap();

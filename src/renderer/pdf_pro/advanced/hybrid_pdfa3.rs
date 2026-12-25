@@ -209,7 +209,7 @@ pub struct ExtractedEmbeddedFile {
     pub data: Vec<u8>,
 }
 
-/// Export a clean-room [`Document`] together with its verbatim original `.hwpx`/`.hwp`/`.hml`
+/// Export a [`Document`] together with its verbatim original `.hwpx`/`.hwp`/`.hml`
 /// source bytes into a single **PDF/A-3b Hybrid Archival PDF** (`%PDF-1.7`).
 ///
 /// The resulting PDF carries:

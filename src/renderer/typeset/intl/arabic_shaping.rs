@@ -1,7 +1,7 @@
 //! Unicode Arabic Contextual Joining, Presentation-Form Shaping, Mandatory Lam-Alef Ligatures,
 //! and Harakat Diacritic Mark Positioning.
 //!
-//! Clean-room implementation following the Unicode Standard Chapter 9 (Middle East-I: Arabic),
+//! Pure-Rust implementation following the Unicode Standard Chapter 9 (Middle East-I: Arabic),
 //! `ArabicShaping.txt` joining types (`R`, `D`, `L`, `U`, `T`, `C`), Arabic Presentation Forms-B
 //! (`U+FE70..=U+FEFF`), Arabic Presentation Forms-A (`U+FB50..=U+FDFF`) for extended Persian/Urdu
 //! letters, and calligraphic anchor positioning for Arabic harakat (tashkil) diacritical marks.

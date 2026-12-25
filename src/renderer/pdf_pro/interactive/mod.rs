@@ -288,7 +288,7 @@ impl PdfRgbColor {
         )
     }
 
-    /// Convert from clean-room [`ColorRef`].
+    /// Convert from [`ColorRef`].
     pub fn from_color_ref(color: ColorRef) -> Self {
         let (r, g, b) = color.to_pdf_rgb();
         Self::new(r, g, b)
@@ -1494,7 +1494,7 @@ impl PdfInteractiveBundle {
     }
 }
 
-/// Options governing automatic extraction of interactive PDF features from a clean-room [`Document`].
+/// Options governing automatic extraction of interactive PDF features from a [`Document`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InteractiveExtractOptions {
     pub outline_config: OutlineExtractConfig,
@@ -1537,7 +1537,7 @@ impl PdfInteractiveBuilder {
     }
 
     /// Automatically extract bookmarks, named destinations, hyperlinks, footnote link pairs, and
-    /// viewer preferences from a clean-room [`Document`].
+    /// viewer preferences from a [`Document`].
     pub fn from_document(
         doc: &Document,
         page_map: Option<&HeadingPageMap>,

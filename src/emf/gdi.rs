@@ -1,7 +1,7 @@
 //! Shared Windows GDI graphics state, 2D affine transforms, mapping modes,
 //! clipping, object definitions, stock objects, and GDI charset text decoding.
 //!
-//! Clean-room implementation based on public `[MS-WMF]` and `[MS-EMF]` specifications.
+//! Pure-Rust implementation based on public `[MS-WMF]` and `[MS-EMF]` specifications.
 
 use crate::model::BorderLineKind;
 use crate::paint::{HatchStyle, PathCmd};
@@ -1637,7 +1637,7 @@ fn looks_like_euckr(bytes: &[u8]) -> bool {
     pairs > 0
 }
 
-/// Clean-room EUC-KR / CP949 (Hangul charset 129) decoder supporting ASCII, KS X 1001
+/// EUC-KR / CP949 (Hangul charset 129) decoder supporting ASCII, KS X 1001
 /// fullwidth punctuation/symbols/Hangul Jamo, and common Hangul syllables.
 fn decode_cp949_euckr(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len());
@@ -1714,7 +1714,7 @@ fn lookup_euckr_pair(b1: u8, b2: u8) -> Option<char> {
         (0xAA, 0xA1..=0xF3) => char::from_u32(0x3041 + u32::from(b2 - 0xA1)),
         // Row 11: Katakana (0xABA1..0xABF6 -> U+30A1..U+30F6)
         (0xAB, 0xA1..=0xF6) => char::from_u32(0x30A1 + u32::from(b2 - 0xA1)),
-        // High-frequency KS X 1001 Hangul syllables (for clean-room verification & Hancom labels)
+        // High-frequency KS X 1001 Hangul syllables (for verification & Hancom labels)
         (0xB0, 0xA1) => Some('가'),
         (0xB0, 0xA2) => Some('각'),
         (0xB0, 0xA3) => Some('간'),
@@ -1872,7 +1872,7 @@ fn lookup_euckr_pair(b1: u8, b2: u8) -> Option<char> {
     }
 }
 
-/// Clean-room Shift-JIS (charset 128) decoder supporting ASCII, half-width Katakana,
+/// Shift-JIS (charset 128) decoder supporting ASCII, half-width Katakana,
 /// Hiragana, full-width Katakana, and basic punctuation.
 fn decode_shift_jis(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len());
@@ -1921,7 +1921,7 @@ fn decode_shift_jis(bytes: &[u8]) -> String {
     out
 }
 
-/// Clean-room GB2312/GBK (charset 134) decoder for ASCII, fullwidth ASCII, and punctuation.
+/// GB2312/GBK (charset 134) decoder for ASCII, fullwidth ASCII, and punctuation.
 fn decode_gbk_fallback(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len());
     let mut i = 0;

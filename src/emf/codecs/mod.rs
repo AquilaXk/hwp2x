@@ -1,7 +1,7 @@
 //! AutoCAD DXF importer, PDF vector-to-Paint bridge, metafile optimizer & outline cache (Wave 17).
 //!
 //! Modular architecture:
-//! - [`dxf_import`]: Clean-room AutoCAD ASCII DXF → Paint IR v2 [`crate::paint::SceneLayerTree`] importer
+//! - [`dxf_import`]: AutoCAD ASCII DXF → Paint IR v2 [`crate::paint::SceneLayerTree`] importer
 //!   (ACI 256-color table, layers/linetypes, `BLOCKS`/`INSERT` affine instances, `LWPOLYLINE` bulge arcs,
 //!   analytical `CIRCLE`/`ARC`/`ELLIPSE`, Cox-de Boor `SPLINE`, `SOLID`, `HATCH`, `TEXT`/`MTEXT`).
 //! - [`pdf_vector`]: Direct PDF content stream vector graphics → Paint IR v2 [`crate::paint::SceneLayerTree`]

@@ -403,7 +403,7 @@ fn rfc4180_csv_json_parsing_and_parallel_mail_merge_with_korean_filters() {
     // RFC 4180 CSV with UTF-8 BOM, quoted fields, escaped quotes, embedded comma, nested dot path
     let csv = "\u{FEFF}id,name,city,amount,note,company.title\r\n\
                001,홍길동,서울,1230000,\"VIP, \"\"우선\"\" 고객\",한컴테크\r\n\
-               002,김영희,부산,500000,\"일반 고객\",클린룸\r\n\
+               002,김영희,부산,500000,\"일반 고객\",러스트랩\r\n\
                003,PDF,대구,250000,\"문서 포맷\",오픈랩\r\n";
 
     let records = parse_csv_records(csv).unwrap();

@@ -231,7 +231,7 @@ async function bootstrap(): Promise<void> {
 
   document.getElementById('btn-add-para')?.addEventListener('click', () => {
     const inp = document.getElementById('quick-text') as HTMLInputElement;
-    const text = inp.value.trim() || '새로 추가된 클린룸 문단입니다.';
+    const text = inp.value.trim() || '새로 추가된 문단입니다.';
     hwpctl.HAction.Run('MoveDocEnd');
     hwpctl.HAction.Run('BreakPara');
     const pset = hwpctl.CreateSet('InsertText');

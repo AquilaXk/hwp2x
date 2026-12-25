@@ -1,4 +1,4 @@
-//! Clean-room pure-Rust image format decoders (BMP, GIF87a/89a, TIFF, ICO/CUR, PNG, baseline JPEG)
+//! Pure-Rust image format decoders (BMP, GIF87a/89a, TIFF, ICO/CUR, PNG, baseline JPEG)
 //! with strict dimension/memory DoS-bomb guards (`MAX_IMAGE_PIXELS = 64M`).
 
 use crate::paint::raster_pro::resample::{RgbaImage, validate_image_dimensions};
@@ -152,7 +152,7 @@ pub fn decode_png(bytes: &[u8]) -> RasterResult<RgbaImage> {
 }
 
 // ============================================================================
-// 2. Clean-Room BMP Decoder (1/4/8/16/24/32-bpp, RLE8/RLE4, BITFIELDS, +/-H)
+// 2. BMP Decoder (1/4/8/16/24/32-bpp, RLE8/RLE4, BITFIELDS, +/-H)
 // ============================================================================
 
 const BI_RGB: u32 = 0;
@@ -667,7 +667,7 @@ fn decode_bmp_rle4(
 }
 
 // ============================================================================
-// 3. Clean-Room GIF87a / GIF89a Decoder (LZW, GCE Transparency, Interlace)
+// 3. GIF87a / GIF89a Decoder (LZW, GCE Transparency, Interlace)
 // ============================================================================
 
 /// Decode the first frame of a GIF87a / GIF89a image into straight RGBA8 [`RgbaImage`].
@@ -899,7 +899,7 @@ fn gif_interlace_row_map(height: usize) -> Vec<usize> {
     rows
 }
 
-/// Clean-room GIF variable-width LSB-first LZW decompressor (up to 12-bit / 4096 entries).
+/// GIF variable-width LSB-first LZW decompressor (up to 12-bit / 4096 entries).
 fn decode_gif_lzw(data: &[u8], min_code_size: u8, max_pixels: usize) -> RasterResult<Vec<u8>> {
     const MAX_TABLE: usize = 4096;
     let clear_code: u16 = 1u16 << min_code_size;
@@ -1014,7 +1014,7 @@ fn decode_gif_lzw(data: &[u8], min_code_size: u8, max_pixels: usize) -> RasterRe
 }
 
 // ============================================================================
-// 4. Clean-Room TIFF Decoder (II/MM, Uncompressed/PackBits/Deflate, Gray/RGB/RGBA/Palette/CMYK)
+// 4. TIFF Decoder (II/MM, Uncompressed/PackBits/Deflate, Gray/RGB/RGBA/Palette/CMYK)
 // ============================================================================
 
 #[derive(Clone, Copy)]
@@ -1435,7 +1435,7 @@ pub fn decode_tiff(bytes: &[u8]) -> RasterResult<RgbaImage> {
     Ok(img)
 }
 
-/// Clean-room TIFF PackBits decompressor bounded to `max_out` bytes.
+/// TIFF PackBits decompressor bounded to `max_out` bytes.
 fn decode_packbits(src: &[u8], max_out: usize) -> RasterResult<Vec<u8>> {
     let mut out = Vec::with_capacity(max_out.min(65_536));
     let mut i = 0usize;
@@ -1484,7 +1484,7 @@ fn decode_zlib_bounded(src: &[u8], max_bytes: u64) -> RasterResult<Vec<u8>> {
 }
 
 // ============================================================================
-// 5. Clean-Room ICO / CUR Decoder (highest-res BMP DIB or embedded PNG entry)
+// 5. ICO / CUR Decoder (highest-res BMP DIB or embedded PNG entry)
 // ============================================================================
 
 /// Decode an ICO or CUR container by selecting the highest-resolution entry (tie-breaking on
@@ -1551,7 +1551,7 @@ pub fn decode_ico(bytes: &[u8]) -> RasterResult<RgbaImage> {
 }
 
 // ============================================================================
-// 6. Clean-Room Baseline Sequential JPEG Decoder (ITU-T T.81 SOF0 / SOF1)
+// 6. Baseline Sequential JPEG Decoder (ITU-T T.81 SOF0 / SOF1)
 // ============================================================================
 
 const JPEG_ZIGZAG: [usize; 64] = [
@@ -1748,7 +1748,7 @@ fn idct_8x8(block: &[i32; 64]) -> [u8; 64] {
     out
 }
 
-/// Clean-room baseline/extended sequential JPEG (`SOF0` / `SOF1`) decoder returning [`RgbaImage`].
+/// Baseline/extended sequential JPEG (`SOF0` / `SOF1`) decoder returning [`RgbaImage`].
 pub fn decode_jpeg(bytes: &[u8]) -> RasterResult<RgbaImage> {
     if bytes.len() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
         return Err(RasterError::MalformedImage(
@@ -1917,7 +1917,7 @@ pub fn decode_jpeg(bytes: &[u8]) -> RasterResult<RgbaImage> {
             }
             0xC2 => {
                 return Err(RasterError::UnsupportedFormat(
-                    "progressive JPEG (SOF2) not supported in clean-room baseline decoder".into(),
+                    "progressive JPEG (SOF2) not supported in baseline decoder".into(),
                 ));
             }
             0xDA => {

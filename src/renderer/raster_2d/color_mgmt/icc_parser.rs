@@ -6,7 +6,7 @@
 //! - Tag table parsing for `desc` (v2 ASCII & v4 `mluc` UTF-16BE), `wtpt`, `bkpt`,
 //!   `rXYZ`/`gXYZ`/`bXYZ`, `rTRC`/`gTRC`/`bTRC`/`kTRC` (`curv` identity/gamma/sampled &
 //!   `para` parametric types 0–4), `chad`, and `A2B0`/`B2A0` (`mft1` 8-bit & `mft2` 16-bit LUTs)
-//! - Built-in clean-room profiles: sRGB (IEC 61966-2-1), Adobe RGB (1998), Display P3,
+//! - Built-in profiles: sRGB (IEC 61966-2-1), Adobe RGB (1998), Display P3,
 //!   and FOGRA39-approx coated offset CMYK
 //! - Exact Bradford chromatic adaptation (D65 ↔ ICC D50 PCS) and cross-profile RGB/CMYK conversion
 
@@ -755,7 +755,7 @@ impl IccProfile {
                 pcs_illuminant: ICC_D50_WHITE,
                 ..IccHeader::default()
             },
-            description: "sRGB IEC61966-2.1 (Clean-Room)".to_string(),
+            description: "sRGB IEC61966-2.1 (Built-in)".to_string(),
             copyright: Some("Apache-2.0 hwp2x built-in profile".to_string()),
             media_white_point: Some(ICC_D50_WHITE),
             media_black_point: Some(IccXyz::new(0.0, 0.0, 0.0)),
@@ -786,7 +786,7 @@ impl IccProfile {
                 pcs_illuminant: ICC_D50_WHITE,
                 ..IccHeader::default()
             },
-            description: "Adobe RGB (1998) (Clean-Room)".to_string(),
+            description: "Adobe RGB (1998) (Built-in)".to_string(),
             copyright: Some("Apache-2.0 hwp2x built-in profile".to_string()),
             media_white_point: Some(ICC_D50_WHITE),
             media_black_point: Some(IccXyz::new(0.0, 0.0, 0.0)),
@@ -817,7 +817,7 @@ impl IccProfile {
                 pcs_illuminant: ICC_D50_WHITE,
                 ..IccHeader::default()
             },
-            description: "Display P3 (Clean-Room)".to_string(),
+            description: "Display P3 (Built-in)".to_string(),
             copyright: Some("Apache-2.0 hwp2x built-in profile".to_string()),
             media_white_point: Some(ICC_D50_WHITE),
             media_black_point: Some(IccXyz::new(0.0, 0.0, 0.0)),
@@ -851,7 +851,7 @@ impl IccProfile {
                 pcs_illuminant: ICC_D50_WHITE,
                 ..IccHeader::default()
             },
-            description: "FOGRA39-Approx Coated Offset CMYK (Clean-Room)".to_string(),
+            description: "FOGRA39-Approx Coated Offset CMYK (Built-in)".to_string(),
             copyright: Some("Apache-2.0 hwp2x built-in profile".to_string()),
             media_white_point: Some(IccXyz::new(0.850_0, 0.880_0, 0.745_0)),
             media_black_point: Some(IccXyz::new(0.012_0, 0.012_5, 0.010_5)),
