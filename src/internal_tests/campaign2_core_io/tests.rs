@@ -5,10 +5,10 @@
 //! 2. Query Optimizer v4 + Extensions (`HQL`, `KoreanAnalyzer`, `BkTree`, `H2IX`) + Multi-Doc `CorpusIndex`
 //! 3. Collaboration (`CRDT`, `Sync`, `OT`, `Presence`, `RevisionLog`) + Workflow (`Redline`, `Review`, `Comments`, `XRef`, `DLP`)
 //! 4. Storage (`PieceTable`, `StringInterner`, `SlabArena`, `WalJournal`) + `Forms` + `Pipeline` (`DAG`, `LPT`, `StageCache`)
-//! 5. Sandboxed `HwpScript` VM + `tables_pro` + `RAG` (Outline, 6-format Table Linearizer, Chunker, Visual Citations)
+//! 5. Sandboxed `HwpScript` VM + `RAG` (Outline, 6-format Table Linearizer, Chunker, Visual Citations)
 //! 6. `model` Core (`color`, `cascade`, `visitor`) + `diff_patch` (`patience_myers`, `three_way_merge`, `H2MP`, `canonicalizer`)
 //! 7. `serializer` Suite (`patch`, `pro`, `office_pro`, `crypto_pro`, `archive_pro`)
-//! 8. `interop` + `parser` (`compat`, `binary_pro`, `forensics_pro`) + `emf` (`pro`, `codecs`) + `ooxml_chart` (`pro`, `render_pro`) + `validator::pro`
+//! 8. `interop` + `parser` (`compat`, `binary_pro`, `forensics_pro`) + `emf::codecs` + `validator::pro`
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Write};
@@ -22,8 +22,8 @@ use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
 
 use crate::document_core::{DocumentBuilder, DocumentCore, EditCommand};
 use crate::model::{
-    ApplyPageTarget, BinDataItem, Caption, CharShape, CheckState, ContainerShape, DocInfo,
-    Document, DocumentFormat, DocumentLossless, DocumentVersion, DrawingGeometry, EquationObject,
+    ApplyPageTarget, BinDataItem, Caption, CharShape, CheckState, ContainerShape, Document,
+    DocumentFormat, DocumentLossless, DocumentVersion, DrawingGeometry, EquationObject,
     FieldControl, FieldKind, FontFace, FootnoteObject, FormControlKind, FormObject, HeaderFooter,
     HeadingKind, InlineControl, LineSeg, LineSpacingKind, OleObject, PageDef, ParaShape, Paragraph,
     ParagraphExt, PictureObject, RichInlineControl, RichShapeObject, RichTable, Run, ScriptGroup,
@@ -2603,193 +2603,6 @@ fn c2_17_scripting_vm_language_closures_korean_nlp_and_sandbox() {
 }
 
 #[test]
-fn c2_18_tables_pro_pivot_korean_sort_filter_cond_format_and_csv() {
-    use crate::document_core::tables_pro::{
-        CellRange, CellStyleOverride, ColorScale3, ColumnFilter, ConditionalFormatKind,
-        ConditionalFormatRule, CsvOptions, DataBarRule, FilterPredicate, HighlightCondition,
-        HighlightRule, IconGlyph, IconSetKind, IconSetRule, InferredColumnType, NumberFormatSpec,
-        PivotAgg, PivotRenderOptions, PivotSpec, SortKey, SortKind, SortOptions, TableFilter,
-        TabularDataset, apply_conditional_formatting, build_pivot_from_dataset, csv_to_hwp_table,
-        hwp_table_to_csv, hwp_table_to_json_records, hwp_table_to_tsv, matching_row_indices,
-        parse_csv, parse_tsv, sort_table_with_options,
-    };
-
-    // 1. Multi-level Pivot Table with merged headers, subtotals & KRW currency formatting
-    let ds = TabularDataset::new(
-        vec![
-            "부서".into(),
-            "팀".into(),
-            "연도".into(),
-            "분기".into(),
-            "금액".into(),
-        ],
-        vec![
-            vec![
-                "개발".into(),
-                "백엔드".into(),
-                "2025".into(),
-                "Q1".into(),
-                "₩1,000".into(),
-            ],
-            vec![
-                "개발".into(),
-                "백엔드".into(),
-                "2025".into(),
-                "Q2".into(),
-                "₩2,000".into(),
-            ],
-            vec![
-                "개발".into(),
-                "프론트".into(),
-                "2025".into(),
-                "Q1".into(),
-                "₩1,500".into(),
-            ],
-            vec![
-                "영업".into(),
-                "국내".into(),
-                "2026".into(),
-                "Q1".into(),
-                "₩3,000".into(),
-            ],
-        ],
-    );
-    let spec = PivotSpec::new(
-        vec!["부서".into(), "팀".into()],
-        vec!["연도".into(), "분기".into()],
-        "금액",
-        PivotAgg::Sum,
-    );
-    let piv = build_pivot_from_dataset(
-        &ds,
-        &spec,
-        &PivotRenderOptions {
-            number_format: NumberFormatSpec::Currency {
-                symbol: "₩".into(),
-                decimals: 0,
-                prefix: true,
-            },
-            ..PivotRenderOptions::default()
-        },
-        None,
-    )
-    .unwrap();
-    assert_eq!(piv.header_row_count, 2);
-    assert_eq!(piv.grand_total_value, Some(7_500.0));
-    assert_eq!(piv.subtotal_row_indices.len(), 2);
-
-    // 2. Korean locale-aware multi-key sort & auto-filter
-    let mut stbl = make_simple_table(
-        &["부서", "연봉", "입사일"],
-        &[
-            &["영업팀", "₩55,000", "2024년 5월 1일"],
-            &["개발팀", "60,000원", "2023-11-20"],
-            &["개발팀", "₩45,000", "2024/03/15"],
-            &["기획팀", "", "2022년 12월 31일"],
-        ],
-    );
-    sort_table_with_options(
-        &mut stbl,
-        &[SortKey::asc(1, SortKind::Numeric)],
-        &SortOptions {
-            header_rows: Some(1),
-            case_sensitive: false,
-            blanks_last: true,
-        },
-    )
-    .unwrap();
-    assert_eq!(stbl.cell(1, 1).unwrap().plain_text(), "₩45,000");
-    assert_eq!(stbl.cell(4, 1).unwrap().plain_text(), "");
-    let or_flt = TableFilter::or(vec![
-        ColumnFilter::new(1, FilterPredicate::Blank),
-        ColumnFilter::new(0, FilterPredicate::Equals("영업팀".into())),
-    ]);
-    assert_eq!(matching_row_indices(&stbl, &or_flt).unwrap(), vec![2, 4]);
-
-    // 3. Conditional Formatting (DuplicateValues, ColorScale3, DataBar, TrafficLights)
-    let mut ctbl = make_simple_table(
-        &["코드", "점수", "증감", "신호"],
-        &[
-            &["A01", "0", "-50", "10"],
-            &["B02", "50", "25", "50"],
-            &["A01", "100", "100", "90"],
-        ],
-    );
-    let mut doc_info = DocInfo::default();
-    let rules = vec![
-        ConditionalFormatRule::new(
-            CellRange::body_column(&ctbl, 0).unwrap(),
-            ConditionalFormatKind::Highlight(HighlightRule {
-                condition: HighlightCondition::DuplicateValues,
-                style: CellStyleOverride::light_red_fill(),
-            }),
-        ),
-        ConditionalFormatRule::new(
-            CellRange::body_column(&ctbl, 1).unwrap(),
-            ConditionalFormatKind::ColorScale3(ColorScale3::new(
-                ColorRef::rgb(255, 0, 0),
-                ColorRef::rgb(255, 255, 0),
-                ColorRef::rgb(0, 255, 0),
-            )),
-        ),
-        ConditionalFormatRule::new(
-            CellRange::body_column(&ctbl, 2).unwrap(),
-            ConditionalFormatKind::DataBar(DataBarRule::new(ColorRef::rgb(70, 130, 220))),
-        ),
-        ConditionalFormatRule::new(
-            CellRange::body_column(&ctbl, 3).unwrap(),
-            ConditionalFormatKind::IconSet(IconSetRule {
-                kind: IconSetKind::TrafficLights,
-                reverse: false,
-                thresholds: None,
-                annotate_cell_text: true,
-            }),
-        ),
-    ];
-    let cf_rep = apply_conditional_formatting(&mut ctbl, &mut doc_info, &rules).unwrap();
-    assert!(cf_rep.get(1, 0).is_some() && cf_rep.get(2, 0).is_none());
-    assert!(
-        cf_rep
-            .get(1, 2)
-            .unwrap()
-            .data_bar
-            .as_ref()
-            .unwrap()
-            .negative
-    );
-    assert_eq!(
-        cf_rep.get(3, 3).unwrap().icon,
-        Some(IconGlyph::TrafficGreen)
-    );
-    assert!(ctbl.cell(3, 3).unwrap().plain_text().starts_with("🟢 "));
-
-    // 4. RFC 4180 CSV/TSV/JSON bidirectional codecs with BOM & type inference
-    let csv = "\u{FEFF}이름,연봉,성장률,입사일,활성,비고\r\n홍길동,₩50000,12.5%,2024-03-01,true,\"He said \"\"안녕\"\"\n둘째줄\"\r\n";
-    let parsed = parse_csv(csv, &CsvOptions::csv()).unwrap();
-    assert_eq!(
-        parsed.column_types,
-        vec![
-            InferredColumnType::Text,
-            InferredColumnType::Currency,
-            InferredColumnType::Percent,
-            InferredColumnType::Date,
-            InferredColumnType::Boolean,
-            InferredColumnType::Text,
-        ]
-    );
-    let htbl = csv_to_hwp_table(csv, &CsvOptions::csv(), HwpUnit::from_mm(150.0)).unwrap();
-    let re_csv = hwp_table_to_csv(&htbl, &CsvOptions::csv());
-    assert_eq!(
-        parse_csv(&re_csv, &CsvOptions::csv()).unwrap().rows,
-        parsed.rows
-    );
-    let tsv = hwp_table_to_tsv(&htbl);
-    assert_eq!(parse_tsv(&tsv).unwrap().headers, parsed.headers);
-    let jrecs = hwp_table_to_json_records(&htbl, true).unwrap();
-    assert_eq!(jrecs[0]["활성"], serde_json::json!(true));
-}
-
-#[test]
 fn c2_19_rag_outline_merged_table_linearizer_and_atomic_chunking() {
     use crate::document_core::rag::{
         ChunkKind, ChunkOptions, HeadingSource, LinearizeFormat, RagChunk, build_outline_tree,
@@ -4115,52 +3928,13 @@ fn c2_30_parser_binary_pro_and_forensics_pro_security_carving_johab() {
 }
 
 #[test]
-fn c2_31_emf_pro_and_codecs_svg_rop3_regions_eps_dxf_pdf_opt_cache() {
+fn c2_31_emf_codecs_dxf_pdf_opt_cache() {
     use crate::emf::codecs::{
         DxfImportOptions, MetaOptConfig, OutlineCache, douglas_peucker,
         optimize_scene_vector_geometry, parse_dxf_with_options, pdf_stream_to_scene,
     };
-    use crate::emf::pro::{
-        GdiRegion, ROP3_SRCCOPY, ROP3_SRCINVERT, RegionComplexity, RegionRect, apply_rop3_buffer,
-        build_dos_eps, eval_rop3_u64, import_eps_bytes, import_svg_str, parse_svg_path_d,
-    };
 
-    // 1. SVG 1.1 importer + path parser + SceneLayerTree validation
-    let path = parse_svg_path_d("M10 10 L50 10 A20,20 0 0170,30 Z").unwrap();
-    assert!(path.is_finite());
-    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" viewBox="0 0 120 80">
-      <defs><linearGradient id="g"><stop offset="0%" stop-color="#ff0000"/><stop offset="100%" stop-color="#0000ff"/></linearGradient></defs>
-      <rect x="5" y="5" width="60" height="40" fill="url(#g)" stroke="#112233" stroke-width="2"/>
-      <circle cx="90" cy="40" r="20" fill="green"/>
-    </svg>"##;
-    let svg_res = import_svg_str(svg).unwrap();
-    assert!(validate_scene_tree(&svg_res.tree, Some(&svg_res.resources)).is_valid());
-
-    // 2. ROP3 SWAR engine & GdiRegion Y-X scanline boolean algebra
-    assert_eq!(
-        eval_rop3_u64(ROP3_SRCCOPY, 0, 0xCAFE_BABE, 0x1234),
-        0xCAFE_BABE
-    );
-    let mut dst = [0xAAu8; 16];
-    apply_rop3_buffer(ROP3_SRCINVERT, &[0u8; 16], &[0xFFu8; 16], &mut dst);
-    assert_eq!(dst, [0x55u8; 16]);
-
-    let outer = GdiRegion::from_rect(RegionRect::new(0, 0, 100, 100));
-    let hole = GdiRegion::from_rect(RegionRect::new(25, 25, 75, 75));
-    let frame = outer.diff(&hole);
-    assert_eq!(frame.complexity(), RegionComplexity::ComplexRegion);
-    assert_eq!(frame.area(), 7_500);
-    assert!(!frame.point_in_region(50, 50));
-    assert!(frame.point_in_region(10, 10));
-    assert_eq!(frame.or(&hole), outer);
-
-    // 3. Binary DOS EPS importer
-    let eps_ps = "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 100 50\n1 0 0 setrgbcolor 10 10 moveto 80 0 rlineto stroke showpage\n%%EOF\n";
-    let dos_eps = build_dos_eps(eps_ps.as_bytes(), Some(b"WMF"), None);
-    let eps_res = import_eps_bytes(&dos_eps).unwrap();
-    assert!(validate_scene_tree(&eps_res.tree, None).is_valid());
-
-    // 4. DXF importer, PDF vector stream bridge, Douglas-Peucker optimizer & OutlineCache
+    // DXF importer, PDF vector stream bridge, Douglas-Peucker optimizer & OutlineCache
     let dxf = "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0.0\n20\n0.0\n11\n100.0\n21\n50.0\n0\nENDSEC\n0\nEOF\n";
     let dxf_res = parse_dxf_with_options(dxf, &DxfImportOptions::default()).unwrap();
     assert!(validate_scene_tree(&dxf_res.tree, None).is_valid());
@@ -4219,226 +3993,13 @@ fn c2_31_emf_pro_and_codecs_svg_rop3_regions_eps_dxf_pdf_opt_cache() {
 }
 
 #[test]
-fn c2_32_ooxml_chart_pro_render_pro_and_validator_pro_auto_fix_gov_audit() {
-    use crate::ooxml_chart::pro::{
-        BinWidthRule, Camera3D, Face3D, FunnelConfig, FunnelStage, HierarchyNode, HistogramConfig,
-        Scene3D, SparklineKind, SparklineSpec, SunburstConfig, TreemapConfig, Vec3,
-        WaterfallConfig, WaterfallItem, render_funnel, render_histogram, render_sparkline_svg,
-        render_sunburst, render_treemap, render_waterfall,
-    };
-    use crate::ooxml_chart::render_pro::{
-        CalendarDate, ChartRenderPro, ChartRenderProConfig, ComboAxisAssignment, ComboChartSpec,
-        ComboSeriesSpec, DateLabelFormat, DualAxisSyncConfig, DualAxisSyncMode,
-        ErrorBarComputationMode, ErrorBarProSpec, LogBase, LogTickConfig, NumberFormatStyle,
-        PieCalloutConfig, ReferenceLineSpec, RegressionKind, RegressionOptions, TargetZoneSpec,
-        WilkinsonConfig, fit_regression, format_korean_compact, pie_slices_from_values,
-        solve_datetime_ticks, solve_log_ticks, solve_pie_callouts, solve_wilkinson_ticks,
-        synchronize_dual_axes,
-    };
-    use crate::ooxml_chart::theme::ChartTheme;
+fn c2_32_validator_pro_auto_fix_gov_audit() {
     use crate::validator::pro::{
         AutoFixOptions, FontLicenseTier, KoreanGovConfig, audit_document_font_licenses,
         auto_fix_document, classify_font_license, run_pro_audit, validate_korean_gov_rules,
     };
 
-    // 1. ooxml_chart::pro (3D Painter's + Histogram + Waterfall + Funnel + Treemap + Sunburst + Sparkline)
-    let vp = RectPx {
-        x: 0.0,
-        y: 0.0,
-        width: 360.0,
-        height: 240.0,
-    };
-    let theme = ChartTheme::office_default();
-    let cam = Camera3D::perspective(0.0, 0.0, 35.0);
-    let mut s3d = Scene3D::new();
-    s3d.push_face(Face3D::new(
-        vec![
-            Vec3::new(-0.3, -0.3, 0.6),
-            Vec3::new(0.3, -0.3, 0.6),
-            Vec3::new(0.3, 0.3, 0.6),
-            Vec3::new(-0.3, 0.3, 0.6),
-        ],
-        PaintColor::rgb(100, 150, 220),
-    ));
-    s3d.push_face(Face3D::new(
-        vec![
-            Vec3::new(-0.3, -0.3, -0.6),
-            Vec3::new(0.3, -0.3, -0.6),
-            Vec3::new(0.3, 0.3, -0.6),
-            Vec3::new(-0.3, 0.3, -0.6),
-        ],
-        PaintColor::rgb(200, 80, 80),
-    ));
-    let sorted3d = s3d.project_and_sort(&cam, vp);
-    assert_eq!((sorted3d[0].face_index, sorted3d[1].face_index), (1, 0));
-
-    let hist_vals: Vec<f64> = (0..64).map(|i| i as f64 * 1.5).collect();
-    let (hsol, hcmds) = render_histogram(
-        &hist_vals,
-        vp,
-        &HistogramConfig {
-            rule: BinWidthRule::Sturges,
-            ..Default::default()
-        },
-        &theme,
-    );
-    assert_eq!(hsol.total_count, 64);
-    assert!(!hcmds.is_empty());
-
-    let (wbars, _) = render_waterfall(
-        &[
-            WaterfallItem {
-                label: "Start".into(),
-                value: 100.0,
-                is_subtotal: false,
-                is_total: true,
-            },
-            WaterfallItem::delta("Add", 50.0),
-            WaterfallItem::delta("Sub", -30.0),
-            WaterfallItem::total("End"),
-        ],
-        vp,
-        &WaterfallConfig::default(),
-    );
-    assert!((wbars[3].end_value - 120.0).abs() < 1e-9);
-
-    let (flay, _) = render_funnel(
-        &[
-            FunnelStage {
-                label: "Visit".into(),
-                value: 1000.0,
-                color: None,
-            },
-            FunnelStage {
-                label: "Buy".into(),
-                value: 200.0,
-                color: None,
-            },
-        ],
-        vp,
-        &FunnelConfig::default(),
-        &theme,
-    );
-    assert!((flay[1].pct_of_initial - 20.0).abs() < 1e-9);
-
-    let htree = vec![
-        HierarchyNode::branch(
-            "Eng",
-            vec![
-                HierarchyNode::leaf("Core", 60.0),
-                HierarchyNode::leaf("QA", 40.0),
-            ],
-        ),
-        HierarchyNode::leaf("Ops", 50.0),
-    ];
-    let (tiles, _) = render_treemap(&htree, vp, &TreemapConfig::default(), &theme);
-    let leaf_area: f64 = tiles.iter().filter(|t| t.is_leaf).map(|t| t.area()).sum();
-    assert!((leaf_area - vp.width * vp.height).abs() < 1e-5);
-    let (arcs, _) = render_sunburst(&htree, vp, &SunburstConfig::default(), &theme);
-    assert!(!arcs.is_empty());
-    let spark_svg = render_sparkline_svg(
-        &SparklineSpec::from_values(SparklineKind::Line, &[1.0, 4.0, 2.0, 6.0]),
-        80.0,
-        24.0,
-    );
-    assert!(spark_svg.contains("<svg"));
-
-    // 2. ooxml_chart::render_pro (Wilkinson, Log, DateTime, Regression, 20-slice Pie, Dual-Y Combo)
-    let wticks = solve_wilkinson_ticks(3.2, 97.4, &WilkinsonConfig::default());
-    assert!(wticks.min <= 3.2 && wticks.max >= 97.4);
-    let lticks = solve_log_ticks(1.5, 8500.0, &LogTickConfig::default());
-    assert!((lticks.base - LogBase::Base10.as_f64()).abs() < 1e-12);
-    let dticks = solve_datetime_ticks(
-        CalendarDate::new(2025, 1, 1),
-        CalendarDate::new(2026, 6, 30),
-        7,
-        DateLabelFormat::KoreanQuarter,
-    );
-    assert_eq!(dticks.ticks[0].label, "2025년 Q1");
-    assert_eq!(format_korean_compact(120_000_000.0, 1), "1.2억");
-
-    let pts: Vec<(f64, f64)> = (0..=8).map(|i| (i as f64, 2.5 * i as f64 - 1.5)).collect();
-    let reg = fit_regression(&pts, &RegressionOptions::linear()).unwrap();
-    assert!((reg.diagnostics.r_squared - 1.0).abs() < 1e-12);
-
-    let vals20: Vec<f64> = (1..=20).rev().map(|x| x as f64).collect();
-    let lbls20: Vec<String> = (1..=20).map(|i| format!("S{i:02}")).collect();
-    let slices20 = pie_slices_from_values(
-        &lbls20,
-        &vals20,
-        &ChartRenderProConfig::default().palette,
-        0.0,
-        &[],
-    );
-    let pie_sol = solve_pie_callouts(
-        &slices20,
-        &PieCalloutConfig::new(
-            320.0,
-            210.0,
-            95.0,
-            RectPx {
-                x: 10.0,
-                y: 20.0,
-                width: 620.0,
-                height: 380.0,
-            },
-        ),
-    );
-    assert!(pie_sol.zero_overlaps);
-
-    let sync = synchronize_dual_axes(
-        (-200.0, 1000.0),
-        (-0.05, 0.25),
-        &DualAxisSyncConfig {
-            mode: DualAxisSyncMode::AlignZero,
-            ..DualAxisSyncConfig::default()
-        },
-    );
-    assert!(sync.is_zero_aligned);
-
-    let mut bar_s = ComboSeriesSpec::clustered_bar("매출", vec![1.2e8, 1.8e8, 2.4e8]);
-    bar_s.show_data_labels = true;
-    bar_s.error_bars.push(ErrorBarProSpec {
-        mode: ErrorBarComputationMode::Percentage(5.0),
-        ..ErrorBarProSpec::default()
-    });
-    let mut line_s = ComboSeriesSpec::line(
-        "이익률",
-        vec![0.12, 0.18, 0.24],
-        ComboAxisAssignment::Secondary,
-    );
-    line_s.trendlines.push(RegressionOptions {
-        kind: RegressionKind::Linear,
-        ..RegressionOptions::default()
-    });
-    let combo_spec = ComboChartSpec {
-        title: Some("콤보 차트".into()),
-        categories: vec!["Q1".into(), "Q2".into(), "Q3".into()],
-        primary_y_format: NumberFormatStyle::KoreanCompact { decimals: 1 },
-        secondary_y_format: NumberFormatStyle::Percent {
-            decimals: 1,
-            input_is_fraction: true,
-        },
-        series: vec![bar_s, line_s],
-        reference_lines: vec![ReferenceLineSpec::horizontal_secondary(
-            0.20,
-            "목표 20%",
-            PaintColor::rgb(220, 38, 38),
-        )],
-        target_zones: vec![TargetZoneSpec::primary_band(
-            1.5e8,
-            2.5e8,
-            "목표구간",
-            PaintColor::rgb(22, 163, 74),
-        )],
-        ..ComboChartSpec::default()
-    };
-    let combo_out =
-        ChartRenderPro::new(ChartRenderProConfig::korean_executive()).render_combo(&combo_spec);
-    assert!(combo_out.layout.validation_report.is_valid());
-    assert_eq!(combo_out.layout.label_overlap_count, 0);
-
-    // 3. validator::pro: auto_fix, Korean gov rules, font license auditor & run_pro_audit
+    // validator::pro: auto_fix, Korean gov rules, font license auditor & run_pro_audit
     let mut broken = Document::new_blank();
     broken.summary.title = "행정 문서".into();
     broken.summary.author = "행정안전부".into();
@@ -5069,61 +4630,6 @@ fn c2_41_scripting_vm_error_spans_cyclic_array_and_stdlib() {
     assert_eq!(std["joined"], "a|b|c");
     assert_eq!(std["sum"], 60);
     assert_eq!(std["masked"], "010-****-5678");
-}
-
-#[test]
-fn c2_42_tables_pro_cond_format_topn_stop_if_true_and_csv_errors() {
-    use crate::document_core::tables_pro::{
-        CellRange, CellStyleOverride, ColorScale2, ConditionalFormatKind, ConditionalFormatRule,
-        CsvOptions, HighlightCondition, HighlightRule, IconGlyph, IconSetKind, IconSetRule,
-        evaluate_conditional_formatting, parse_csv,
-    };
-
-    let tbl = make_simple_table(
-        &["키", "수치"],
-        &[&["X", "10"], &["Y", "20"], &["X", "30"], &["Z", "40"]],
-    );
-    let rules = vec![
-        ConditionalFormatRule::new(
-            CellRange::body_column(&tbl, 0).unwrap(),
-            ConditionalFormatKind::Highlight(HighlightRule {
-                condition: HighlightCondition::UniqueValues,
-                style: CellStyleOverride::light_green_fill(),
-            }),
-        ),
-        ConditionalFormatRule::new(
-            CellRange::body_column(&tbl, 1).unwrap(),
-            ConditionalFormatKind::Highlight(HighlightRule {
-                condition: HighlightCondition::TopN(1),
-                style: CellStyleOverride::light_yellow_fill(),
-            }),
-        )
-        .stop_if_true(true),
-        ConditionalFormatRule::new(
-            CellRange::body_column(&tbl, 1).unwrap(),
-            ConditionalFormatKind::ColorScale2(ColorScale2::new(
-                ColorRef::rgb(255, 255, 255),
-                ColorRef::rgb(0, 0, 255),
-            )),
-        ),
-        ConditionalFormatRule::new(
-            CellRange::body_column(&tbl, 1).unwrap(),
-            ConditionalFormatKind::IconSet(IconSetRule::new(IconSetKind::Stars)),
-        ),
-    ];
-    let rep = evaluate_conditional_formatting(&tbl, &rules).unwrap();
-    assert!(rep.get(2, 0).is_some() && rep.get(1, 0).is_none());
-    // Row 4 stopped at rule 1 (TopN) so ColorScale2 & Stars did not overwrite yellow
-    assert_eq!(
-        rep.get(4, 1).unwrap().background_color,
-        Some(ColorRef::rgb(255, 235, 156))
-    );
-    assert_eq!(rep.get(4, 1).unwrap().matched_rule_indices, vec![1]);
-    assert_eq!(rep.get(1, 1).unwrap().icon, Some(IconGlyph::StarEmpty));
-
-    // Malformed RFC 4180 CSV quotes must fail cleanly
-    assert!(parse_csv("a,b\n1,\"unclosed", &CsvOptions::csv()).is_err());
-    assert!(parse_csv("a,b\n\"hi\"bad,2", &CsvOptions::csv()).is_err());
 }
 
 #[test]

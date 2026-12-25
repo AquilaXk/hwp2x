@@ -21,9 +21,7 @@ pub mod anchor;
 pub mod caption;
 pub mod contour;
 pub mod exclusion;
-pub mod pro;
 pub mod scope;
-pub mod solver_pro;
 
 #[cfg(test)]
 mod tests;

@@ -107,8 +107,10 @@ pub fn gaussian_blur(img: &RgbaImage, sigma: f32) -> RgbaImage {
         }
     }
 
-    RgbaImage::from_premultiplied_f32(img.width, img.height, &dst)
-        .expect("dimensions already validated")
+    match RgbaImage::from_premultiplied_f32(img.width, img.height, &dst) {
+        Ok(blurred) => blurred,
+        Err(_) => img.clone(),
+    }
 }
 
 /// Unsharp mask sharpening: `out = orig + amount * (orig - gaussian_blur(orig, sigma))`

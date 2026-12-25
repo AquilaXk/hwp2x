@@ -1,4 +1,3 @@
-pub mod analytics_pro;
 pub mod builder;
 pub mod collab;
 pub mod commands;
@@ -20,7 +19,6 @@ pub mod scripting;
 pub mod security;
 pub mod storage;
 pub mod table_calc;
-pub mod tables_pro;
 pub mod workflow;
 
 pub use builder::{DocumentBuilder, ParagraphStyle};
@@ -307,7 +305,11 @@ impl DocumentCore {
         if tx.depth > 0 {
             return Ok(false);
         }
-        let finished = self.active_tx.take().expect("active_tx present");
+        let Some(finished) = self.active_tx.take() else {
+            return Err(Hwp2xError::Command(
+                "No active transaction to commit".to_string(),
+            ));
+        };
         if finished.command_count == 0 {
             return Ok(false);
         }

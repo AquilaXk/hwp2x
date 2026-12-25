@@ -19,8 +19,6 @@ pub(crate) mod raster_pro;
 #[allow(dead_code, unused_imports)]
 pub(crate) mod resources;
 #[allow(dead_code, unused_imports)]
-pub(crate) mod scene_pro;
-#[allow(dead_code, unused_imports)]
 pub(crate) mod text_source;
 #[allow(dead_code, unused_imports)]
 pub(crate) mod tiles;

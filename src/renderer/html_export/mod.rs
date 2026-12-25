@@ -10,7 +10,6 @@
 
 pub mod epub_pro;
 pub mod fixed;
-pub mod pro;
 pub mod semantic;
 
 #[cfg(test)]

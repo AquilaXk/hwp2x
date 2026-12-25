@@ -13,7 +13,6 @@
 //! - [`render`]: Auto-sizing vector delimiters, `offset_ops`, and Paint IR v2 emission.
 
 pub mod bridge;
-pub mod engine_pro;
 pub mod layout;
 pub mod lexer;
 pub mod parser;

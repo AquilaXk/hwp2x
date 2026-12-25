@@ -18,7 +18,6 @@ pub mod emf_parser;
 pub mod emf_plus;
 pub mod gdi;
 pub mod path;
-pub mod pro;
 pub mod render;
 pub mod wmf;
 

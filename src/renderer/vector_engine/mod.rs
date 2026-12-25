@@ -16,11 +16,9 @@
 //!   operations (`Union`/`Intersection`/`Difference`/`Xor`), winding normalizer, and point-in-path
 //!   hit-testing
 
-pub mod boolean_pro;
 pub mod clipper;
 pub mod curves;
 pub mod gradient_mesh;
-pub mod stroke_pro;
 pub mod stroker;
 pub mod tessellator;
 

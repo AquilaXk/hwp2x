@@ -13,9 +13,7 @@
 
 pub mod color_mgmt;
 pub mod compositor;
-pub mod compositor_pro;
 pub mod edge_aa;
-pub mod filters_pro;
 pub mod shaders;
 pub mod spans;
 

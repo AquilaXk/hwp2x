@@ -29,10 +29,8 @@ pub mod grid;
 pub mod grid_solver;
 pub mod junctions;
 pub mod matrix;
-pub mod pro;
 pub mod sizing;
 pub mod splitting;
-pub mod visual_fx;
 
 #[cfg(test)]
 mod tests;

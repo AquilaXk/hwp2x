@@ -36,8 +36,6 @@ pub mod shapes;
 pub mod shaping;
 pub mod svg;
 #[doc(hidden)]
-pub mod svg_pro;
-#[doc(hidden)]
 pub mod table_layout;
 #[doc(hidden)]
 pub mod typeset;

@@ -17,13 +17,11 @@
 //!   `pagination`, `shapes`, `equation`, `ooxml_chart`, and `emf` with `MergedColumn` footnote
 //!   rollback, pre-shaping `TrackChangeViewMode` filtering, and O(1) `relayout_incremental`.
 
-pub mod book_pro;
 pub mod checkpoint;
 pub mod compat;
 pub mod compositor;
 pub mod cross_ref;
 pub mod flow;
-pub mod flow_pro;
 pub mod grid_composer;
 pub mod lookahead;
 pub mod print_engine;

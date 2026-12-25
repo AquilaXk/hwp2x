@@ -5,28 +5,21 @@
 //! 1. OpenType Shaping (`shaping`, `shaping::adv`, `shaping::complex_pro`) + TrueType/CFF
 //!    Subsetting (`font_subset`, `pdf_pro::engine::cff_subset`) + Auto-Hinter/SDF-MSDF/`gvar`/WOFF2
 //!    (`font_pro::raster_hint`)
-//! 2. LayoutV2 + Knuth-Plass + GridComposer + 12-Plane PageCompositor + Continuous Flow / DP
-//!    Pagination / DropCap / Incremental Relayout + BookComposer (TOC/Korean Index/StyleRef/Fixed-Point)
-//! 3. Table Layout Matrix + Nested/Split Adv + VisualFx (Data Bars/Icon Sets/Sparklines/Diagonal
-//!    Headers) + Active-Set QP GridSolver / BorderConflict / RotatedCells / ARIA
-//! 4. Float Placement Pro + STR R-Tree + Minkowski Contour Offset + Magnetic Snap + Cross-Page
-//!    Anchor Migration
-//! 5. Typeset UAX #14/#29 + Optical Protrusion/Hz/Ruby + Vertical Tategaki/UAX #50/TCY/Old Hangul
+//! 2. LayoutV2 + Knuth-Plass + GridComposer + 12-Plane PageCompositor
+//! 3. Table Layout Matrix + Nested/Split Adv + Active-Set QP GridSolver / BorderConflict /
+//!    RotatedCells / ARIA
+//! 4. Typeset UAX #14/#29 + Optical Protrusion/Hz/Ruby + Vertical Tategaki/UAX #50/TCY/Old Hangul
 //!    + Full UAX #9 BiDi + Micro-Typography (`aki`/`yakumono`/rivers/fallback)
-//! 6. Vector Engine + Sweepline Polygon Boolean (Union/Intersection/Diff/Xor area conservation)
-//!    + Tiller-Hanson Cubic Offset + Calligraphic Brush + Arc-Length Dashing
-//! 7. Raster2D + ICC/3D LUT/Halftone/Prepress + SVG Filter DAG + 16-bit HDR Linear Compositor /
-//!    Dithering / EWA Homography
-//! 8. Shapes Presets + 3D/WordArt-24/Themes + SmartArt/A* Connectors + Sugiyama DAG / Mindmap /
-//!    Fishbone / BPMN Diagrams
-//! 9. Equation Bridge (LaTeX/MathML/OMML) + VisualPro TeX Boxes/Korean Speech + EnginePro
-//!    (Aligned/Partitioned Matrix/Commutative/Bra-Ket/Tensors) + OpenType MATH/Typst/AsciiMath/SymPy
-//! 10. Backends: Streaming SVG 2.0 Dedup (`svg_pro`), Tile-Parallel PNG/WebP-VP8L (`png_pro`),
-//!     PDF Pro + StreamOpt/XObjectDedup + Interactive Outlines/OCG/PageLabels + PDF/X-4/Spot/
-//!     PDF-UA-1/Linearize, EPUB 3.3 + MathML (`epub_pro`), `H2GPU1` GPU Bridge (`canvas_bridge`),
-//!     Retained Merkle Scene / SAH BVH / `H2PS` (`paint::scene_pro`), and VisualDiffPro
-//!     (SSIM/MS-SSIM/CIEDE2000/YIQ)
-//! 11. End-to-end real HWPX/HWP5 sample rendering checks (gracefully skipped if absent in CI).
+//! 5. Vector Engine Stroker / Tessellator / Gradient Mesh
+//! 6. Raster2D + ICC/3D LUT/Halftone/Prepress
+//! 7. Shapes Presets + SmartArt/A* Connectors
+//! 8. Equation Bridge (LaTeX/MathML/OMML) + VisualPro TeX Boxes/Korean Speech + OpenType MATH /
+//!    Typst / AsciiMath / SymPy (`render_pro2`)
+//! 9. Backends: SVG (`renderer::svg`), Tile-Parallel PNG/WebP-VP8L (`png_pro`), PDF Pro +
+//!    StreamOpt/XObjectDedup + Interactive Outlines/OCG/PageLabels + PDF/X-4/Spot/PDF-UA-1/
+//!    Linearize, EPUB 3.3 + MathML (`epub_pro`), `H2GPU1` GPU Bridge (`canvas_bridge`), and
+//!    VisualDiffPro (SSIM/MS-SSIM/CIEDE2000/YIQ)
+//! 10. End-to-end real HWPX/HWP5 sample rendering checks (gracefully skipped if absent in CI).
 
 use crate::model::{
     Alignment, CharShape, Document, HeadingKind, InlineControl, PageDef, ParaShape, Paragraph, Run,
@@ -804,22 +797,11 @@ mod section_01_shaping_fonts {
 
 mod section_02_layout_v2 {
     use super::build_rich_sample_document;
-    use crate::model::{Document, PageBinding};
+    use crate::model::PageBinding;
     use crate::paint::{PaintBrush, PaintColor, PaintCommand, validate_paint_document};
-    use crate::renderer::layout_v2::book_pro::{
-        BackIndexConfig, BookBlock, BookChapter, BookComposerPro, BookFieldKind, BookProject,
-        CaptionKind, ChapterRole, ChapterStartPolicy, DuplexPageSide, IndexPageEmphasis,
-        LeaderStyle, TocListConfig, TocListGenerator, collapse_page_locators,
-        korean_14_chosung_bucket,
-    };
     use crate::renderer::layout_v2::compositor::{
         CompositionPlane, PageCompositionSpec, PageCompositor, PlaneCommandBatch,
         PlaneVisibilityMask,
-    };
-    use crate::renderer::layout_v2::flow_pro::{
-        ColumnZoneSpec, DocumentEditOp, DropCapLineSpan, DropCapSpec, FlowBlock, FlowProConfig,
-        FlowProEngine, FootnoteRefSpec, IncrementalBlockInput, IncrementalRelayoutConfig,
-        IncrementalRelayoutEngine, SectionBreakKind, blocks_from_model_document,
     };
     use crate::renderer::layout_v2::grid_composer::{
         BindingDirection, BleedBoxSpec, BookletSpreadConfig, CreepMode, FrameId, FrameInsets,
@@ -1039,238 +1021,16 @@ mod section_02_layout_v2 {
         assert_eq!(emitted_masked, vec![0, 1, 2, 4, 5, 6, 7, 8, 10]);
         assert!(composed_masked.validate(None).is_valid());
     }
-
-    #[test]
-    fn test_s02_04_flow_pro_continuous_dropcap_dp_and_o1_incremental_relayout() {
-        // 1. Model Document -> FlowPro bridge
-        let demo = Document::sample_demo();
-        let model_cfg = FlowProConfig::from_page_def(&demo.sections[0].page_def);
-        let bridged_blocks = blocks_from_model_document(&demo, &model_cfg);
-        assert!(!bridged_blocks.is_empty());
-
-        // 2. Continuous 1-col -> 3-col balanced (with silhouette dropcap + footnote) -> 2-col asymmetric
-        let cont_cfg = FlowProConfig::a4_default()
-            .with_page_and_margins(700.0, 1000.0, 50.0, 50.0, 50.0, 50.0);
-        let mut engine = FlowProEngine::new(cont_cfg);
-
-        let mut hdr = FlowBlock::heading(1, 0, 1, vec![24.0; 2])
-            .with_section_zone(ColumnZoneSpec::single_column(
-                0,
-                SectionBreakKind::Continuous,
-                600.0,
-            ))
-            .with_text("Editorial Headline");
-        hdr.space_before_px = 0.0;
-        hdr.space_after_px = 10.0;
-
-        let mut z3 = ColumnZoneSpec::equal_columns(1, SectionBreakKind::Continuous, 3, 600.0, 15.0);
-        z3.bottom_spacing_px = 10.0;
-        let b3 = FlowBlock::paragraph(2, 1, vec![20.0; 9])
-            .with_section_zone(z3)
-            .with_drop_cap(DropCapSpec::silhouette(
-                "A",
-                DropCapLineSpan::Lines3,
-                6.0,
-                0.0,
-            ))
-            .with_footnote(FootnoteRefSpec::new(1, 2, 30.0))
-            .with_text("Three-column balanced editorial flow with drop-cap wrap");
-
-        let z2 = ColumnZoneSpec::asymmetric_columns(
-            2,
-            SectionBreakKind::Continuous,
-            vec![200.0, 380.0],
-            vec![20.0],
-        );
-        let b2 = FlowBlock::paragraph(3, 2, vec![20.0; 6])
-            .with_section_zone(z2)
-            .with_text("Asymmetric closing sidebar");
-
-        let cont_res = engine.layout_document(&[hdr, b3, b2]);
-        assert_eq!(cont_res.pages.len(), 1);
-        assert_eq!(cont_res.pages[0].distinct_zone_count(), 3);
-        assert_eq!(cont_res.telemetry.same_page_section_transitions, 2);
-        assert_eq!(cont_res.telemetry.dropcaps_resolved, 1);
-        assert_eq!(cont_res.telemetry.stepped_dropcaps, 1);
-        assert!(cont_res.telemetry.co_located_footnotes >= 1);
-
-        // 3. 100-page O(1)-page incremental relayout early convergence
-        let mut inc_engine = IncrementalRelayoutEngine::new(IncrementalRelayoutConfig {
-            page_height_px: 320.0,
-            content_width_px: 540.0,
-            lookback_pages_for_keep: 1,
-            enable_shift_detection: true,
-            ..IncrementalRelayoutConfig::default()
-        });
-        let mut blocks: Vec<IncrementalBlockInput> = (0..400u64)
-            .map(|i| {
-                IncrementalBlockInput::paragraph(i + 1, 0, vec![20.0; 4], 0.0, 0.0, i * 37 + 1)
-            })
-            .collect();
-        let full = inc_engine.layout_full(&blocks);
-        assert_eq!(full.total_pages_after, 100);
-
-        blocks[41].recompute_hash(777_777);
-        let diff = inc_engine
-            .relayout_after_edits(&blocks, &[DocumentEditOp::ModifyBlock { block_idx: 41 }]);
-        assert!(diff.converged_early);
-        assert_eq!(diff.repainted_pages, vec![10]);
-        assert_eq!(diff.unchanged_pages.len(), 99);
-        assert!(diff.early_stop_savings_ratio() >= 0.98);
-    }
-
-    #[test]
-    fn test_s02_05_book_composer_pro_toc_korean_index_styleref_and_fixed_point() {
-        let mut project = BookProject::new("한글 조판 엔진 백서");
-        project.include_title_page = true;
-        project.include_toc = true;
-        project.include_lof = true;
-        project.include_lot = true;
-        project.include_back_index = true;
-
-        let mut ch1 = BookChapter::new("ch-1", "1", "서론과 아키텍처");
-        ch1.start_policy = Some(ChapterStartPolicy::StartOnRecto);
-        ch1.restart_page_number = Some(1);
-        ch1.push_block(BookBlock::Heading {
-            level: 1,
-            title: "고정점 조판 개요".to_string(),
-            anchor_id: Some("h-intro".to_string()),
-            number_text: Some("1.1".to_string()),
-            style_name: Some("Heading 1".to_string()),
-            suppress_from_toc: false,
-        });
-        ch1.push_block(BookBlock::DynamicField {
-            field_id: "ref-fig2".to_string(),
-            kind: BookFieldKind::PageRef {
-                target_id: "fig-arch".to_string(),
-                format_override: None,
-            },
-        });
-        ch1.push_block(BookBlock::IndexMark {
-            spec: "조판:고정점".to_string(),
-            emphasis: IndexPageEmphasis::Bold,
-            sort_key_override: None,
-            cross_ref: None,
-        });
-        ch1.push_block(BookBlock::IndexMark {
-            spec: "가나다 정렬".to_string(),
-            emphasis: IndexPageEmphasis::Normal,
-            sort_key_override: None,
-            cross_ref: None,
-        });
-
-        let mut ch2 = BookChapter::new("ch-2", "2", "다중 장 상호참조");
-        ch2.push_block(BookBlock::Heading {
-            level: 1,
-            title: "그림 및 표 목록".to_string(),
-            anchor_id: Some("h-lists".to_string()),
-            number_text: Some("2.1".to_string()),
-            style_name: Some("Heading 1".to_string()),
-            suppress_from_toc: false,
-        });
-        ch2.push_block(BookBlock::Caption {
-            kind: CaptionKind::Figure,
-            title: "전체 렌더링 아키텍처".to_string(),
-            anchor_id: Some("fig-arch".to_string()),
-            label_override: None,
-            sequence_override: None,
-            object_height_px: 160.0,
-        });
-        ch2.push_block(BookBlock::Caption {
-            kind: CaptionKind::Table,
-            title: "모듈별 벤치마크".to_string(),
-            anchor_id: Some("tbl-bench".to_string()),
-            label_override: None,
-            sequence_override: None,
-            object_height_px: 120.0,
-        });
-
-        let mut app = BookChapter::new("app-a", "A", "유니코드 초성 부록");
-        app.role = ChapterRole::Appendix;
-        app.push_block(BookBlock::Heading {
-            level: 1,
-            title: "14개 초성 매핑".to_string(),
-            anchor_id: Some("h-app".to_string()),
-            number_text: Some("A.1".to_string()),
-            style_name: Some("Heading 1".to_string()),
-            suppress_from_toc: false,
-        });
-
-        project.add_chapter(ch1);
-        project.add_chapter(ch2);
-        project.add_chapter(app);
-
-        let mut composer = BookComposerPro::default();
-        let result = composer.compose(&project);
-        assert!(result.summary.convergence_status.is_converged());
-        assert_eq!(result.summary.unresolved_ref_count, 0);
-        assert_eq!(result.pages[0].display_page, "i");
-        assert_eq!(result.summary.toc_entry_count, 3);
-        assert_eq!(result.summary.lof_entry_count, 1);
-        assert_eq!(result.summary.lot_entry_count, 1);
-        assert!(result.summary.index_primary_entries >= 2);
-
-        // Ch1 starts on Recto at display page "1" and forward PAGEREF resolves cleanly
-        let ch1_range = result
-            .summary
-            .chapter_ranges
-            .iter()
-            .find(|r| r.chapter_id == "ch-1")
-            .expect("ch-1 range");
-        assert_eq!(ch1_range.start_display_page, "1");
-        assert_eq!(
-            result.pages[ch1_range.start_global_page_index]
-                .running_chrome
-                .side,
-            DuplexPageSide::Recto
-        );
-        let fig_page = result
-            .fixed_point
-            .anchor_table
-            .get("fig-arch")
-            .expect("fig-arch")
-            .display_page_text
-            .clone();
-        assert_eq!(
-            result.fixed_point.resolved_fields.get("ref-fig2"),
-            Some(&fig_page)
-        );
-
-        // Verify Korean 14-chosung bucketing & page range collapsing + TOC dot leaders
-        assert_eq!(korean_14_chosung_bucket('가'), Some('ㄱ'));
-        assert_eq!(korean_14_chosung_bucket('하'), Some('ㅎ'));
-        let collapsed = collapse_page_locators(
-            &[
-                (None, 12, None, IndexPageEmphasis::Normal),
-                (None, 13, None, IndexPageEmphasis::Normal),
-                (None, 14, None, IndexPageEmphasis::Normal),
-                (None, 22, None, IndexPageEmphasis::Bold),
-            ],
-            &BackIndexConfig::default(),
-        );
-        assert_eq!(collapsed.len(), 2);
-        assert_eq!(collapsed[0].start_page, 12);
-        assert_eq!(collapsed[0].end_page, 14);
-        assert_eq!(collapsed[1].start_page, 22);
-
-        // Bridge from canonical Document::sample_demo()
-        let demo = Document::sample_demo();
-        let demo_book = composer.compose_from_document(&demo);
-        assert!(demo_book.summary.convergence_status.is_converged());
-        let toc_cfg = TocListConfig::default_toc().with_leader_style(LeaderStyle::Dot);
-        let toc_doc = TocListGenerator::new(toc_cfg).generate_toc_from_document(&demo, None);
-        assert!(!toc_doc.title.is_empty());
-    }
 }
 
 // ============================================================================
-// SECTION 3: Table Layout Matrix, Nested/Split Adv, VisualFx & GridSolver Pro
+// SECTION 3: Table Layout Matrix, Nested/Split Adv & GridSolver Pro
 // ============================================================================
 
 mod section_03_table_layout {
     use crate::model::fills::{CenterLineKind, DiagonalShape, DiagonalSpec, RichBorderEdge};
     use crate::model::table::{Table, TableCell, TableRow, VerticalAlign};
-    use crate::paint::{PaintBrush, PaintColor, PaintCommand};
+    use crate::paint::PaintCommand;
     use crate::renderer::table_layout::adv::{
         MAX_ADV_NESTED_DEPTH, NestedCellSpec, NestedConstraintCache, NestedTableNode,
         NestedTableSolver, PageBreakMode, PageSplitConfig, RegionSequenceSpec, SplitCellContent,
@@ -1290,16 +1050,7 @@ mod section_03_table_layout {
     use crate::renderer::table_layout::sizing::{
         ColumnSizingMode, RowHeightDistribution, position_table,
     };
-    use crate::renderer::table_layout::visual_fx::{
-        BandedTableStyle, DataBarSpec, DiagonalHeaderSpec, DiagonalSplitMode, EmptyCellPolicy,
-        IconSetFamily, IconSetSpec, SparklineGroup, SparklineGroupAxisMode, SparklineGroupMember,
-        SparklineSeries, SparklineStyle, TableBandOptions, TableBandZone, emit_data_bar_commands,
-        emit_diagonal_header_commands, emit_resolved_icon_cell, emit_sparkline_commands,
-        evaluate_data_bar_range, evaluate_icon_set_range, layout_sparkline_group,
-        rect_intersection_area, resolve_banded_cell_style, solve_diagonal_header,
-        solve_sparkline_group_bounds,
-    };
-    use crate::units::{ColorRef, HwpUnit, Margins, RectPx};
+    use crate::units::{ColorRef, HwpUnit, Margins};
 
     fn make_tbl_cell(
         col: u16,
@@ -1541,168 +1292,6 @@ mod section_03_table_layout {
     }
 
     #[test]
-    fn test_s03_03_visual_fx_data_bars_icon_sets_and_shared_sparklines() {
-        let cell = RectPx {
-            x: 10.0,
-            y: 10.0,
-            width: 104.0,
-            height: 22.0,
-        };
-        // 1. Mixed positive/negative Data Bar axis split
-        let mut bar_spec = DataBarSpec::blue_gradient();
-        bar_spec.inset_x_px = 2.0;
-        let bar_cells = [(0, 0, cell, -40.0), (1, 0, cell, 0.0), (2, 0, cell, 60.0)];
-        let bar_res = evaluate_data_bar_range(&bar_spec, &bar_cells, PaintColor::BLACK);
-        assert_eq!(bar_res.len(), 3);
-        assert!(bar_res[0].geometry.axis.visible);
-        assert!(bar_res[0].geometry.negative);
-        assert!(!bar_res[2].geometry.negative);
-        assert!((bar_res[0].geometry.axis.normalized_position - 0.4).abs() < 1e-6);
-        let bar_cmds = emit_data_bar_commands(&bar_res[2].geometry, &bar_spec);
-        assert!(bar_cmds.iter().any(|c| matches!(
-            c,
-            PaintCommand::FillPath {
-                brush: PaintBrush::LinearGradient { .. },
-                ..
-            } | PaintCommand::FillRect {
-                brush: PaintBrush::LinearGradient { .. },
-                ..
-            }
-        )));
-
-        // 2. Vector Conditional Formatting Icon Sets (5-tier Arrows5)
-        let icon_spec = IconSetSpec::new(IconSetFamily::Arrows5);
-        let icon_cells = [
-            (0, 1, cell, 10.0),
-            (1, 1, cell, 35.0),
-            (2, 1, cell, 55.0),
-            (3, 1, cell, 78.0),
-            (4, 1, cell, 96.0),
-        ];
-        let icons = evaluate_icon_set_range(&icon_spec, &icon_cells);
-        assert_eq!(icons.len(), 5);
-        assert!(icons[4].tier > icons[0].tier);
-        let icon_cmds =
-            emit_resolved_icon_cell(&icons[4], &icon_spec.palette, icon_spec.stroke_width_px);
-        assert!(!icon_cmds.is_empty());
-
-        // 3. Shared-axis Sparkline group (Gap vs Connect empty policies)
-        let gap_style = SparklineStyle {
-            empty_policy: EmptyCellPolicy::Gap,
-            ..SparklineStyle::default()
-        };
-        let conn_style = SparklineStyle {
-            empty_policy: EmptyCellPolicy::Connect,
-            ..SparklineStyle::default()
-        };
-        let group = SparklineGroup {
-            group_id: "kpi-row".to_string(),
-            axis_mode: SparklineGroupAxisMode::SharedGroup,
-            members: vec![
-                SparklineGroupMember {
-                    row: 0,
-                    col: 2,
-                    cell_rect: cell,
-                    series: SparklineSeries::from_options(
-                        vec![Some(10.0), None, Some(25.0), Some(18.0)],
-                        gap_style,
-                    ),
-                },
-                SparklineGroupMember {
-                    row: 1,
-                    col: 2,
-                    cell_rect: cell,
-                    series: SparklineSeries::from_options(
-                        vec![Some(50.0), None, Some(100.0), Some(80.0)],
-                        conn_style,
-                    ),
-                },
-            ],
-        };
-        let (shared_min, shared_max) = solve_sparkline_group_bounds(&group).expect("shared bounds");
-        assert!((shared_min - 10.0).abs() < 1e-6);
-        assert!((shared_max - 100.0).abs() < 1e-6);
-        let layouts = layout_sparkline_group(&group);
-        assert_eq!(layouts[0].line_segments.len(), 2);
-        assert_eq!(layouts[1].line_segments.len(), 1);
-        let spark_cmds = emit_sparkline_commands(&layouts[1], &group.members[1].series.style);
-        assert!(!spark_cmds.is_empty());
-    }
-
-    #[test]
-    fn test_s03_04_visual_fx_diagonal_headers_and_12_zone_banded_priority() {
-        let cell = RectPx {
-            x: 40.0,
-            y: 30.0,
-            width: 160.0,
-            height: 80.0,
-        };
-        // 4-label CrossX diagonal split must conserve cell area and produce disjoint safe boxes
-        let cross_spec = DiagonalHeaderSpec::four_label_cross("상단", "우측", "하단", "좌측");
-        let solved = solve_diagonal_header(cell, &cross_spec);
-        assert_eq!(solved.regions.len(), 4);
-        let total_area: f64 = solved.regions.iter().map(|r| r.area_px2).sum();
-        assert!((total_area - cell.width * cell.height).abs() < 1e-3);
-        for i in 0..4 {
-            for j in (i + 1)..4 {
-                assert!(
-                    rect_intersection_area(solved.regions[i].safe_box, solved.regions[j].safe_box)
-                        <= 1e-9
-                );
-            }
-        }
-        let diag_cmds = emit_diagonal_header_commands(&solved, &cross_spec);
-        assert_eq!(
-            diag_cmds
-                .iter()
-                .filter(|c| matches!(c, PaintCommand::DrawText { .. }))
-                .count(),
-            4
-        );
-
-        // 3-label corner fan check
-        let fan_spec = DiagonalHeaderSpec::three_label_fan(
-            DiagonalSplitMode::CornerFanTopLeft,
-            "분기",
-            "지역",
-            "지표",
-        );
-        let fan = solve_diagonal_header(cell, &fan_spec);
-        assert_eq!(fan.regions.len(), 3);
-
-        // 12-zone banded table priority cascade: TopLeftCorner > HeaderRow > FirstCol > OddRowBand > OddColBand
-        let mut style = BandedTableStyle::office_blue_medium();
-        style.options = TableBandOptions {
-            header_row: true,
-            total_row: true,
-            first_col: true,
-            last_col: true,
-            row_stripes: true,
-            col_stripes: true,
-            header_row_count: 1,
-            total_row_count: 1,
-            row_band_size: 1,
-            col_band_size: 1,
-        };
-        assert_eq!(
-            resolve_banded_cell_style(0, 0, 1, 1, 5, 5, &style, None).winning_zone,
-            TableBandZone::TopLeftCorner
-        );
-        assert_eq!(
-            resolve_banded_cell_style(4, 4, 1, 1, 5, 5, &style, None).winning_zone,
-            TableBandZone::BottomRightCorner
-        );
-        assert_eq!(
-            resolve_banded_cell_style(1, 0, 1, 1, 5, 5, &style, None).winning_zone,
-            TableBandZone::FirstCol
-        );
-        assert_eq!(
-            resolve_banded_cell_style(1, 1, 1, 1, 5, 5, &style, None).winning_zone,
-            TableBandZone::OddRowBand
-        );
-    }
-
-    #[test]
     fn test_s03_05_grid_solver_active_set_qp_border_conflict_rotated_cells_and_aria() {
         // 1. Overlapping multi-span Active-Set QP column optimizer
         let qp_in = ColumnSolveInput {
@@ -1804,451 +1393,6 @@ mod section_03_table_layout {
         assert!(csv.contains("\"1,250억원\""));
         let md = solved.export_markdown();
         assert!(md.contains("2026년 / 1분기"));
-    }
-}
-
-// ============================================================================
-// SECTION 4: Float Placement Pro, STR R-Tree, Minkowski Offset, Magnetic Snap & Anchor Migration
-// ============================================================================
-
-mod section_04_float_placement {
-    use crate::model::shapes::{HorzObjAlign, HorzRelTo, TextFlowSide, VertObjAlign, VertRelTo};
-    use crate::renderer::float_placement::anchor::{
-        ContourPolygon, FloatMargins, FloatPlacementRequest, FloatWrapMode,
-    };
-    use crate::renderer::float_placement::pro::{
-        ColumnFloatRequest, ColumnSpanPolicy, MultiColumnFloatSolver, MultiColumnPageSpec,
-    };
-    use crate::renderer::float_placement::solver_pro::{
-        Aabb2D, AlignMode, AlignTarget, AnchorMigrationConfig, AnchorMigrationSolver,
-        AutoPackConfig, ContourOffsetConfig, DistributeMode, FloatItemId, FloatItemSpec,
-        MagneticSnapConfig, PackAlgorithm, PackSortHeuristic, PageLayoutFrame,
-        ParagraphAnchorState, RTreeConfig, RTreeIndex, ResizeHandleKind, ResizeSnapRequest,
-        SnapEnvironment, WrapBandQuery, align_items, auto_pack_floats, distribute_items,
-        offset_contour_polygon, slice_contour_wrap_lanes, snap_drag_rect, snap_resize_rect,
-    };
-    use crate::units::RectPx;
-    use std::collections::BTreeSet;
-
-    struct LcgRng(u64);
-    impl LcgRng {
-        fn new(seed: u64) -> Self {
-            Self(seed)
-        }
-        fn next_f64(&mut self) -> f64 {
-            self.0 = self
-                .0
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            ((self.0 >> 11) as f64) * (1.0 / ((1u64 << 53) as f64))
-        }
-        fn range(&mut self, lo: f64, hi: f64) -> f64 {
-            lo + (hi - lo) * self.next_f64()
-        }
-    }
-
-    #[test]
-    fn test_s04_01_float_pro_multi_column_spanning_and_exclusion_lanes() {
-        let paper = RectPx {
-            x: 0.0,
-            y: 0.0,
-            width: 800.0,
-            height: 1000.0,
-        };
-        let page = RectPx {
-            x: 50.0,
-            y: 50.0,
-            width: 700.0,
-            height: 900.0,
-        };
-        let page_spec = MultiColumnPageSpec::equal_columns(0, paper, page, 3, 20.0, false);
-        assert_eq!(page_spec.columns.len(), 3);
-        let mut solver = MultiColumnFloatSolver::new(page_spec);
-
-        let req = FloatPlacementRequest {
-            id: 10,
-            width: 460.0,
-            height: 120.0,
-            horz_rel_to: HorzRelTo::Column,
-            horz_align: HorzObjAlign::Left,
-            horz_offset: 0.0,
-            vert_rel_to: VertRelTo::Para,
-            vert_align: VertObjAlign::Top,
-            vert_offset: 0.0,
-            out_margin: FloatMargins::ZERO,
-            wrap_mode: FloatWrapMode::Square,
-            text_flow: TextFlowSide::BothSides,
-            z_order: 0,
-            allow_overlap: false,
-            flow_with_text: true,
-            clamp_to_bounds: true,
-            local_contour: None,
-            caption: None,
-        };
-        let col_req = ColumnFloatRequest::new(req.clone(), 0, 100.0, 1).with_span(
-            ColumnSpanPolicy::SpanRange {
-                start_col: 0,
-                count: 2,
-            },
-        );
-        let placed_res = solver.place_float(col_req);
-        let placed = placed_res.as_placed().expect("spanning float must place");
-        assert_eq!(placed.spanned_columns, vec![0, 1]);
-        assert!(
-            solver
-                .available_segments_in_column(0, 110.0, 16.0)
-                .is_empty()
-        );
-        assert!(
-            solver
-                .available_segments_in_column(1, 110.0, 16.0)
-                .is_empty()
-        );
-        let col2_lanes = solver.available_segments_in_column(2, 110.0, 16.0);
-        assert_eq!(col2_lanes.len(), 1);
-        assert!((col2_lanes[0].0 - 530.0).abs() < 1e-5);
-
-        // Next float in column 1 must push down below spanning float (y >= 220)
-        let mut req2 = req;
-        req2.id = 11;
-        req2.width = 100.0;
-        req2.height = 60.0;
-        let placed2_res = solver.place_float(ColumnFloatRequest::new(req2, 1, 110.0, 2));
-        let placed2 = placed2_res.as_placed().expect("col1 float pushes down");
-        assert!(placed2.float_box.rect.y >= 220.0 - 1e-6);
-    }
-
-    #[test]
-    fn test_s04_02_str_rtree_bulk_load_and_dynamic_insert_delete_oracle_parity() {
-        let mut rng = LcgRng::new(0xC2_0402);
-        let mut boxes = Vec::with_capacity(300);
-        for id in 0..300u32 {
-            boxes.push((
-                Aabb2D::from_xywh(
-                    rng.range(0.0, 800.0),
-                    rng.range(0.0, 1200.0),
-                    rng.range(10.0, 80.0),
-                    rng.range(10.0, 80.0),
-                ),
-                id,
-            ));
-        }
-
-        let str_tree = RTreeIndex::bulk_load_str(boxes.clone(), RTreeConfig::new(10, 4));
-        assert_eq!(str_tree.len(), 300);
-        str_tree
-            .validate_invariants()
-            .expect("STR R-Tree invariants must hold");
-
-        for _ in 0..30 {
-            let q = Aabb2D::from_xywh(
-                rng.range(-20.0, 820.0),
-                rng.range(-20.0, 1220.0),
-                rng.range(20.0, 240.0),
-                rng.range(20.0, 240.0),
-            );
-            let got: BTreeSet<u32> = str_tree
-                .query_rect(q)
-                .into_iter()
-                .map(|e| e.value)
-                .collect();
-            let expected: BTreeSet<u32> = boxes
-                .iter()
-                .filter(|(b, _)| b.intersects(q))
-                .map(|(_, id)| *id)
-                .collect();
-            assert_eq!(got, expected);
-        }
-
-        // Dynamic insert + delete with quadratic split & condense_tree
-        let mut dyn_tree: RTreeIndex<u32> = RTreeIndex::with_config(RTreeConfig::new(6, 2));
-        for &(b, id) in boxes.iter().take(100) {
-            dyn_tree.insert(b, id);
-        }
-        assert_eq!(dyn_tree.len(), 100);
-        let mut kept = Vec::new();
-        for &(b, id) in boxes.iter().take(100) {
-            if id % 2 == 1 {
-                assert!(dyn_tree.remove(b, &id).is_some());
-            } else {
-                kept.push((b, id));
-            }
-        }
-        assert_eq!(dyn_tree.len(), 50);
-        dyn_tree.refresh_packed_bounds();
-        dyn_tree
-            .validate_invariants()
-            .expect("dynamic R-Tree invariants after deletions");
-        let q = Aabb2D::from_xywh(100.0, 100.0, 400.0, 400.0);
-        let dyn_ids: BTreeSet<u32> = dyn_tree
-            .query_rect(q)
-            .into_iter()
-            .map(|e| e.value)
-            .collect();
-        let kept_ids: BTreeSet<u32> = kept
-            .iter()
-            .filter(|(b, _)| b.intersects(q))
-            .map(|(_, id)| *id)
-            .collect();
-        assert_eq!(dyn_ids, kept_ids);
-    }
-
-    #[test]
-    fn test_s04_03_minkowski_contour_offset_through_hole_collapse_and_wrap_lanes() {
-        // Outer square [100..200]^2 with interior hole [130..170]^2 (40px wide)
-        let frame = ContourPolygon::with_holes(
-            vec![
-                (100.0, 100.0),
-                (200.0, 100.0),
-                (200.0, 200.0),
-                (100.0, 200.0),
-            ],
-            vec![vec![
-                (130.0, 130.0),
-                (170.0, 130.0),
-                (170.0, 170.0),
-                (130.0, 170.0),
-            ]],
-        );
-
-        // Small 5px margin preserves interior hole -> 3 Through wrap lanes (left, inside hole, right)!
-        let small_off = offset_contour_polygon(
-            &frame,
-            FloatMargins::uniform(5.0),
-            ContourOffsetConfig::default(),
-        );
-        assert_eq!(small_off.outer_rings.len(), 1);
-        assert_eq!(small_off.hole_rings.len(), 1);
-        assert_eq!(small_off.collapsed_holes, 0);
-        let through_slice = slice_contour_wrap_lanes(
-            &small_off,
-            FloatWrapMode::Through,
-            TextFlowSide::BothSides,
-            WrapBandQuery::new(145.0, 155.0, 0.0, 400.0, 8.0),
-        );
-        assert_eq!(through_slice.lanes.len(), 3);
-        assert!(through_slice.lanes.iter().any(|l| l.inside_hole));
-
-        // Large 25px margin (> half hole width 20px) collapses hole cleanly without inverted phantom!
-        let large_off = offset_contour_polygon(
-            &frame,
-            FloatMargins::uniform(25.0),
-            ContourOffsetConfig::default(),
-        );
-        assert_eq!(large_off.outer_rings.len(), 1);
-        assert!(large_off.hole_rings.is_empty());
-        assert_eq!(large_off.collapsed_holes, 1);
-        let collapsed_slice = slice_contour_wrap_lanes(
-            &large_off,
-            FloatWrapMode::Through,
-            TextFlowSide::BothSides,
-            WrapBandQuery::new(145.0, 155.0, 0.0, 400.0, 8.0),
-        );
-        assert_eq!(collapsed_slice.lanes.len(), 2);
-        assert!(collapsed_slice.lanes.iter().all(|l| !l.inside_hole));
-    }
-
-    #[test]
-    fn test_s04_04_magnetic_snap_skyline_pack_and_cross_page_anchor_migration() {
-        let paper = RectPx {
-            x: 0.0,
-            y: 0.0,
-            width: 600.0,
-            height: 800.0,
-        };
-        let page = RectPx {
-            x: 40.0,
-            y: 40.0,
-            width: 520.0,
-            height: 720.0,
-        };
-        let neighbors = vec![
-            (
-                FloatItemId(1),
-                RectPx {
-                    x: 60.0,
-                    y: 120.0,
-                    width: 60.0,
-                    height: 60.0,
-                },
-            ),
-            (
-                FloatItemId(2),
-                RectPx {
-                    x: 160.0,
-                    y: 120.0,
-                    width: 60.0,
-                    height: 60.0,
-                },
-            ),
-        ];
-        // Align & distribute invariance
-        let aligned = align_items(&neighbors, AlignMode::Top, AlignTarget::SelectionBounds);
-        assert_eq!(aligned.len(), 2);
-        let dist = distribute_items(
-            &[
-                neighbors[0],
-                neighbors[1],
-                (
-                    FloatItemId(3),
-                    RectPx {
-                        x: 300.0,
-                        y: 120.0,
-                        width: 60.0,
-                        height: 60.0,
-                    },
-                ),
-            ],
-            DistributeMode::HorizontalGaps,
-        );
-        let g0 = dist[1].updated.x - (dist[0].updated.x + dist[0].updated.width);
-        let g1 = dist[2].updated.x - (dist[1].updated.x + dist[1].updated.width);
-        assert!((g0 - g1).abs() < 1e-6);
-
-        // Magnetic drag equal-spacing snap + aspect-locked East resize snap
-        let env = SnapEnvironment::new(paper, page, vec![page], neighbors);
-        let snap_cfg = MagneticSnapConfig {
-            snap_horz_grid: false,
-            snap_baseline_grid: false,
-            ..MagneticSnapConfig::default()
-        };
-        let drag = snap_drag_rect(
-            &env,
-            snap_cfg,
-            FloatItemId(3),
-            RectPx {
-                x: 262.0,
-                y: 121.0,
-                width: 60.0,
-                height: 60.0,
-            },
-        );
-        assert!(drag.snapped_x);
-        assert!((drag.snapped.x - 260.0).abs() < 1e-6);
-        assert_eq!(drag.gap_brackets.len(), 1);
-
-        let resize = snap_resize_rect(
-            &env,
-            snap_cfg,
-            ResizeSnapRequest {
-                id: FloatItemId(9),
-                original: RectPx {
-                    x: 360.0,
-                    y: 300.0,
-                    width: 160.0,
-                    height: 80.0,
-                },
-                proposed: RectPx {
-                    x: 360.0,
-                    y: 300.0,
-                    width: 197.0,
-                    height: 80.0,
-                },
-                handle: ResizeHandleKind::East,
-                lock_aspect_ratio: true,
-                min_width: 20.0,
-                min_height: 20.0,
-            },
-        );
-        assert!(resize.snapped_x);
-        assert!((resize.snapped.width - 200.0).abs() < 1e-6);
-        assert!((resize.snapped.height - 100.0).abs() < 1e-6);
-
-        // Skyline auto-packing guarantees zero pairwise overlaps
-        let piled: Vec<(FloatItemId, RectPx)> = (0..18u32)
-            .map(|id| {
-                (
-                    FloatItemId(id),
-                    RectPx {
-                        x: 50.0,
-                        y: 50.0,
-                        width: 70.0 + f64::from((id % 4) * 15),
-                        height: 40.0 + f64::from((id % 3) * 12),
-                    },
-                )
-            })
-            .collect();
-        let packed = auto_pack_floats(
-            page,
-            &piled,
-            AutoPackConfig {
-                algorithm: PackAlgorithm::SkylineTopLeft,
-                sort: PackSortHeuristic::HeightDesc,
-                gap_x: 6.0,
-                gap_y: 6.0,
-            },
-        );
-        assert_eq!(packed.placements.len(), 18);
-        for i in 0..packed.placements.len() {
-            let a = Aabb2D::from_rect_px(packed.placements[i].packed);
-            for b in packed.placements.iter().skip(i + 1) {
-                assert!(!a.overlaps_strict(Aabb2D::from_rect_px(b.packed), 1e-4));
-            }
-        }
-
-        // Cross-page anchor migration + allow_overlap=false zero-overlap convergence
-        let p0 = PageLayoutFrame::single_column(0, 600.0, 760.0, 50.0);
-        let p1 = PageLayoutFrame::single_column(1, 600.0, 760.0, 50.0);
-        let mut specs: Vec<FloatItemSpec> = (0..16u32)
-            .map(|id| {
-                let mut s = FloatItemSpec::new(
-                    FloatItemId(id),
-                    RectPx {
-                        x: 100.0,
-                        y: 100.0,
-                        width: 120.0,
-                        height: 60.0,
-                    },
-                );
-                s.allow_overlap = false;
-                s.wrap_margins = FloatMargins::uniform(4.0);
-                s
-            })
-            .collect();
-        specs.push(
-            FloatItemSpec::new(
-                FloatItemId(100),
-                RectPx {
-                    x: 80.0,
-                    y: 620.0,
-                    width: 100.0,
-                    height: 80.0,
-                },
-            )
-            .with_page(0, 0)
-            .with_anchor(10, 600.0, false),
-        );
-        let anchors = vec![ParagraphAnchorState {
-            para_id: 10,
-            page_index: 1,
-            column_index: 0,
-            para_rect: RectPx {
-                x: 50.0,
-                y: 80.0,
-                width: 500.0,
-                height: 40.0,
-            },
-            line_rect: RectPx {
-                x: 50.0,
-                y: 80.0,
-                width: 500.0,
-                height: 20.0,
-            },
-            cell_bounds: None,
-            cell_id: None,
-        }];
-        let mig = AnchorMigrationSolver::new(AnchorMigrationConfig::default()).solve(
-            &[p0, p1],
-            &specs,
-            &anchors,
-        );
-        assert!(mig.convergence.converged_zero_overlap);
-        let migrated_f = mig
-            .placements
-            .iter()
-            .find(|p| p.id == FloatItemId(100))
-            .expect("anchored float");
-        assert_eq!(migrated_f.page_index, 1);
     }
 }
 
@@ -2683,25 +1827,13 @@ mod section_05_typeset {
 
 mod section_06_vector_engine {
     use crate::paint::{
-        FillRule, GradientStop, LineCap, LineJoin, PaintColor, PathVerb, StrokeStyle, VectorPath,
+        FillRule, GradientStop, LineCap, LineJoin, PaintColor, StrokeStyle, VectorPath,
     };
-    use crate::renderer::vector_engine::boolean_pro::{
-        BooleanEnginePro, CubicCurve, HobbyOptions, JoinStyle, MultiPolygon2D, Poly2D, Winding,
-        fit_hobby_curve, intersect_cubic_cubic, offset_polygon,
-    };
-    use crate::renderer::vector_engine::curves::{CubicBezier, KAPPA_90, Point2};
-    use crate::renderer::vector_engine::stroke_pro::{
-        ArcDashConfig, BuiltInPattern, CalligraphicBrushConfig, CalligraphicNib, CubicOffsetConfig,
-        PatternAlongPathConfig, TaperCapStyle, WidthProfile, analyze_cubic_curvature,
-        convert_evenodd_to_nonzero, count_path_self_intersections, dash_path_pro, extract_subpaths,
-        generate_pattern_along_path, measure_cubic_offset_hausdorff, offset_cubic_pro,
-        stroke_calligraphic_path, stroke_calligraphic_with_pressure_path,
-    };
+    use crate::renderer::vector_engine::curves::{CubicBezier, Point2};
     use crate::renderer::vector_engine::{
         CoonsPatch, RgbaBuffer, rasterize_conical_gradient, stroke_to_fill_path, tessellate_path,
     };
     use crate::units::RectPx;
-    use std::f64::consts::{FRAC_PI_4, PI, TAU};
 
     #[test]
     fn test_s06_01_vector_engine_stroker_tessellator_and_gradient_mesh() {
@@ -2793,218 +1925,10 @@ mod section_06_vector_engine {
         );
         assert_eq!(conical.data.len(), 16 * 16 * 4);
     }
-
-    #[test]
-    fn test_s06_02_sweepline_boolean_area_conservation_xor_involution_and_poly_offset() {
-        let engine = BooleanEnginePro::new();
-        let a = MultiPolygon2D::from_poly(Poly2D::from_rect(0.0, 0.0, 10.0, 10.0));
-        let b = MultiPolygon2D::from_poly(Poly2D::from_rect(4.0, 3.0, 10.0, 10.0));
-
-        let u = engine.union(&a, &b);
-        let inter = engine.intersection(&a, &b);
-        let diff_ab = engine.difference(&a, &b);
-        let xor_ab = engine.xor(&a, &b);
-        let xor_ba = engine.xor(&b, &a);
-
-        // Fundamental set-algebra area conservation properties
-        assert!((inter.area() - 42.0).abs() < 1e-6);
-        assert!((u.area() - 158.0).abs() < 1e-6);
-        assert!((u.area() + inter.area() - (a.area() + b.area())).abs() < 1e-6);
-        assert!((diff_ab.area() + inter.area() - a.area()).abs() < 1e-6);
-        assert!((xor_ab.area() - xor_ba.area()).abs() < 1e-6);
-        assert!((xor_ab.area() - (u.area() - inter.area())).abs() < 1e-6);
-        assert!(engine.xor(&a, &a).is_empty());
-
-        // Involution property: (A XOR B) XOR B == A
-        let recovered = engine.xor(&xor_ab, &b);
-        assert!((recovered.area() - a.area()).abs() < 1e-6);
-        assert!(engine.symmetric_difference_area(&recovered, &a) < 1e-6);
-
-        // Hole subtraction winding invariant (outer CCW, hole CW)
-        let outer = MultiPolygon2D::from_poly(Poly2D::from_rect(0.0, 0.0, 20.0, 20.0));
-        let cutout = MultiPolygon2D::from_poly(Poly2D::from_rect(5.0, 5.0, 10.0, 10.0));
-        let frame = engine.difference(&outer, &cutout);
-        assert_eq!(frame.polygons.len(), 1);
-        assert_eq!(frame.polygons[0].holes.len(), 1);
-        assert_eq!(frame.polygons[0].outer.winding(), Winding::Ccw);
-        assert_eq!(frame.polygons[0].holes[0].winding(), Winding::Cw);
-        assert!((frame.area() - 300.0).abs() < 1e-6);
-
-        // Polygon offset (Miter outward +2 on 10x10 -> 14x14 = 196) + Bezier intersection + Hobby spline
-        let inflated = offset_polygon(
-            &Poly2D::from_rect(0.0, 0.0, 10.0, 10.0),
-            2.0,
-            JoinStyle::Miter { miter_limit: 4.0 },
-        );
-        assert!((inflated.area() - 196.0).abs() < 1e-4);
-
-        let c1 = CubicCurve::new(
-            Point2::new(0.0, 0.0),
-            Point2::new(30.0, 100.0),
-            Point2::new(70.0, 100.0),
-            Point2::new(100.0, 0.0),
-        );
-        let c2 = CubicCurve::new(
-            Point2::new(0.0, 80.0),
-            Point2::new(30.0, -20.0),
-            Point2::new(70.0, -20.0),
-            Point2::new(100.0, 80.0),
-        );
-        let hits = intersect_cubic_cubic(&c1, &c2, 1e-5);
-        assert_eq!(hits.len(), 2);
-
-        let hobby = fit_hobby_curve(
-            &[
-                Point2::new(0.0, 0.0),
-                Point2::new(40.0, 30.0),
-                Point2::new(80.0, 0.0),
-                Point2::new(120.0, 30.0),
-            ],
-            HobbyOptions::default(),
-        );
-        assert_eq!(hobby.len(), 3);
-    }
-
-    #[test]
-    fn test_s06_03_tiller_hanson_cubic_offset_hausdorff_and_s_curve_inflection() {
-        let r = 100.0;
-        let k = r * KAPPA_90;
-        let quarter = CubicBezier::new(
-            Point2::new(r, 0.0),
-            Point2::new(r, k),
-            Point2::new(k, r),
-            Point2::new(0.0, r),
-        );
-        let cfg = CubicOffsetConfig::with_tolerance(0.05);
-
-        let out_res = offset_cubic_pro(&quarter, -15.0, &cfg);
-        let h_out = measure_cubic_offset_hausdorff(&quarter, &out_res.cubics, -15.0, 16);
-        assert!(
-            h_out <= 0.1,
-            "outward quarter-circle Hausdorff {h_out} > 0.1"
-        );
-
-        let in_res = offset_cubic_pro(&quarter, 15.0, &cfg);
-        let h_in = measure_cubic_offset_hausdorff(&quarter, &in_res.cubics, 15.0, 16);
-        assert!(h_in <= 0.1, "inward quarter-circle Hausdorff {h_in} > 0.1");
-
-        // Symmetric S-curve with exact inflection at t=0.5 must split cleanly
-        let s_curve = CubicBezier::new(
-            Point2::new(0.0, 0.0),
-            Point2::new(40.0, 80.0),
-            Point2::new(60.0, -80.0),
-            Point2::new(100.0, 0.0),
-        );
-        let analysis = analyze_cubic_curvature(&s_curve, 6.0);
-        assert!(analysis.inflections.iter().any(|&t| (t - 0.5).abs() < 1e-4));
-
-        for dist in [6.0, -6.0] {
-            let s_off = offset_cubic_pro(&s_curve, dist, &cfg);
-            assert!(s_off.cubics.len() >= 2);
-            let h_err = measure_cubic_offset_hausdorff(&s_curve, &s_off.cubics, dist, 12);
-            assert!(
-                h_err <= 0.1,
-                "S-curve offset ({dist}) Hausdorff {h_err} > 0.1"
-            );
-        }
-    }
-
-    #[test]
-    fn test_s06_04_calligraphic_brush_arc_length_dashing_and_pentagram_untangling() {
-        // 1. 45° Chisel nib 10:1 thick/thin contrast + stylus pressure curve
-        let nib = CalligraphicNib::chisel(20.0, 0.1, 45.0);
-        let t_par = Point2::new(FRAC_PI_4.cos(), FRAC_PI_4.sin());
-        let t_perp = Point2::new(-FRAC_PI_4.cos(), FRAC_PI_4.sin());
-        let mut p_thin = VectorPath::new();
-        p_thin
-            .move_to(0.0, 0.0)
-            .line_to(100.0 * t_par.x, 100.0 * t_par.y);
-        let mut p_thick = VectorPath::new();
-        p_thick
-            .move_to(0.0, 0.0)
-            .line_to(100.0 * t_perp.x, 100.0 * t_perp.y);
-
-        let flat_cfg = CalligraphicBrushConfig {
-            start_cap: TaperCapStyle::Flat,
-            end_cap: TaperCapStyle::Flat,
-            fit_beziers: false,
-            ..CalligraphicBrushConfig::calligraphic(0.08)
-        };
-        let r_thin = stroke_calligraphic_path(&p_thin, &nib, &flat_cfg);
-        let r_thick = stroke_calligraphic_path(&p_thick, &nib, &flat_cfg);
-        let contrast = r_thick.contours.area() / r_thin.contours.area().max(1e-9);
-        assert!((contrast - 10.0).abs() <= 0.35);
-
-        let mut wave = VectorPath::new();
-        wave.move_to(0.0, 0.0)
-            .cubic_to(50.0, 40.0, 100.0, -40.0, 150.0, 0.0);
-        let full_p = WidthProfile::from_pressures(18.0, &[(0.0, 1.0), (1.0, 1.0)]);
-        let light_p = WidthProfile::from_pressures(18.0, &[(0.0, 0.2), (0.5, 0.5), (1.0, 0.2)]);
-        let ellip = CalligraphicNib::elliptical(18.0, 0.3, 45.0);
-        let res_full = stroke_calligraphic_with_pressure_path(
-            &wave,
-            &ellip,
-            &full_p,
-            &CalligraphicBrushConfig::calligraphic(0.1),
-        );
-        let res_light = stroke_calligraphic_with_pressure_path(
-            &wave,
-            &ellip,
-            &light_p,
-            &CalligraphicBrushConfig::calligraphic(0.1),
-        );
-        assert!(res_full.contours.area() > res_light.contours.area() * 2.0);
-
-        // 2. Exact 16-pt Gauss-Legendre arc-length dashing preserving CubicTo curves
-        let r = 100.0;
-        let k = r * KAPPA_90;
-        let mut qcircle = VectorPath::new();
-        qcircle.move_to(r, 0.0).cubic_to(r, k, k, r, 0.0, r);
-        let dashed = dash_path_pro(&qcircle, &ArcDashConfig::standard(vec![10.0, 5.0], 3.0));
-        assert!((dashed.total_arc_length - PI * 50.0).abs() <= 0.05);
-        let subs = extract_subpaths(&dashed.path);
-        assert!(subs.len() >= 10);
-        let first_len: f64 = subs[0].segments.iter().map(|s| s.arc_length()).sum();
-        assert!((first_len - 7.0).abs() <= 0.03);
-        assert!(
-            dashed
-                .path
-                .verbs
-                .iter()
-                .any(|v| matches!(v, PathVerb::CubicTo { .. }))
-        );
-
-        // Pattern-along-path border (Wave)
-        let pat = generate_pattern_along_path(
-            &qcircle,
-            &PatternAlongPathConfig::new(BuiltInPattern::Wave {
-                amplitude: 4.0,
-                wavelength: 16.0,
-            }),
-        );
-        assert!(!pat.path.is_empty());
-
-        // 3. Pentagram EvenOdd -> NonZero self-intersection untangling
-        let mut verts = [Point2::ZERO; 5];
-        for (idx, v) in verts.iter_mut().enumerate() {
-            let ang = PI * 0.5 + (idx as f64) * (TAU / 5.0);
-            let (s, c) = ang.sin_cos();
-            *v = Point2::new(60.0 * c, 60.0 * s);
-        }
-        let mut star = VectorPath::new();
-        star.move_to(verts[0].x, verts[0].y);
-        for &idx in &[2usize, 4, 1, 3] {
-            star.line_to(verts[idx].x, verts[idx].y);
-        }
-        star.close();
-        assert!(count_path_self_intersections(&star, 0.1) >= 5);
-        let untangled = convert_evenodd_to_nonzero(&star, 0.1);
-        assert_eq!(count_path_self_intersections(&untangled.path, 0.1), 0);
-    }
 }
 
 // ============================================================================
-// SECTION 7: Raster2D, ICC/3D LUT/Halftone/Prepress, SVG Filter DAG & 16-bit HDR Compositor
+// SECTION 7: Raster2D & ICC/3D LUT/Halftone/Prepress
 // ============================================================================
 
 mod section_07_raster_2d {
@@ -3017,19 +1941,6 @@ mod section_07_raster_2d {
         SpotFunction, TAC_LIMIT_COATED_SHEETFED, build_rich_black, clamp_tac, enforce_pure_k_text,
         halftone_bayer, halftone_cmyk_clustered_dot, halftone_error_diffusion, tac_percent,
     };
-    use crate::renderer::raster_2d::compositor_pro::{
-        BackdropLayerStack, CompositeMode16, DitherConfig, DitherMethod, EdgeAddressMode,
-        EwaKernel, Homography3x3, LayerDescriptor, LinearSurface16, Rgba16Premul, WarpConfig,
-        WarpFilterMode, dither_surface_to_rgba8_straight, quantize_wu, resize_surface_ewa,
-        warp_surface_homography, warp_surface_quad,
-    };
-    use crate::renderer::raster_2d::filters_pro::{
-        ChannelSelector, ColorMatrix5x4, DisplacementMapParams, EdgeMode, FeCompositeOp,
-        FilterContext, FilterGraph, FilterGraphExecutor, FilterInput, FilterPrimitive,
-        GaussianBlurParams, LightSource, RgbaImageBuf, SpecularLightingParams, TileMode,
-        TileParams, fe_displacement_map, fe_tile, gaussian_blur_box_3pass, gaussian_blur_exact,
-    };
-    use crate::renderer::raster_2d::spans::ScissorRect;
     use crate::units::RectPx;
 
     fn mean_u8(buf: &[u8]) -> f64 {
@@ -3037,7 +1948,7 @@ mod section_07_raster_2d {
     }
 
     #[test]
-    fn test_s07_01_software_rasterizer_paths_layers_and_filters_interop() {
+    fn test_s07_01_software_rasterizer_paths_and_layers() {
         let mut rast = SoftwareRasterizer::new_with_color(64, 64, PaintColor::WHITE);
         let mut diamond = VectorPath::new();
         diamond
@@ -3067,12 +1978,7 @@ mod section_07_raster_2d {
         let corner = rast.pixel_rgba(2, 2);
         assert_eq!(corner, [255, 255, 255, 255]);
         assert_ne!(center, [255, 255, 255, 255]);
-
-        // Round-trip SoftwareRasterizer packed premultiplied buffer through filters_pro::RgbaImageBuf
-        let img_buf =
-            RgbaImageBuf::from_packed_premul(64, 64, rast.pixels_premul()).expect("from_packed");
-        let straight = img_buf.to_straight();
-        assert_eq!(straight.pixel(2, 2), Some([255, 255, 255, 255]));
+        assert_eq!(rast.to_rgba8().len(), 64 * 64 * 4);
     }
 
     #[test]
@@ -3135,299 +2041,16 @@ mod section_07_raster_2d {
         assert_eq!(pure_k.y, 0.0);
         assert!(pure_k.k > 0.9);
     }
-
-    #[test]
-    fn test_s07_03_svg_filter_dag_gaussian_energy_displacement_and_tile() {
-        // Centered disk in 48x48 buffer
-        let mut disk = RgbaImageBuf::new(48, 48).expect("alloc disk");
-        for y in 0..48u32 {
-            for x in 0..48u32 {
-                let dx = x as f32 + 0.5 - 24.0;
-                let dy = y as f32 + 0.5 - 24.0;
-                if dx * dx + dy * dy <= 64.0 {
-                    disk.set_pixel(x, y, [40, 140, 220, 255]);
-                }
-            }
-        }
-        let pm = disk.clone().into_premultiplied();
-        let exact = gaussian_blur_exact(&pm, 5.0, 5.0, EdgeMode::None);
-        let box3 = gaussian_blur_box_3pass(&pm, 5.0, 5.0, EdgeMode::None);
-        assert!(exact.rms_diff(&box3).expect("rms") < 4.0);
-
-        // 7-node SVG Filter DAG verifying topological execution + buffer pool recycling
-        let mut graph = FilterGraph::new();
-        let n0 = graph.add_named_node(
-            "blur",
-            FilterPrimitive::GaussianBlur {
-                input: FilterInput::SourceAlpha,
-                params: GaussianBlurParams::uniform(2.0),
-            },
-        );
-        let n1 = graph.add_named_node(
-            "shadow",
-            FilterPrimitive::Offset {
-                input: FilterInput::from_id(n0),
-                dx: 3,
-                dy: 3,
-                edge_mode: EdgeMode::None,
-            },
-        );
-        let n2 = graph.add_named_node(
-            "spec",
-            FilterPrimitive::SpecularLighting {
-                input: FilterInput::from_id(n0),
-                params: Box::new(SpecularLightingParams {
-                    surface_scale: 5.0,
-                    specular_constant: 0.8,
-                    specular_exponent: 20.0,
-                    light_color: [255, 255, 255],
-                    light: LightSource::DistantLight {
-                        azimuth_deg: 225.0,
-                        elevation_deg: 45.0,
-                    },
-                    kernel_unit_length: None,
-                }),
-            },
-        );
-        let n3 = graph.add_named_node(
-            "masked",
-            FilterPrimitive::Composite {
-                input: FilterInput::from_id(n2),
-                input2: FilterInput::SourceAlpha,
-                op: FeCompositeOp::In,
-            },
-        );
-        let n4 = graph.add_named_node(
-            "lit",
-            FilterPrimitive::Composite {
-                input: FilterInput::SourceGraphic,
-                input2: FilterInput::from_id(n3),
-                op: FeCompositeOp::Arithmetic {
-                    k1: 0.0,
-                    k2: 1.0,
-                    k3: 1.0,
-                    k4: 0.0,
-                },
-            },
-        );
-        let n5 = graph.add_named_node(
-            "merged",
-            FilterPrimitive::Merge {
-                inputs: vec![FilterInput::from_id(n1), FilterInput::from_id(n4)],
-            },
-        );
-        let n6 = graph.add_named_node(
-            "final",
-            FilterPrimitive::ColorMatrix {
-                input: FilterInput::from_id(n5),
-                matrix: ColorMatrix5x4::saturate(1.2),
-            },
-        );
-        let mut exec = FilterGraphExecutor::new();
-        let (out, rep) = exec
-            .execute_with_context(&graph, &FilterContext::new(disk))
-            .expect("execute DAG");
-        assert_eq!(rep.execution_order.len(), 7);
-        assert_eq!(rep.output_node, n6.0);
-        assert!(rep.pool_stats.reuses > 0);
-        assert_eq!((out.width, out.height), (48, 48));
-
-        // Displacement map + mirrored feTile
-        let mut dot = RgbaImageBuf::from_solid(16, 16, [0, 0, 0, 255]).expect("solid");
-        dot.set_pixel(10, 8, [255, 255, 255, 255]);
-        let map = RgbaImageBuf::from_solid(16, 16, [255, 128, 128, 255]).expect("map");
-        let disp = fe_displacement_map(
-            &dot,
-            &map,
-            &DisplacementMapParams {
-                scale: 8.0,
-                x_channel: ChannelSelector::R,
-                y_channel: ChannelSelector::G,
-                edge_mode: EdgeMode::Duplicate,
-                interpolate_bilinear: true,
-            },
-        )
-        .expect("disp");
-        assert!(disp.pixel(6, 8).unwrap()[0] >= 245);
-
-        let mut tile_src = RgbaImageBuf::new(4, 4).expect("tile");
-        tile_src.set_pixel(1, 2, [42, 84, 168, 255]);
-        let tiled = fe_tile(
-            &tile_src,
-            8,
-            8,
-            &TileParams::full(4, 4).with_mode(TileMode::MirrorXY),
-        )
-        .expect("tile");
-        assert_eq!(tiled.pixel(6, 2), Some([42, 84, 168, 255]));
-    }
-
-    #[test]
-    fn test_s07_04_hdr_linear16_banding_reduction_blue_noise_dither_and_wu_quantize() {
-        let mut surf = LinearSurface16::new(256, 16).expect("surf");
-        surf.fill_linear_gradient(
-            surf.full_bounds(),
-            0.0,
-            0.0,
-            256.0,
-            0.0,
-            Rgba16Premul::opaque(131, 131, 131),
-            Rgba16Premul::opaque(2_621, 2_621, 2_621),
-            CompositeMode16::default(),
-        );
-        let stats = surf.compute_stats();
-        assert!(stats.unique_luma_levels >= 200);
-
-        let dithered = dither_surface_to_rgba8_straight(
-            &surf,
-            &DitherConfig {
-                method: DitherMethod::BlueNoise64,
-                strength: 1.0,
-                seed: 42,
-                ..DitherConfig::default()
-            },
-        );
-        assert_eq!(dithered.len(), 256 * 16 * 4);
-
-        // Xiaolin Wu perceptual palette quantization <= 64 colors
-        let mut colorful = LinearSurface16::new(32, 32).expect("colorful");
-        colorful.fill_linear_gradient(
-            colorful.full_bounds(),
-            0.0,
-            0.0,
-            32.0,
-            32.0,
-            Rgba16Premul::opaque(60_000, 10_000, 5_000),
-            Rgba16Premul::opaque(5_000, 20_000, 62_000),
-            CompositeMode16::default(),
-        );
-        let pal = quantize_wu(&colorful, 64, false).expect("wu quantize");
-        assert!(!pal.entries.is_empty() && pal.entries.len() <= 64);
-    }
-
-    #[test]
-    fn test_s07_05_ewa_homography_antialiasing_and_tight_bounds_backdrop_layers() {
-        // High-frequency 2x2 checkerboard warped under strong perspective keystone
-        let mut checker = LinearSurface16::new(128, 128).expect("checker");
-        for y in 0..128u32 {
-            for x in 0..128u32 {
-                let white = (((x >> 1) ^ (y >> 1)) & 1) == 0;
-                checker.set_pixel(
-                    x,
-                    y,
-                    if white {
-                        Rgba16Premul::WHITE
-                    } else {
-                        Rgba16Premul::BLACK
-                    },
-                );
-            }
-        }
-        let quad = [(26.0, 8.0), (54.0, 12.0), (76.0, 74.0), (4.0, 70.0)];
-        let mut dst_near = LinearSurface16::new(80, 80).expect("near");
-        let mut dst_ewa = LinearSurface16::new(80, 80).expect("ewa");
-        let base_cfg = WarpConfig {
-            edge_mode: EdgeAddressMode::TransparentBlack,
-            anti_ringing: false,
-            ..WarpConfig::default()
-        };
-        warp_surface_quad(
-            &checker,
-            &mut dst_near,
-            quad,
-            &WarpConfig {
-                filter: WarpFilterMode::Nearest,
-                ..base_cfg
-            },
-        )
-        .expect("nearest");
-        warp_surface_quad(
-            &checker,
-            &mut dst_ewa,
-            quad,
-            &WarpConfig {
-                filter: WarpFilterMode::Ewa(EwaKernel::JincLanczos3),
-                ..base_cfg
-            },
-        )
-        .expect("ewa");
-
-        let var_in_region = |s: &LinearSurface16| -> f64 {
-            let mut vals = Vec::new();
-            for y in 16..28u32 {
-                for x in 30..50u32 {
-                    let p = s.pixel(x, y).unwrap();
-                    if p.a == u16::MAX {
-                        vals.push(f64::from(p.r) / 65_535.0);
-                    }
-                }
-            }
-            let n = vals.len().max(1) as f64;
-            let m = vals.iter().sum::<f64>() / n;
-            vals.iter().map(|&v| (v - m) * (v - m)).sum::<f64>() / n
-        };
-        let v_near = var_in_region(&dst_near);
-        let v_ewa = var_in_region(&dst_ewa);
-        assert!(
-            v_ewa < v_near * 0.2,
-            "EWA must suppress perspective moiré ({v_ewa} vs {v_near})"
-        );
-
-        // Identity homography + EWA resize preserve mean luminance
-        let mut dst_id = LinearSurface16::new(128, 128).expect("id");
-        warp_surface_homography(&checker, &mut dst_id, &Homography3x3::identity(), &base_cfg)
-            .expect("id warp");
-        let down = resize_surface_ewa(&checker, 32, 32, EwaKernel::Lanczos3).expect("resize");
-        assert_eq!((down.width(), down.height()), (32, 32));
-
-        // Tight-bounds isolated BackdropLayerStack allocates only tight rect, 0 for OOB
-        let root = LinearSurface16::from_solid(400, 300, Rgba16Premul::WHITE).expect("root");
-        let mut stack = BackdropLayerStack::new(root);
-        let tight = ScissorRect::new(100, 80, 40, 30);
-        let mut desc = LayerDescriptor::new(tight);
-        desc.opacity = 0.5;
-        assert_eq!(stack.push_layer(desc).expect("push"), tight);
-        stack.fill_rect_canvas(
-            tight,
-            Rgba16Premul::opaque(u16::MAX, 0, 0),
-            CompositeMode16::default(),
-        );
-        stack.pop_layer().expect("pop");
-        let bytes_before = stack.stats().tight_bytes_allocated;
-        assert!(
-            stack
-                .push_layer(LayerDescriptor::new(ScissorRect::new(500, 500, 40, 30)))
-                .is_ok()
-        );
-        stack.pop_layer().expect("pop oob");
-        assert_eq!(stack.stats().tight_bytes_allocated, bytes_before);
-    }
 }
 
 // ============================================================================
-// SECTION 8: Shapes Presets, 3D/WordArt-24/Themes, SmartArt/A* & Technical Diagrams
+// SECTION 8: Shapes Presets & SmartArt/A* Connectors
 // ============================================================================
 
 mod section_08_shapes_diagrams {
-    use crate::paint::{
-        GradientStop, PaintBrush, PaintColor, PaintPlane, SceneLayerTree, StrokeStyle, VectorPath,
-        validate_scene_tree,
-    };
-    use crate::renderer::shapes::diagram_pro::{
-        DiagramEdge, DiagramGraph, DiagramKind, DiagramNode, DiagramProConfig, DiagramTheme,
-        FishboneConfig, LaneOrientation, LayoutDirection, MindmapConfig, NodeShapeKind,
-        SugiyamaConfig, SwimlaneBpmnConfig, SwimlaneSpec, layout_fishbone, layout_mindmap,
-        layout_sugiyama, layout_swimlane_bpmn, render_diagram_to_scene,
-    };
+    use crate::paint::{PaintBrush, PaintColor, StrokeStyle, validate_scene_tree};
     use crate::renderer::shapes::presets::{
         AdjustmentValues, PresetShapeKind, build_preset_geometry, render_preset_shape,
-    };
-    use crate::renderer::shapes::render_pro::{
-        CompoundLineKind, HatchPatternKind, HatchPatternSpec, LineEndMarkerKind, LineEndMarkerSpec,
-        PerspectiveShadowProSpec, ProFillSpec, ProGradientSpec, ProStrokeSpec, ShapeEffectPipeline,
-        ShapeRenderStyle, StrokeDashPreset, StyledShapeGeometry, ThemePalette, ThemePalettePreset,
-        WarpPathOptions, WordArtSpec, WordArtWarpKind, render_styled_shape_to_scene,
-        sample_warp_grid, warp_vector_path,
     };
     use crate::renderer::shapes::smartart::{
         CycleConfig, CycleNode, MatrixCell, MatrixConfig, OrgChartConfig, OrgNode, PortSpec,
@@ -3467,101 +2090,6 @@ mod section_08_shapes_diagrams {
             );
             assert!(!cmds.is_empty());
         }
-    }
-
-    #[test]
-    fn test_s08_02_render_pro_all_24_wordart_warps_hatch_themes_and_scene_validation() {
-        assert_eq!(WordArtWarpKind::ALL.len(), 24);
-        let bounds = RectPx {
-            x: 40.0,
-            y: 60.0,
-            width: 240.0,
-            height: 120.0,
-        };
-        for kind in WordArtWarpKind::ALL {
-            let grid = sample_warp_grid(kind, bounds, kind.default_adjustments(), 8, 4);
-            assert_eq!(grid.len(), 5);
-            for row in &grid {
-                for &(x, y) in row {
-                    assert!(x.is_finite() && y.is_finite());
-                }
-            }
-        }
-
-        let rounded = VectorPath::from_rounded_rect(0.0, 0.0, 200.0, 80.0, 14.0, 14.0);
-        let warped = warp_vector_path(
-            &rounded,
-            RectPx {
-                x: 0.0,
-                y: 0.0,
-                width: 200.0,
-                height: 80.0,
-            },
-            bounds,
-            WordArtWarpKind::ArchUp,
-            WordArtWarpKind::ArchUp.default_adjustments(),
-            WarpPathOptions::default(),
-        );
-        assert!(warped.len() > rounded.len() && warped.is_finite());
-
-        // Compose WordArt + Hatch Card + Compound Arrow into a validated SceneLayerTree
-        let mut tree = SceneLayerTree::new(0, 794.0, 1123.0);
-        let palette = ThemePalette::from_preset(ThemePalettePreset::WarmEditorial);
-        let wa_geom =
-            StyledShapeGeometry::WordArt(WordArtSpec::new("HWPX Studio", WordArtWarpKind::ArchUp));
-        let wa_style = ShapeRenderStyle::new()
-            .with_fill(ProFillSpec::Gradient(ProGradientSpec::linear(
-                90.0,
-                vec![
-                    GradientStop::new(0.0, palette.accent1),
-                    GradientStop::new(1.0, palette.accent2),
-                ],
-            )))
-            .with_stroke(ProStrokeSpec::solid(palette.dk1, 1.25))
-            .with_effects(
-                ShapeEffectPipeline::new()
-                    .with_perspective_shadow(PerspectiveShadowProSpec::default()),
-            );
-        render_styled_shape_to_scene(
-            &mut tree,
-            PaintPlane::FloatOverlay,
-            &wa_geom,
-            bounds,
-            &wa_style,
-            &palette,
-        );
-
-        let card_style = ShapeRenderStyle::new()
-            .with_fill(ProFillSpec::Hatch(HatchPatternSpec::new(
-                HatchPatternKind::Weave,
-                palette.accent3,
-                Some(palette.lt2),
-            )))
-            .with_stroke(
-                ProStrokeSpec::solid(palette.dk2, 3.0)
-                    .with_compound(CompoundLineKind::Triple)
-                    .with_dash(StrokeDashPreset::DashDot)
-                    .with_markers(
-                        LineEndMarkerSpec::new(LineEndMarkerKind::OpenDiamond),
-                        LineEndMarkerSpec::new(LineEndMarkerKind::Stealth),
-                    ),
-            );
-        render_styled_shape_to_scene(
-            &mut tree,
-            PaintPlane::FlowContent,
-            &StyledShapeGeometry::RoundedRect { rx: 12.0, ry: 12.0 },
-            RectPx {
-                x: 80.0,
-                y: 220.0,
-                width: 240.0,
-                height: 120.0,
-            },
-            &card_style,
-            &palette,
-        );
-        let rep = validate_scene_tree(&tree, None);
-        assert!(rep.is_valid(), "render_pro scene invalid: {:?}", rep.issues);
-        assert!(!tree.flatten_to_commands().is_empty());
     }
 
     #[test]
@@ -3659,161 +2187,15 @@ mod section_08_shapes_diagrams {
             assert!(dx <= 1e-5 || dy <= 1e-5, "A* segment not orthogonal");
         }
     }
-
-    #[test]
-    fn test_s08_04_sugiyama_cyclic_flowchart_dag_and_scene_emission() {
-        let mut g = DiagramGraph::new(DiagramKind::Flowchart)
-            .with_title("CI/CD Feedback Loop")
-            .with_direction(LayoutDirection::TopToBottom);
-        g.add_node(DiagramNode::new("start", "Trigger").with_shape(NodeShapeKind::Stadium))
-            .add_node(DiagramNode::new("build", "Build"))
-            .add_node(DiagramNode::new("test", "Test").with_shape(NodeShapeKind::Diamond))
-            .add_node(DiagramNode::new("fix", "Retry"))
-            .add_node(DiagramNode::new("prod", "Deploy").with_shape(NodeShapeKind::Stadium));
-        g.add_edge(DiagramEdge::new("start", "build").with_label("commit"))
-            .add_edge(DiagramEdge::new("build", "test"))
-            .add_edge(DiagramEdge::new("test", "fix").with_label("fail"))
-            .add_edge(DiagramEdge::new("fix", "build").with_label("retry")) // back-edge cycle
-            .add_edge(DiagramEdge::new("test", "prod").with_label("pass"));
-
-        let res = layout_sugiyama(&g, &SugiyamaConfig::default(), &DiagramTheme::default());
-        assert_eq!(res.diagram.nodes.len(), 5);
-        assert!(!res.reversed_edges.is_empty());
-        assert!(res.diagram.pairwise_node_overlaps(1e-3).is_empty());
-
-        let scene = render_diagram_to_scene(&res.diagram, &DiagramProConfig::default());
-        assert!(validate_scene_tree(&scene, None).is_valid());
-        assert!(!scene.flatten_to_commands().is_empty());
-    }
-
-    #[test]
-    fn test_s08_05_mindmap_ishikawa_fishbone_and_three_swimlane_bpmn() {
-        let theme = DiagramTheme::default();
-        let cfg = DiagramProConfig::default();
-
-        // 1. Mindmap layout
-        let mut mm = DiagramGraph::new(DiagramKind::Mindmap).with_root("root");
-        mm.add_node(DiagramNode::new("root", "HWP2X").with_shape(NodeShapeKind::MindmapRoot))
-            .add_node(DiagramNode::new("b1", "Parser").with_shape(NodeShapeKind::MindmapBranch))
-            .add_node(DiagramNode::new("b2", "Layout").with_shape(NodeShapeKind::MindmapBranch))
-            .add_node(DiagramNode::new("b3", "Paint").with_shape(NodeShapeKind::MindmapBranch))
-            .add_node(DiagramNode::new("b4", "Backends").with_shape(NodeShapeKind::MindmapBranch));
-        mm.add_edge(DiagramEdge::new("root", "b1"))
-            .add_edge(DiagramEdge::new("root", "b2"))
-            .add_edge(DiagramEdge::new("root", "b3"))
-            .add_edge(DiagramEdge::new("root", "b4"));
-        let mm_res = layout_mindmap(&mm, &MindmapConfig::default(), &theme);
-        assert_eq!(mm_res.diagram.nodes.len(), 5);
-        assert!(mm_res.diagram.pairwise_node_overlaps(1e-3).is_empty());
-        assert!(
-            validate_scene_tree(&render_diagram_to_scene(&mm_res.diagram, &cfg), None).is_valid()
-        );
-
-        // 2. 60° Ishikawa Fishbone cause-and-effect
-        let mut fb = DiagramGraph::new(DiagramKind::Fishbone).with_root("head");
-        fb.add_node(DiagramNode::new("head", "Latency").with_shape(NodeShapeKind::FishboneHead))
-            .add_node(DiagramNode::new("c1", "Fonts").with_shape(NodeShapeKind::FishboneCategory))
-            .add_node(DiagramNode::new("c2", "Layout").with_shape(NodeShapeKind::FishboneCategory))
-            .add_node(DiagramNode::new("c3", "Raster").with_shape(NodeShapeKind::FishboneCategory))
-            .add_node(DiagramNode::new("c4", "IO").with_shape(NodeShapeKind::FishboneCategory))
-            .add_node(DiagramNode::new("t1", "Unindexed cmap"))
-            .add_node(DiagramNode::new("t2", "Full repaint"));
-        fb.add_edge(DiagramEdge::new("c1", "head"))
-            .add_edge(DiagramEdge::new("c2", "head"))
-            .add_edge(DiagramEdge::new("c3", "head"))
-            .add_edge(DiagramEdge::new("c4", "head"))
-            .add_edge(DiagramEdge::new("t1", "c1"))
-            .add_edge(DiagramEdge::new("t2", "c2"));
-        let fb_res = layout_fishbone(
-            &fb,
-            &FishboneConfig {
-                rib_angle_deg: 60.0,
-                ..FishboneConfig::default()
-            },
-            &theme,
-        );
-        assert_eq!(fb_res.ribs.len(), 4);
-        assert!(fb_res.spine_start.0 < fb_res.spine_end.0);
-        assert!(fb_res.diagram.pairwise_node_overlaps(1e-3).is_empty());
-
-        // 3. 3-Swimlane BPMN auto-sizing + cross-lane message flow
-        let mut bpmn = DiagramGraph::new(DiagramKind::BpmnSwimlane)
-            .with_direction(LayoutDirection::LeftToRight);
-        bpmn.add_lane(SwimlaneSpec::new("cust", "Customer"))
-            .add_lane(SwimlaneSpec::new("ops", "Operations"))
-            .add_lane(SwimlaneSpec::new("ship", "Logistics"));
-        bpmn.add_node(
-            DiagramNode::new("n1", "Order")
-                .with_shape(NodeShapeKind::BpmnEventStart)
-                .with_lane("cust"),
-        )
-        .add_node(
-            DiagramNode::new("n2", "Verify")
-                .with_shape(NodeShapeKind::BpmnTask)
-                .with_lane("ops"),
-        )
-        .add_node(
-            DiagramNode::new("n3", "Price")
-                .with_shape(NodeShapeKind::BpmnTask)
-                .with_lane("ops"),
-        )
-        .add_node(
-            DiagramNode::new("n4", "Tax")
-                .with_shape(NodeShapeKind::BpmnTask)
-                .with_lane("ops"),
-        )
-        .add_node(
-            DiagramNode::new("n5", "Ship")
-                .with_shape(NodeShapeKind::BpmnTask)
-                .with_lane("ship"),
-        )
-        .add_node(
-            DiagramNode::new("n6", "Done")
-                .with_shape(NodeShapeKind::BpmnEventEnd)
-                .with_lane("cust"),
-        );
-        bpmn.add_edge(DiagramEdge::new("n1", "n2"))
-            .add_edge(DiagramEdge::new("n1", "n3"))
-            .add_edge(DiagramEdge::new("n1", "n4"))
-            .add_edge(DiagramEdge::new("n2", "n5"))
-            .add_edge(DiagramEdge::new("n3", "n5"))
-            .add_edge(DiagramEdge::new("n4", "n5"))
-            .add_edge(DiagramEdge::new("n5", "n6").as_message_flow());
-        let bpmn_res = layout_swimlane_bpmn(
-            &bpmn,
-            &SwimlaneBpmnConfig {
-                orientation: LaneOrientation::Horizontal,
-                ..SwimlaneBpmnConfig::default()
-            },
-            &theme,
-        );
-        assert_eq!(bpmn_res.lane_count, 3);
-        assert_eq!(bpmn_res.message_flow_count, 1);
-        assert!(bpmn_res.lane_breadths["ops"] > bpmn_res.lane_breadths["cust"]);
-        assert!(bpmn_res.diagram.pairwise_node_overlaps(1e-3).is_empty());
-        assert!(
-            validate_scene_tree(&render_diagram_to_scene(&bpmn_res.diagram, &cfg), None).is_valid()
-        );
-    }
 }
 
 // ============================================================================
-// SECTION 9: Equation Bridge, VisualPro, EnginePro & OpenType MATH / Multi-Syntax RenderPro2
+// SECTION 9: Equation Bridge, VisualPro & OpenType MATH / Multi-Syntax RenderPro2
 // ============================================================================
 
 mod section_09_equations {
-    use crate::paint::validate_scene_tree;
-    use crate::renderer::equation::MatrixColAlign;
     use crate::renderer::equation::bridge::{
-        eqedit_to_latex, eqedit_to_mathml, latex_to_ast, latex_to_eqedit, mathml_to_eqedit,
-        omml_to_eqedit,
-    };
-    use crate::renderer::equation::engine_pro::{
-        AlignedEnvKind, AlignedRow, AlignedSystemSpec, AlignedTagNumbering, ArrowLabelSide,
-        CommutativeDiagramSpec, DiagramArrow, DiagramNode, DiracKind, EqTagSpec, EquationEnginePro,
-        TensorIndex, TensorSpec, TensorStaggerMode, layout_dirac, layout_tensor,
-        parse_latex_matrix_env, solve_aligned_system, solve_commutative_diagram,
-        solve_partitioned_matrix,
+        eqedit_to_latex, eqedit_to_mathml, latex_to_eqedit, mathml_to_eqedit, omml_to_eqedit,
     };
     use crate::renderer::equation::render_pro2::{
         EqRenderPro2Engine, MathConstantId, MathDeviceTable, MathSyntaxFormat, MathTableBuilder,
@@ -3893,95 +2275,6 @@ mod section_09_equations {
     }
 
     #[test]
-    fn test_s09_03_engine_pro_aligned_systems_partitioned_matrix_and_commutative_diagram() {
-        let engine = EquationEnginePro::with_font_size(16.0);
-
-        // 1. Multi-column R-L aligned system with sectioned numbering + sub-equation tag
-        let align_spec = AlignedSystemSpec::new(
-            AlignedEnvKind::Align,
-            vec![
-                AlignedRow::from_scripts(&["E", "= m c^2"]),
-                AlignedRow::from_scripts(&["p", "= m v"]).nonumber(),
-                AlignedRow::from_scripts(&["F", "= m a"]).with_tag(EqTagSpec::SubEquation {
-                    base: "1.1".to_string(),
-                    sub_index: 0,
-                }),
-            ],
-        )
-        .with_numbering(AlignedTagNumbering::Sectioned {
-            section: 1,
-            start: 1,
-        })
-        .with_display_width(420.0);
-        let align_layout = solve_aligned_system(&align_spec, &engine.ctx);
-        assert_eq!(align_layout.columns[0].align, MatrixColAlign::Right);
-        assert_eq!(align_layout.columns[1].align, MatrixColAlign::Left);
-        assert_eq!(align_layout.rows[0].resolved_tag.as_deref(), Some("(1.1)"));
-        assert_eq!(align_layout.rows[1].resolved_tag, None);
-        assert_eq!(align_layout.rows[2].resolved_tag.as_deref(), Some("(1.1a)"));
-        let align_scene = engine.render_aligned_system(&align_spec);
-        assert!(validate_scene_tree(&align_scene.tree, None).is_valid());
-
-        // 2. Partitioned augmented matrix `[A | b]`
-        let mat_spec = parse_latex_matrix_env(
-            r"\begin{array}{cc|c} 1 & 2 & 5 \\ \hline 3 & 4 & 11 \end{array}",
-        )
-        .expect("parse augmented matrix");
-        let mat_layout = solve_partitioned_matrix(&mat_spec, &engine.ctx);
-        assert!(!mat_layout.vertical_rules.is_empty());
-        assert!(!mat_layout.horizontal_rules.is_empty());
-        let mat_scene = engine.render_partitioned_matrix(&mat_spec);
-        assert!(validate_scene_tree(&mat_scene.tree, None).is_valid());
-
-        // 3. Commutative diagram with diagonal crossing whiteout mask
-        let diag_spec = CommutativeDiagramSpec::new()
-            .add_node(DiagramNode::from_script(0, 0, "A"))
-            .add_node(DiagramNode::from_script(0, 1, "B"))
-            .add_node(DiagramNode::from_script(1, 0, "C"))
-            .add_node(DiagramNode::from_script(1, 1, "D"))
-            .add_arrow(
-                DiagramArrow::hook((0, 0), (0, 1)).with_label_script("i", ArrowLabelSide::Above),
-            )
-            .add_arrow(DiagramArrow::new((0, 0), (1, 1)).with_z_priority(0))
-            .add_arrow(DiagramArrow::new((1, 0), (0, 1)).with_crossing_over(true));
-        let diag_layout = solve_commutative_diagram(&diag_spec, &engine.ctx);
-        assert_eq!(diag_layout.crossings.len(), 1);
-        let diag_scene = engine.render_commutative_diagram(&diag_spec);
-        assert!(validate_scene_tree(&diag_scene.tree, None).is_valid());
-    }
-
-    #[test]
-    fn test_s09_04_engine_pro_dirac_braket_mel_and_staggered_tensors() {
-        let engine = EquationEnginePro::with_font_size(16.0);
-
-        let small_ket = layout_dirac(&DiracKind::Ket(latex_to_ast("\\psi")), &engine.ctx);
-        let tall_ket = layout_dirac(
-            &DiracKind::Ket(latex_to_ast("\\frac{\\partial \\psi}{\\partial t}")),
-            &engine.ctx,
-        );
-        assert!(tall_ket.bar_height_px > small_ket.bar_height_px * 1.3);
-
-        let mel_scene = engine.render_latex(r"\mel{a}{\frac{H}{2}}{b}");
-        assert!(validate_scene_tree(&mel_scene.tree, None).is_valid());
-
-        let tensor_spec = TensorSpec::from_script(
-            "T",
-            vec![
-                TensorIndex::upper_script("\\mu"),
-                TensorIndex::upper_script("\\nu"),
-                TensorIndex::phantom_lower(latex_to_ast("\\mu")),
-                TensorIndex::lower_script("\\rho"),
-                TensorIndex::lower_script("\\sigma"),
-            ],
-        )
-        .with_mode(TensorStaggerMode::ExplicitSlots);
-        let t_layout = layout_tensor(&tensor_spec, &engine.ctx);
-        assert_eq!(t_layout.placements.len(), 5);
-        assert!(t_layout.placements[2].is_phantom);
-        assert!(t_layout.placements[3].rect.x > t_layout.placements[2].rect.x + 2.0);
-    }
-
-    #[test]
     fn test_s09_05_render_pro2_opentype_math_table_vector_constructs_and_multi_syntax() {
         // 1. OpenType MATH v1.0 56-constant + DeviceTable binary roundtrip
         assert_eq!(MathConstantId::ALL.len(), 56);
@@ -4052,18 +2345,13 @@ mod section_09_equations {
 }
 
 // ============================================================================
-// SECTION 10: Backends (SVG 2.0, PNG/WebP, PDF Pro/Interactive/PrintPro, EPUB 3.3,
-//             H2GPU1 GPU Bridge, Retained Scene/BVH/H2PS & VisualDiffPro)
+// SECTION 10: Backends (PNG/WebP, PDF Pro/Interactive/PrintPro, EPUB 3.3,
+//             H2GPU1 GPU Bridge & VisualDiffPro)
 // ============================================================================
 
 mod section_10_backends {
     use super::{build_demo_paint_document, build_rich_sample_document};
     use crate::model::Document;
-    use crate::paint::scene_pro::{
-        BvhBuildConfig, H2psFrameKind, HitTestOptions, ProfilerConfig, RetainedSceneSession,
-        SceneMutation, SceneProError, SnapshotTraceRecorder, SnapshotTraceReplayer, SpatialBvh,
-        decode_h2ps_tree, encode_h2ps_tree,
-    };
     use crate::paint::{
         LayerNode, PaintBrush, PaintColor, PaintCommand, PaintPlane, SceneLayerTree,
     };
@@ -4091,40 +2379,10 @@ mod section_10_backends {
         PngProConfig, WebpLosslessConfig, decode_png_pro, decode_webp_lossless,
         render_scene_to_png_pro, render_scene_to_webp_lossless,
     };
-    use crate::renderer::svg_pro::{
-        StringChunkSink, SvgProOptions, render_document_to_svg_pro,
-        render_document_to_svg_pro_stream,
-    };
     use crate::renderer::visual_diff_pro::{
         CieLab, DiffImageRef, DiffVerdict, VisualDiffConfig, VisualDiffProEngine, ciede2000_lab,
     };
     use crate::units::RectPx;
-
-    #[test]
-    fn test_s10_01_svg_pro_streaming_and_defs_css_deduplication() {
-        let doc = build_demo_paint_document(3);
-        let opts = SvgProOptions {
-            include_print_css: true,
-            dark_mode_css_vars: true,
-            emit_aria_landmarks: true,
-            extract_css_classes: true,
-            ..SvgProOptions::default()
-        };
-        let out = render_document_to_svg_pro(&doc, &opts);
-        assert!(out.svg.contains("<svg"));
-        assert!(out.svg.contains("</svg>"));
-        assert!(out.svg.contains("@media print"));
-        assert!(out.svg.contains("prefers-color-scheme:dark"));
-        assert!(out.svg.contains("role="));
-
-        // Streaming emitter must produce identical bytes to buffered output
-        let mut sink = StringChunkSink::with_capacity(4096);
-        let stream_stats =
-            render_document_to_svg_pro_stream(&doc, &opts, &mut sink).expect("svg stream");
-        let streamed = sink.into_string();
-        assert_eq!(streamed, out.svg);
-        assert!(stream_stats.deduped_bytes > 0);
-    }
 
     #[test]
     fn test_s10_02_png_pro_tiled_raster_rfc2083_png_and_webp_vp8l_roundtrip() {
@@ -4404,59 +2662,11 @@ mod section_10_backends {
     }
 
     #[test]
-    fn test_s10_08_retained_scene_pro_bvh_h2ps_and_visual_diff_pro_ssim_ciede2000() {
-        // 1. Retained Scene Graph -> SAH BVH hit-test parity -> H2PS trace replay & CRC tamper check
+    fn test_s10_08_visual_diff_pro_ssim_ciede2000() {
         let doc = build_demo_paint_document(1);
         let tree = &doc.pages[0].tree;
-        let mut session = RetainedSceneSession::from_scene_tree(tree);
-        let bvh = SpatialBvh::build_from_graph(session.graph(), BvhBuildConfig::default());
-        let opts = HitTestOptions::default();
-        for &(px, py) in &[(100.0, 36.0), (120.0, 150.0), (500.0, 700.0)] {
-            let fast = bvh.hit_test_point(px, py, &opts);
-            let brute = bvh.hit_test_brute_force(px, py, &opts);
-            assert_eq!(fast.hits.len(), brute.hits.len());
-        }
 
-        let h2ps = encode_h2ps_tree(tree);
-        assert!(decode_h2ps_tree(&h2ps).is_ok());
-        let mut tampered = h2ps.clone();
-        tampered[h2ps.len() / 2] ^= 0x01;
-        assert!(matches!(
-            decode_h2ps_tree(&tampered),
-            Err(SceneProError::CrcMismatch { .. })
-        ));
-
-        let mut recorder = SnapshotTraceRecorder::new(2, Some(ProfilerConfig::default()));
-        recorder.record_graph(session.graph(), Some("f0".to_string()));
-        let target_key = session
-            .graph()
-            .get(session.graph().plane_root(PaintPlane::FlowContent))
-            .expect("flow plane")
-            .children[0];
-        session
-            .mutate(SceneMutation::UpdateLeafCommands {
-                key: target_key,
-                commands: vec![PaintCommand::FillRect {
-                    rect: RectPx {
-                        x: 90.0,
-                        y: 160.0,
-                        width: 120.0,
-                        height: 80.0,
-                    },
-                    brush: PaintBrush::Solid(PaintColor::rgb(220, 60, 40)),
-                }],
-            })
-            .expect("mutate");
-        recorder.record_graph(session.graph(), Some("f1".to_string()));
-        assert_eq!(recorder.frames()[0].kind, H2psFrameKind::Keyframe);
-        assert_eq!(recorder.frames()[1].kind, H2psFrameKind::Delta);
-        let mut replayer =
-            SnapshotTraceReplayer::decode_trace(&recorder.encode_trace()).expect("decode trace");
-        assert_eq!(replayer.frame_count(), 2);
-        let f1 = replayer.step_forward().expect("step").expect("frame 1");
-        assert_eq!(f1.root_hash, session.graph().root_hash);
-
-        // 2. VisualDiffPro: identical rendered PNG parity (SSIM = 1.0, ΔE00 = 0.0) vs modified region
+        // VisualDiffPro: identical rendered PNG parity (SSIM = 1.0, ΔE00 = 0.0) vs modified region
         let png_cfg = PngProConfig {
             dpi: 48.0,
             ..PngProConfig::default()
@@ -4523,7 +2733,7 @@ mod section_11_real_samples {
     use crate::renderer::layout_v2::{LayoutEngineV2, LayoutV2Options};
     use crate::renderer::pdf_pro::engine::{PdfEngineConfig, PdfEnginePro};
     use crate::renderer::png_pro::{PngProConfig, decode_png_pro, render_scene_to_png_pro};
-    use crate::renderer::svg_pro::{SvgProOptions, render_document_to_svg_pro};
+    use crate::renderer::svg::render_paint_document_to_svg;
     use crate::renderer::visual_diff_pro::{
         DiffImageRef, DiffVerdict, VisualDiffConfig, VisualDiffProEngine,
     };
@@ -4543,9 +2753,10 @@ mod section_11_real_samples {
             val.issues
         );
 
-        // 1. Streaming SVG 2.0 Pro
-        let svg_out = render_document_to_svg_pro(&layout.paint_document, &SvgProOptions::default());
-        assert!(svg_out.svg.contains("<svg") && svg_out.svg.contains("</svg>"));
+        // 1. SVG renderer
+        let svgs = render_paint_document_to_svg(&layout.paint_document);
+        assert!(!svgs.is_empty());
+        assert!(svgs[0].contains("<svg") && svgs[0].contains("</svg>"));
 
         // 2. Tile-Parallel PNG Pro on page 0 + RFC 2083 decode roundtrip
         let p0 = &layout.paint_document.pages[0].tree;
@@ -4656,15 +2867,16 @@ mod section_11_real_samples {
     #[test]
     fn test_s11_03_synthetic_document_all_backends_determinism_without_external_files() {
         // Always runs even in sample-free CI environments: verifies complete synthetic Document
-        // determinism across LayoutV2 -> SVG Pro, PNG Pro, PDF Pro, and EPUB 3.3.
+        // determinism across LayoutV2 -> SVG, PNG Pro, PDF Pro, and EPUB 3.3.
         let doc = crate::model::Document::sample_demo();
         let l1 = LayoutEngineV2::layout_document(&doc, &LayoutV2Options::default());
         let l2 = LayoutEngineV2::layout_document(&doc, &LayoutV2Options::default());
         assert!(validate_paint_document(&l1.paint_document).is_valid());
 
-        let svg1 = render_document_to_svg_pro(&l1.paint_document, &SvgProOptions::default());
-        let svg2 = render_document_to_svg_pro(&l2.paint_document, &SvgProOptions::default());
-        assert_eq!(svg1.svg, svg2.svg);
+        let svg1 = render_paint_document_to_svg(&l1.paint_document);
+        let svg2 = render_paint_document_to_svg(&l2.paint_document);
+        assert!(!svg1.is_empty());
+        assert_eq!(svg1, svg2);
 
         let pdf_engine = PdfEnginePro::new(PdfEngineConfig::default());
         let pdf1 = pdf_engine

@@ -12,12 +12,10 @@
 //! - [`forms`]: Crisp vector renderer for all 7 classic `FormObject` controls.
 
 pub mod arrows;
-pub mod diagram_pro;
 pub mod forms;
 pub mod geometry;
 pub mod picture;
 pub mod presets;
-pub mod render_pro;
 pub mod smartart;
 pub mod textart;
 
