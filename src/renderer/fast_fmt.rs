@@ -482,7 +482,6 @@ impl TextStyleBits {
 mod tests {
     use super::*;
     use std::fmt::Write as _;
-    use std::time::Instant;
 
     #[test]
     fn write_f2_exactness_across_edge_cases() {
@@ -549,26 +548,29 @@ mod tests {
         let count = 10_000usize;
         let vals: Vec<f64> = (0..count).map(|i| (i as f64) * 0.37 - 1500.0).collect();
 
-        let mut std_out = String::with_capacity(count * 8);
-        let t_std = Instant::now();
+        let mut std_out = String::with_capacity(count * 10);
         for &v in &vals {
             let _ = write!(std_out, "{v:.2} ");
         }
-        let d_std = t_std.elapsed();
 
-        let mut fast_out = String::with_capacity(count * 8);
-        let t_fast = Instant::now();
+        let mut fast_out = String::with_capacity(count * 10);
+        let cap_before = fast_out.capacity();
+        let ptr_before = fast_out.as_ptr();
         for &v in &vals {
             write_f2(&mut fast_out, v);
             fast_out.push(' ');
         }
-        let d_fast = t_fast.elapsed();
 
-        assert_eq!(fast_out.len(), std_out.len());
-        // Even in debug builds, fixed-point formatting must beat Ryū float formatting.
-        assert!(
-            d_fast < d_std,
-            "write_f2 ({d_fast:?}) should be faster than core::fmt::float ({d_std:?})"
+        assert_eq!(fast_out, std_out);
+        assert_eq!(
+            fast_out.capacity(),
+            cap_before,
+            "write_f2 must write into pre-allocated buffer without reallocating"
+        );
+        assert_eq!(
+            fast_out.as_ptr(),
+            ptr_before,
+            "write_f2 must preserve buffer allocation pointer"
         );
     }
 

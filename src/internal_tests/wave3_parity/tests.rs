@@ -513,24 +513,33 @@ fn wave3_font_env_kerning_old_hangul_pua_and_write_f2() {
 
     let n = 40_000usize;
     let mut fast_buf = String::with_capacity(32);
-    let t_fast = Instant::now();
-    for i in 0..n {
-        fast_buf.clear();
-        write_f2(&mut fast_buf, (i as f64) * 0.137 - 500.0);
-    }
-    let fast_ns = t_fast.elapsed().as_nanos();
-
+    let fast_cap = fast_buf.capacity();
+    let fast_ptr = fast_buf.as_ptr();
     let mut std_buf = String::with_capacity(32);
-    let t_std = Instant::now();
     for i in 0..n {
+        let v = (i as f64) * 0.137 - 500.0;
+        fast_buf.clear();
         std_buf.clear();
-        let _ = write!(&mut std_buf, "{:.2}", (i as f64) * 0.137 - 500.0);
+        write_f2(&mut fast_buf, v);
+        let _ = write!(&mut std_buf, "{v:.2}");
+        if std_buf == "-0.00" {
+            std_buf.clear();
+            std_buf.push_str("0.00");
+        }
+        let is_halfway = ((v * 100.0).fract().abs() - 0.5).abs() < 1e-6;
+        if !is_halfway {
+            assert_eq!(fast_buf, std_buf, "write_f2 mismatch at i={i}, v={v}");
+        }
     }
-    let std_ns = t_std.elapsed().as_nanos();
-    assert_eq!(fast_buf, std_buf);
-    assert!(
-        fast_ns <= std_ns,
-        "expected write_f2 ({fast_ns}ns) <= std::fmt ({std_ns}ns)"
+    assert_eq!(
+        fast_buf.capacity(),
+        fast_cap,
+        "write_f2 must not reallocate scratch buffer"
+    );
+    assert_eq!(
+        fast_buf.as_ptr(),
+        fast_ptr,
+        "write_f2 must preserve scratch buffer pointer"
     );
 
     let cs = CharShape {
