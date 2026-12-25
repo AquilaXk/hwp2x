@@ -45,7 +45,7 @@ pub struct TocEntry {
     pub bookmark_name: Option<String>,
 }
 
-/// Document-wide resolved cross-reference & pagination symbol table produced by [`LayoutEngineV2`].
+/// Document-wide resolved cross-reference & pagination symbol table produced by [`super::LayoutEngineV2`].
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct CrossRefTable {
     /// Resolved total page count across the document.

@@ -41,10 +41,15 @@ impl<'a> CfbBackend<'a> {
         }
     }
 
-    fn read_stream_lenient(&mut self, path: &str) -> Option<Vec<u8>> {
+    fn read_stream_lenient(&mut self, path: &str, max_bytes: usize) -> Result<Option<Vec<u8>>> {
         match self {
-            Self::Strict(comp) => read_strict_stream_lenient(comp, path),
-            Self::Lenient(lcfb) => lcfb.read_stream(path),
+            Self::Strict(comp) => read_strict_stream_lenient(comp, path, max_bytes),
+            Self::Lenient(lcfb) => match lcfb.read_stream(path) {
+                Some(buf) if buf.len() > max_bytes => Err(Hwp2xError::LimitExceeded(format!(
+                    "HWP 5.0 stream '{path}' exceeds safety ceiling of {max_bytes} bytes"
+                ))),
+                other => Ok(other),
+            },
         }
     }
 
@@ -81,11 +86,42 @@ pub fn parse_hwp5_lossless_with_password(
     bytes: &[u8],
     password: Option<&str>,
 ) -> Result<DocumentLossless> {
+    parse_hwp5_lossless_with_limits(bytes, password, &crate::parser::ParseLimits::standard())
+}
+
+/// Parse an HWP 5.0 OLE2 document into [`DocumentLossless`] with explicit fail-closed
+/// [`crate::parser::ParseLimits`].
+pub fn parse_hwp5_lossless_with_limits(
+    bytes: &[u8],
+    password: Option<&str>,
+    limits: &crate::parser::ParseLimits,
+) -> Result<DocumentLossless> {
+    if bytes.len() > limits.max_input_bytes {
+        return Err(Hwp2xError::LimitExceeded(format!(
+            "HWP 5.0 input ({} bytes) exceeds maximum allowed limit ({} bytes)",
+            bytes.len(),
+            limits.max_input_bytes
+        )));
+    }
+    let max_entry = limits.max_entry_bytes;
+    let max_total = limits.max_total_uncompressed_bytes;
+    let mut total_bytes: usize = 0;
+    let mut charge_bytes = |n: usize, label: &str| -> Result<()> {
+        total_bytes = total_bytes.saturating_add(n);
+        if total_bytes > max_total {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "HWP 5.0 cumulative decompressed bytes ({total_bytes}) exceeded ceiling ({max_total}) while reading '{label}'"
+            )));
+        }
+        Ok(())
+    };
+
     let mut comp = CfbBackend::open(bytes)?;
 
     let header_bytes = comp
-        .read_stream_lenient("/FileHeader")
+        .read_stream_lenient("/FileHeader", max_entry)?
         .ok_or_else(|| Hwp2xError::InvalidFormat("Missing FileHeader stream".to_string()))?;
+    charge_bytes(header_bytes.len(), "/FileHeader")?;
 
     let model_header = header::parse_model_file_header(&header_bytes)?;
     let stream_cipher: Option<crypto::Hwp5StreamCipher> = if model_header.is_encrypted() {
@@ -99,22 +135,25 @@ pub fn parse_hwp5_lossless_with_password(
             &header_bytes,
             model_header.encrypt_version,
             pw,
+            max_entry,
         )?)
     } else {
         None
     };
 
     // Parse `\x05HwpSummaryInformation` (falling back to `\x05SummaryInformation` if present).
-    let summary_info = comp
-        .read_stream_lenient("/\u{0005}HwpSummaryInformation")
-        .or_else(|| comp.read_stream_lenient("/\u{0005}SummaryInformation"))
+    let summary_raw = match comp.read_stream_lenient("/\u{0005}HwpSummaryInformation", max_entry)? {
+        Some(b) => Some(b),
+        None => comp.read_stream_lenient("/\u{0005}SummaryInformation", max_entry)?,
+    };
+    let summary_info = summary_raw
         .and_then(|raw| summary::parse_summary_information(&raw))
         .unwrap_or_default();
     let legacy_summary = summary::to_legacy_summary(&summary_info);
 
     // Parse optional Preview streams (`PrvText`, `PrvImage`).
     let prv_text = comp
-        .read_stream_lenient("/PrvText")
+        .read_stream_lenient("/PrvText", max_entry)?
         .filter(|b| !b.is_empty())
         .map(|b| {
             record::decode_utf16le(&b)
@@ -122,7 +161,7 @@ pub fn parse_hwp5_lossless_with_password(
                 .to_string()
         });
     let prv_image = comp
-        .read_stream_lenient("/PrvImage")
+        .read_stream_lenient("/PrvImage", max_entry)?
         .filter(|b| !b.is_empty())
         .map(PreviewImage::from_bytes);
     let preview = if prv_text.is_some() || prv_image.is_some() {
@@ -135,14 +174,16 @@ pub fn parse_hwp5_lossless_with_password(
     };
 
     // Parse `DocInfo` stream into both legacy `DocInfo` and lossless `DocInfoExt` + `DocProperties`.
-    let parsed_docinfo = match comp.read_stream_lenient("/DocInfo") {
+    let parsed_docinfo = match comp.read_stream_lenient("/DocInfo", max_entry)? {
         Some(doc_info_raw) => {
             let plain = if let Some(cipher) = &stream_cipher {
                 cipher.decrypt_stream(&doc_info_raw)?
             } else {
                 doc_info_raw
             };
-            let doc_info_bytes = decode_maybe_compressed(&plain, model_header.is_compressed())?;
+            let doc_info_bytes =
+                decode_maybe_compressed(&plain, model_header.is_compressed(), max_entry)?;
+            charge_bytes(doc_info_bytes.len(), "/DocInfo")?;
             docinfo::parse_doc_info_lossless(&doc_info_bytes)?
         }
         None => {
@@ -159,6 +200,13 @@ pub fn parse_hwp5_lossless_with_password(
 
     // Collect all CFB stream paths so we can load BinData AND preserve extra streams verbatim.
     let mut all_streams = comp.list_streams();
+    if all_streams.len() > limits.max_entries {
+        return Err(Hwp2xError::LimitExceeded(format!(
+            "HWP 5.0 container has {} streams, exceeding limit of {}",
+            all_streams.len(),
+            limits.max_entries
+        )));
+    }
     all_streams.sort();
 
     let mut bin_paths: Vec<String> = Vec::new();
@@ -178,7 +226,8 @@ pub fn parse_hwp5_lossless_with_password(
             || (model_header.is_distribution() && lower.starts_with("viewtext/section"))
         {
             // Modeled primary streams handled directly above/below.
-        } else if let Some(raw) = comp.read_stream_lenient(path) {
+        } else if let Some(raw) = comp.read_stream_lenient(path, max_entry)? {
+            charge_bytes(raw.len(), path)?;
             // Preserve `Scripts/*`, `DocOptions/*`, non-distribution `ViewText/*`, and any custom streams!
             let normalized = path.trim_start_matches('/').to_string();
             extra_streams.insert(normalized, raw);
@@ -187,7 +236,7 @@ pub fn parse_hwp5_lossless_with_password(
 
     // Read BinData streams and bind them strictly to 1-based DocInfo BinData indices.
     for path in bin_paths {
-        if let Some(raw) = comp.read_stream_lenient(&path) {
+        if let Some(raw) = comp.read_stream_lenient(&path, max_entry)? {
             let maybe_plain = if let Some(cipher) = &stream_cipher {
                 cipher.decrypt_stream(&raw).unwrap_or(raw)
             } else {
@@ -223,10 +272,15 @@ pub fn parse_hwp5_lossless_with_password(
             };
 
             let data = if should_decompress {
-                record::decompress_stream(&maybe_plain).unwrap_or(maybe_plain)
+                match record::decompress_stream_bounded(&maybe_plain, max_entry) {
+                    Ok(decoded) => decoded,
+                    Err(e) if e.is_limit_exceeded() => return Err(e),
+                    Err(_) => maybe_plain,
+                }
             } else {
                 maybe_plain
             };
+            charge_bytes(data.len(), &path)?;
 
             if let Some(idx) = matched_idx {
                 doc_info.bin_data[idx].name = name;
@@ -274,7 +328,7 @@ pub fn parse_hwp5_lossless_with_password(
 
     for s_idx in 0..usize::from(section_count) {
         let path = format!("{stream_prefix}{s_idx}");
-        match comp.read_stream_lenient(&path) {
+        match comp.read_stream_lenient(&path, max_entry)? {
             Some(raw) => {
                 let maybe_decrypted = if model_header.is_distribution() {
                     crypto::decrypt_distribution_stream(&raw)?
@@ -283,8 +337,12 @@ pub fn parse_hwp5_lossless_with_password(
                 } else {
                     raw
                 };
-                let decoded =
-                    decode_maybe_compressed(&maybe_decrypted, model_header.is_compressed())?;
+                let decoded = decode_maybe_compressed(
+                    &maybe_decrypted,
+                    model_header.is_compressed(),
+                    max_entry,
+                )?;
+                charge_bytes(decoded.len(), &path)?;
                 let parsed_sec = section::parse_section_lossless(
                     s_idx,
                     &decoded,
@@ -352,10 +410,11 @@ fn resolve_password_cipher(
     header_bytes: &[u8],
     encrypt_version: u32,
     password: &str,
+    max_entry_bytes: usize,
 ) -> Result<crypto::Hwp5StreamCipher> {
     if encrypt_version == 4 {
         // Check dedicated `/EncryptionInfo` stream first, then inline `FileHeader[48..]`.
-        if let Some(enc_stream) = comp.read_stream_lenient("/EncryptionInfo")
+        if let Some(enc_stream) = comp.read_stream_lenient("/EncryptionInfo", max_entry_bytes)?
             && let Some(params) = crypto::EncryptV4Params::from_bytes(&enc_stream)
         {
             return params.unlock(password);
@@ -394,7 +453,8 @@ pub fn extract_ooxml_chart_from_ole(raw_ole: &[u8]) -> Option<String> {
             continue;
         }
         if let Ok(mut inner) = CfbBackend::open(cand)
-            && let Some(bytes) = inner.read_stream_lenient("/OOXMLChartContents")
+            && let Ok(Some(bytes)) = inner
+                .read_stream_lenient("/OOXMLChartContents", record::MAX_DECOMPRESSED_STREAM_BYTES)
             && let Ok(xml) = String::from_utf8(bytes)
             && xml.contains("chartSpace")
         {
@@ -448,43 +508,69 @@ fn looks_like_raw_image(raw: &[u8]) -> bool {
         || raw.starts_with(b"BM")
 }
 
-/// Read a CFB stream leniently, trying exact path, trimmed leading `/`, and case-insensitive lookup.
+/// Read a CFB stream leniently with a fail-closed `max_bytes` ceiling, trying exact path,
+/// trimmed leading `/`, and case-insensitive lookup.
 fn read_strict_stream_lenient<T: Read + std::io::Seek>(
     comp: &mut cfb::CompoundFile<T>,
     path: &str,
-) -> Option<Vec<u8>> {
+    max_bytes: usize,
+) -> Result<Option<Vec<u8>>> {
+    let cap_plus_one = (max_bytes as u64).saturating_add(1);
     let trimmed = path.trim_start_matches('/');
-    if let Ok(mut stream) = comp
+    if let Ok(stream) = comp
         .open_stream(path)
         .or_else(|_| comp.open_stream(trimmed))
     {
         let mut buf = Vec::new();
-        // Leniently keep bytes read even if the underlying CFB stream hits unexpected EOF.
-        let _ = stream.read_to_end(&mut buf);
-        return Some(buf);
+        // Leniently keep bytes read even if the underlying CFB stream hits unexpected EOF,
+        // while strictly rejecting streams exceeding `max_bytes`.
+        let _ = stream.take(cap_plus_one).read_to_end(&mut buf);
+        if buf.len() > max_bytes {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "HWP 5.0 stream '{path}' exceeds safety ceiling of {max_bytes} bytes"
+            )));
+        }
+        return Ok(Some(buf));
     }
 
     let target_lower = trimmed.to_ascii_lowercase();
-    let matched_path = comp
+    let Some(matched_path) = comp
         .walk()
         .filter(|e| e.is_stream())
         .map(|e| e.path().to_string_lossy().into_owned())
-        .find(|p| p.trim_start_matches('/').to_ascii_lowercase() == target_lower)?;
+        .find(|p| p.trim_start_matches('/').to_ascii_lowercase() == target_lower)
+    else {
+        return Ok(None);
+    };
 
-    let mut stream = comp.open_stream(&matched_path).ok()?;
+    let Ok(stream) = comp.open_stream(&matched_path) else {
+        return Ok(None);
+    };
     let mut buf = Vec::new();
-    let _ = stream.read_to_end(&mut buf);
-    Some(buf)
+    let _ = stream.take(cap_plus_one).read_to_end(&mut buf);
+    if buf.len() > max_bytes {
+        return Err(Hwp2xError::LimitExceeded(format!(
+            "HWP 5.0 stream '{matched_path}' exceeds safety ceiling of {max_bytes} bytes"
+        )));
+    }
+    Ok(Some(buf))
 }
 
 /// Decompress a stream when `compressed` is set, falling back to raw bytes if a quirky
 /// producer wrote an uncompressed record stream despite the header flag.
-fn decode_maybe_compressed(raw: &[u8], compressed: bool) -> Result<Vec<u8>> {
+fn decode_maybe_compressed(raw: &[u8], compressed: bool, max_bytes: usize) -> Result<Vec<u8>> {
     if !compressed {
+        if raw.len() > max_bytes {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "HWP 5.0 stream ({} bytes) exceeds safety ceiling of {max_bytes} bytes",
+                raw.len()
+            )));
+        }
         return Ok(raw.to_vec());
     }
-    match record::decompress_stream(raw) {
+    match record::decompress_stream_bounded(raw, max_bytes) {
         Ok(decoded) => Ok(decoded),
+        Err(err) if err.is_limit_exceeded() => Err(err),
         Err(err) => {
             if record::looks_like_record_stream(raw) {
                 Ok(raw.to_vec())

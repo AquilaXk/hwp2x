@@ -8,9 +8,9 @@
 
 use crate::error::{Hwp2xError, Result};
 use crate::interop::{
-    detect_image_dimensions_px, detect_image_ext, ensure_border_fill, ensure_char_shape,
-    ensure_font, ensure_para_shape, mime_from_ext, normalized_bin_ext, parse_length_to_hwp,
-    push_bin_data, xml_escape, zip_deflated_options, zip_stored_options,
+    InteropZipBudget, detect_image_dimensions_px, detect_image_ext, ensure_border_fill,
+    ensure_char_shape, ensure_font, ensure_para_shape, mime_from_ext, normalized_bin_ext,
+    parse_length_to_hwp, push_bin_data, xml_escape, zip_deflated_options, zip_stored_options,
 };
 use crate::model::{
     Alignment, ApplyPageTarget, BorderEdge, BorderFill, BorderLineKind, CharShape, ColumnDef,
@@ -23,7 +23,7 @@ use crate::units::{ColorRef, HwpUnit, Margins};
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Write};
 use zip::{ZipArchive, ZipWriter};
 
 const ODT_MIMETYPE: &str = "application/vnd.oasis.opendocument.text";
@@ -310,11 +310,12 @@ fn attr_val(e: &BytesStart<'_>, local: &[u8]) -> Option<String> {
     None
 }
 
-fn read_zip_text(archive: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Option<String> {
-    let mut entry = archive.by_name(name).ok()?;
-    let mut s = String::new();
-    entry.read_to_string(&mut s).ok()?;
-    Some(s)
+fn read_zip_text(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    budget: &mut InteropZipBudget,
+    name: &str,
+) -> Result<Option<String>> {
+    budget.read_text(archive, name)
 }
 
 fn parse_fo_border(raw: &str) -> BorderEdge {
@@ -1421,19 +1422,20 @@ fn parse_odt_master_headers_footers(
 
 /// Parse an OASIS OpenDocument Text 1.2 (`.odt`) package into an `hwp2x` [`Document`].
 pub fn parse_odt(bytes: &[u8]) -> Result<Document> {
-    let mut archive = ZipArchive::new(Cursor::new(bytes))?;
+    let (mut archive, mut budget) = InteropZipBudget::open_checked(bytes, "ODT")?;
 
-    let content_xml = read_zip_text(&mut archive, "content.xml").ok_or_else(|| {
-        Hwp2xError::InvalidFormat("ODT package missing required content.xml".to_string())
-    })?;
+    let content_xml =
+        read_zip_text(&mut archive, &mut budget, "content.xml")?.ok_or_else(|| {
+            Hwp2xError::InvalidFormat("ODT package missing required content.xml".to_string())
+        })?;
 
-    let summary = read_zip_text(&mut archive, "meta.xml")
+    let summary = read_zip_text(&mut archive, &mut budget, "meta.xml")?
         .map(|xml| parse_odt_meta(&xml))
         .unwrap_or_default();
 
     let mut ctx = OdtParseContext::new();
 
-    // Load Pictures/* deterministically
+    // Load Pictures/* deterministically with fail-closed byte bounds
     let mut pic_names: Vec<String> = (0..archive.len())
         .filter_map(|i| {
             archive
@@ -1445,23 +1447,20 @@ pub fn parse_odt(bytes: &[u8]) -> Result<Document> {
         .collect();
     pic_names.sort();
     for path in pic_names {
-        if let Ok(mut entry) = archive.by_name(&path) {
-            let mut data = Vec::new();
-            if entry.read_to_end(&mut data).is_ok() {
-                let file_name = path.rsplit('/').next().unwrap_or(&path).to_string();
-                let ext = file_name
-                    .rsplit('.')
-                    .next()
-                    .filter(|s| *s != file_name)
-                    .map(|s| s.to_ascii_lowercase())
-                    .unwrap_or_else(|| detect_image_ext(&data).to_string());
-                let id = push_bin_data(&mut ctx.doc_info, file_name, ext, data);
-                ctx.pictures.insert(path, id);
-            }
+        if let Some(data) = budget.read_bytes(&mut archive, &path)? {
+            let file_name = path.rsplit('/').next().unwrap_or(&path).to_string();
+            let ext = file_name
+                .rsplit('.')
+                .next()
+                .filter(|s| *s != file_name)
+                .map(|s| s.to_ascii_lowercase())
+                .unwrap_or_else(|| detect_image_ext(&data).to_string());
+            let id = push_bin_data(&mut ctx.doc_info, file_name, ext, data);
+            ctx.pictures.insert(path, id);
         }
     }
 
-    let styles_xml = read_zip_text(&mut archive, "styles.xml");
+    let styles_xml = read_zip_text(&mut archive, &mut budget, "styles.xml")?;
     if let Some(ref sxml) = styles_xml {
         parse_odt_styles_block(sxml, &mut ctx);
     }

@@ -3,7 +3,7 @@
 //! Extracts deterministic wrap-contour polygons for `FloatWrapMode::Tight` and
 //! `FloatWrapMode::Through` from:
 //! - Vector [`RichShapeObject`]s (`Rect` + rounded corners + rotated quads, `Ellipse`,
-//!   `Arc` [`Pie`/`Chord`/`Normal`], `Polygon`, `Curve` via adaptive de Casteljau Bezier
+//!   `Arc` (`Pie`/`Chord`/`Normal`), `Polygon`, `Curve` via adaptive de Casteljau Bezier
 //!   subdivision, `Container` groups via Andrew's Monotone Chain hull, `TextArt`).
 //! - Transparent RGBA / PNG raster images via max-pool downsampling (`<= 128 × 128`),
 //!   binary alpha thresholding (`alpha > 16`), 1-cell-padded **Marching Squares** contour

@@ -13,13 +13,34 @@ use crate::model::track_change::{TrackChange, TrackChangeAuthor, TrackChangeConf
 use crate::units::{ColorRef, HwpUnit, Margins};
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// Source or target document container format.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DocumentFormat {
     Hwp5,
     Hwp3,
     Hwpx,
     Hml,
     Synthetic,
+}
+
+impl DocumentFormat {
+    /// Returns the canonical lowercase identifier for this format (`"hwp5"`, `"hwp3"`, `"hwpx"`, `"hml"`, `"synthetic"`).
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Hwp5 => "hwp5",
+            Self::Hwp3 => "hwp3",
+            Self::Hwpx => "hwpx",
+            Self::Hml => "hml",
+            Self::Synthetic => "synthetic",
+        }
+    }
+}
+
+impl std::fmt::Display for DocumentFormat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

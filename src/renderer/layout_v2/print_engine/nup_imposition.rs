@@ -11,7 +11,7 @@
 //! - Hairline/dashed/rounded borders, shadow cards, inter-cell guillotine cut marks, reading-order
 //!   arrows, sheet header banners, and templated per-cell page-label footers.
 //! - Duplex back-side column mirroring (for front-to-back aligned handouts/cards) and duplex 180° flip.
-//! - Exact 2D affine [`Transform2D`] composition into validated [`SceneLayerTree`] sheets.
+//! - Exact 2D affine [`Transform2D`] composition into validated [`crate::paint::SceneLayerTree`] sheets.
 //!
 //! 100% pure Rust (Edition 2024), zero `unsafe`, zero `std::time`, `wasm32`-safe.
 
@@ -773,7 +773,7 @@ impl NUpImpositionEngine {
     }
 
     /// Impose `pages` onto physical N-Up sheets (simplex or duplex), generating complete validated
-    /// [`SceneLayerTree`] graphs for every face and full [`NUpAreaReport`] analytics.
+    /// [`crate::paint::SceneLayerTree`] graphs for every face and full [`NUpAreaReport`] analytics.
     pub fn impose(
         &self,
         config: &NUpConfig,

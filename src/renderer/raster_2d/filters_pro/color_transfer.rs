@@ -4,7 +4,7 @@
 //! All primitives follow the SVG 1.1 Sections 15.10 (`feColorMatrix`) and 15.11
 //! (`feComponentTransfer`) specifications, operating on straight (unpremultiplied) RGBA
 //! channels in either `sRGB` or `linearRGB` color interpolation space and returning the
-//! output in the input buffer's original [`AlphaMode`].
+//! output in the input buffer's original [`super::AlphaMode`].
 
 use super::{
     ColorInterpolation, RgbaImageBuf, build_srgb_to_linear_lut, clamp_u8_unit, linear_to_srgb_u8,
@@ -545,7 +545,7 @@ impl ColorMatrix5x4 {
 }
 
 /// Apply `feColorMatrix` to `src` in the requested [`ColorInterpolation`] space, returning an
-/// [`RgbaImageBuf`] with the same [`AlphaMode`] as `src`.
+/// [`RgbaImageBuf`] with the same [`super::AlphaMode`] as `src`.
 pub fn apply_color_matrix(
     src: &RgbaImageBuf,
     matrix: &ColorMatrix5x4,

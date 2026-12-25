@@ -3786,6 +3786,10 @@ mod tests {
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
             "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+            "/System/Library/Fonts/Geneva.ttf",
+            "/System/Library/Fonts/Monaco.ttf",
+            "C:\\Windows\\Fonts\\arial.ttf",
         ];
         let font_bytes = font_candidates
             .iter()

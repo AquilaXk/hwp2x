@@ -258,7 +258,7 @@ impl FenwickRowHeights {
             total_stride_sum += stride;
             let idx = i + 1;
             tree[idx] += stride;
-            let parent = idx + idx.isolate_lowest_one();
+            let parent = idx + (idx & idx.wrapping_neg());
             if parent <= row_count {
                 tree[parent] += tree[idx];
             }
@@ -328,7 +328,7 @@ impl FenwickRowHeights {
         let mut idx = row + 1;
         while idx <= self.row_count {
             self.tree[idx] += delta;
-            idx += idx.isolate_lowest_one();
+            idx += idx & idx.wrapping_neg();
         }
     }
 
@@ -339,7 +339,7 @@ impl FenwickRowHeights {
         let mut sum = 0.0_f64;
         while idx > 0 {
             sum += self.tree[idx];
-            idx -= idx.isolate_lowest_one();
+            idx -= idx & idx.wrapping_neg();
         }
         sum
     }

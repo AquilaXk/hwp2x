@@ -18,10 +18,86 @@ pub use latex_doc::{LatexOptions, export_latex};
 pub use odt::{export_odt, parse_odt};
 pub use rtf::{export_rtf, parse_rtf};
 
+use crate::error::{Hwp2xError, Result};
 use crate::model::{BinDataItem, BorderFill, CharShape, DocInfo, FontFace, ParaShape};
 use crate::units::HwpUnit;
+use std::io::{Cursor, Read};
 use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, DateTime};
+use zip::{CompressionMethod, DateTime, ZipArchive};
+
+/// Maximum ZIP entries accepted when parsing DOCX / ODT interop containers.
+pub(crate) const MAX_INTEROP_ZIP_ENTRIES: usize = 10_000;
+/// Maximum uncompressed size of any single DOCX / ODT ZIP entry (64 MiB).
+pub(crate) const MAX_INTEROP_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
+/// Maximum cumulative uncompressed bytes read across a DOCX / ODT ZIP container (256 MiB).
+pub(crate) const MAX_INTEROP_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
+
+/// Fail-closed ZIP decompression budget shared by DOCX and ODT importers.
+pub(crate) struct InteropZipBudget {
+    total_read: u64,
+}
+
+impl InteropZipBudget {
+    pub(crate) fn open_checked<'a>(
+        bytes: &'a [u8],
+        format_label: &str,
+    ) -> Result<(ZipArchive<Cursor<&'a [u8]>>, Self)> {
+        if bytes.len() as u64 > MAX_INTEROP_TOTAL_BYTES {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "{format_label} input ({} bytes) exceeds maximum allowed limit ({MAX_INTEROP_TOTAL_BYTES} bytes)",
+                bytes.len()
+            )));
+        }
+        let archive = ZipArchive::new(Cursor::new(bytes))?;
+        if archive.len() > MAX_INTEROP_ZIP_ENTRIES {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "{format_label} archive contains {} entries, exceeding limit of {MAX_INTEROP_ZIP_ENTRIES}",
+                archive.len()
+            )));
+        }
+        Ok((archive, Self { total_read: 0 }))
+    }
+
+    pub(crate) fn read_bytes(
+        &mut self,
+        archive: &mut ZipArchive<Cursor<&[u8]>>,
+        name: &str,
+    ) -> Result<Option<Vec<u8>>> {
+        let entry = match archive.by_name(name) {
+            Ok(f) => f,
+            Err(zip::result::ZipError::FileNotFound) => return Ok(None),
+            Err(e) => return Err(Hwp2xError::Zip(e)),
+        };
+        let mut out = Vec::new();
+        entry
+            .take(MAX_INTEROP_ENTRY_BYTES.saturating_add(1))
+            .read_to_end(&mut out)?;
+        if out.len() as u64 > MAX_INTEROP_ENTRY_BYTES {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "Archive entry '{name}' exceeds {MAX_INTEROP_ENTRY_BYTES} byte security ceiling"
+            )));
+        }
+        self.total_read = self.total_read.saturating_add(out.len() as u64);
+        if self.total_read > MAX_INTEROP_TOTAL_BYTES {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "Archive cumulative uncompressed size ({} bytes) exceeds {MAX_INTEROP_TOTAL_BYTES} byte security ceiling at '{name}'",
+                self.total_read
+            )));
+        }
+        Ok(Some(out))
+    }
+
+    pub(crate) fn read_text(
+        &mut self,
+        archive: &mut ZipArchive<Cursor<&[u8]>>,
+        name: &str,
+    ) -> Result<Option<String>> {
+        match self.read_bytes(archive, name)? {
+            Some(raw) => Ok(String::from_utf8(raw).ok()),
+            None => Ok(None),
+        }
+    }
+}
 
 /// Fixed deterministic DOS epoch (`1980-01-01 00:00:00`) for reproducible ZIP packages.
 pub(crate) fn fixed_zip_time() -> DateTime {

@@ -46,6 +46,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Output file format auto-detected by [`HwpDoc::save`] from file extension.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SaveFormat {
@@ -138,7 +139,39 @@ impl Default for SaveOptions {
     }
 }
 
+impl SaveOptions {
+    /// Creates default [`SaveOptions`].
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Explicitly overrides the output format instead of inferring from file extension.
+    pub fn with_format(mut self, format: SaveFormat) -> Self {
+        self.format = Some(format);
+        self
+    }
+
+    /// Controls whether lossy lowering (e.g. when saving to `.hml`/`.hwp3`) is permitted.
+    pub fn with_allow_lossy(mut self, allow_lossy: bool) -> Self {
+        self.allow_lossy = allow_lossy;
+        self
+    }
+
+    /// Selects fixed-layout HTML5 (`true`) vs semantic HTML5 (`false`) when saving `.html`.
+    pub fn with_html_fixed(mut self, html_fixed: bool) -> Self {
+        self.html_fixed = html_fixed;
+        self
+    }
+
+    /// Sets target rasterization DPI when saving `.png` output.
+    pub fn with_dpi(mut self, dpi: f32) -> Self {
+        self.dpi = dpi;
+        self
+    }
+}
+
 /// High-level render output format selector.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RenderFormat {
@@ -171,6 +204,25 @@ impl Default for RenderOptions {
             html_semantic: SemanticHtmlOptions::default(),
             html_fixed: FixedHtmlOptions::default(),
         }
+    }
+}
+
+impl RenderOptions {
+    /// Creates default [`RenderOptions`] (`RenderProfile::Print`, `150.0` DPI).
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Selects the rendering profile (`Screen` vs `Print`).
+    pub fn with_profile(mut self, profile: RenderProfile) -> Self {
+        self.profile = profile;
+        self
+    }
+
+    /// Sets rasterization DPI for PNG rendering.
+    pub fn with_dpi(mut self, dpi: f32) -> Self {
+        self.dpi = dpi;
+        self
     }
 }
 

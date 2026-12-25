@@ -601,6 +601,9 @@ fn woff_roundtrip_byte_exact_on_real_system_ttfs_and_otf() {
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf",
         "/usr/share/fonts/opentype/tlwg/Loma.otf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/System/Library/Fonts/Supplemental/Courier New.ttf",
+        "C:\\Windows\\Fonts\\arial.ttf",
     ];
     let mut tested = 0usize;
 

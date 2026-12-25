@@ -1,23 +1,73 @@
-//! Pure-Rust implementation of an HWP 5.0 / HWP 3.x / HWPX / HML / PDF document engine.
+//! Pure-Rust document engine for HWP 5.0, HWP 3.x, HWPX, HML 2.x, and PDF.
 //!
-//! Built independently from public file format specifications (Hancom HWP 5.0 binary spec,
-//! HWP 3.x legacy format, KS X 6101 / OWPML HWPX standard, HWPML 2.91 XML structure, and
-//! ISO 32000-1 PDF 1.4–1.7), providing:
-//! - Lossless parsers & deterministic multi-format serializers (`HWP 5.0`, `HWPX`, `HML 2.x`,
-//!   `HWP 3.x`, `HTML5` fixed & semantic, `EPUB 3.3`, `DOCX`, `ODT`, `RTF`, `XeLaTeX`,
-//!   `GFM Markdown`, `doclang`/OTSL)
-//! - Deep typesetting, 2D float placement, irregular/nested table layout, Equation Script v6.0
-//!   with LaTeX/MathML/OMML/Typst/AsciiMath/SymPy bridges, MS-WMF/EMF/EMF+ & OOXML chart engines,
-//!   and Paint IR v2 (`layout_document_to_paint_document`, `render_paint_document_to_svg`,
-//!   `render_paint_page_to_png`, `render_paint_document_to_pdf`, `render_document_to_fixed_html`,
-//!   `render_document_to_semantic_html`, `WebPublisherPro`, `VisualDiffProEngine`)
-//! - CQRS `DocumentCore` with transactions, delta undo/redo, dirty-region `LayoutCache`,
-//!   interactive hit-testing, 60+ function table formula DAG engine, 105 `hwpctl` actions,
-//!   Query Optimizer v4 (`DocumentIndexV4`, `HQL`, multi-document `CorpusIndex` BM25F/WAND),
-//!   AI/RAG layout-aware chunker, ergonomic `dx` (`HwpDoc`, `TemplateEngine`, `HwpDiagnostic`),
-//!   sandboxed `HwpScript` VM, interactive `FormRuntime`, real-time `KoreanLinter`,
-//!   structural AST diff/patch/3-way merge/canonicalizer, CFB defragmenter, forensic/polyglot
-//!   security scanner, automated document auto-fixer, and a 57-tool MCP server.
+//! Built independently from public file format specifications (HWP 5.0 binary format,
+//! legacy HWP 3.x format, KS X 6101 / OWPML HWPX standard, HWPML 2.91 XML structure, and
+//! ISO 32000-1 PDF 1.4–1.7), providing lossless parsing, deterministic serialization,
+//! layout/pagination, SVG/PNG/PDF/HTML5/EPUB 3.3 rendering, validation, and document
+//! manipulation.
+//!
+//! # Quick Start
+//!
+//! Use [`prelude`] and [`HwpDoc`] for single-import document workflows:
+//!
+//! ```
+//! use hwp2x::prelude::*;
+//!
+//! let mut doc = HwpDoc::builder()
+//!     .title("Quarterly Report")
+//!     .heading(1, "Overview")
+//!     .paragraph("Prepared for {{team}}.")
+//!     .build();
+//!
+//! let ctx = TemplateContext::new().set("team", "Platform Engineering");
+//! doc.render_template(&ctx).unwrap();
+//! assert!(doc.plain_text().contains("Platform Engineering"));
+//!
+//! // Deterministic round-trip via HWPX
+//! let hwpx_bytes = doc.to_hwpx().unwrap();
+//! let reopened = HwpDoc::from_bytes(&hwpx_bytes).unwrap();
+//! assert_eq!(reopened.source_format(), Some(DocumentFormat::Hwpx));
+//! assert!(reopened.plain_text().contains("Platform Engineering"));
+//! ```
+//!
+//! # Low-Level Parse, Validate, and Serialize
+//!
+//! ```
+//! use hwp2x::{
+//!     Document, ParseLimits, SerializeFormat, SerializeOptions, ValidationProfile,
+//!     parse_bytes_with_limits, serialize_document, validate_document,
+//! };
+//!
+//! let doc = Document::sample_demo();
+//! let report = validate_document(&doc, &ValidationProfile::default_structural());
+//! assert!(report.valid);
+//!
+//! let hwpx = serialize_document(&doc, &SerializeOptions::for_format(SerializeFormat::Hwpx)).unwrap();
+//! let parsed = parse_bytes_with_limits(&hwpx, None, &ParseLimits::standard()).unwrap();
+//! assert_eq!(parsed.sections.len(), 1);
+//! ```
+//!
+//! # Cargo Features
+//!
+//! - `cli` *(enabled by default)*: enables the `hwp2x` CLI binary (`clap` dependency).
+//!   Library-only consumers can opt out of CLI dependencies via `default-features = false`.
+//! - `wasm`: enables `wasm-bindgen` bindings under the `wasm_api` module.
+//!
+//! # Architecture & Modules
+//!
+//! - [`dx`] & [`prelude`]: High-level ergonomic [`HwpDoc`] facade, [`HwpDocBuilder`],
+//!   split-run-safe [`TemplateEngine`], and bilingual [`HwpDiagnostic`].
+//! - [`parser`] & [`serializer`]: Fail-closed parsers ([`ParseLimits`]) and deterministic
+//!   serializers for HWP 5.0, HWP 3.x, HWPX, HML 2.x, HTML5, and GFM Markdown.
+//! - [`model`] & [`units`]: Unified Document IR ([`Document`], [`DocumentLossless`]) and
+//!   measurement primitives ([`HwpUnit`], [`ColorRef`], [`Margins`]).
+//! - [`renderer`] & [`paint`]: Pagination, Paint IR v2 ([`PaintDocument`]), and SVG, PNG,
+//!   deterministic PDF, fixed/semantic HTML5, and EPUB 3.3 renderers.
+//! - [`document_core`]: CQRS [`DocumentCore`] with transactions, undo/redo, table formula DAG,
+//!   query optimizer (`DocumentIndexV4`, HQL, `CorpusIndex`), RAG chunking, security scanning,
+//!   and sandboxed `HwpScript` VM.
+//! - [`validator`], [`pdf_import`], [`interop`], [`error`]: Structural/GOV/WCAG validation,
+//!   PDF 1.4–1.7 importer, DOCX/ODT/RTF/EPUB/LaTeX codecs, and unified [`Hwp2xError`].
 
 pub mod document_core;
 pub mod dx;
@@ -34,6 +84,7 @@ pub mod renderer;
 pub mod serializer;
 pub mod units;
 pub mod validator;
+#[cfg(feature = "wasm")]
 pub mod wasm_api;
 
 /// Ergonomic single-import prelude (`use hwp2x::prelude::*;`).
@@ -127,7 +178,8 @@ pub use parser::hwp5::{
 };
 pub use parser::hwpx::{parse_hwpx, parse_hwpx_lossless, parse_hwpx_with_password};
 pub use parser::{
-    detect_format, parse_bytes, parse_bytes_with_password, parse_file, parse_file_with_password,
+    ParseLimits, detect_format, parse_bytes, parse_bytes_with_limits, parse_bytes_with_password,
+    parse_file, parse_file_with_limits, parse_file_with_password,
 };
 pub use pdf_import::{
     ImportProfile, PdfImportOptions, PdfImportResult, PdfImportStats, PdfResourceProfile,

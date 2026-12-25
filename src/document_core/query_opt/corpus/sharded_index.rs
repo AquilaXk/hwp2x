@@ -730,7 +730,7 @@ fn check_proximity_in_field(per_term: &[Vec<u32>], slop: u32) -> bool {
 // 4. IndexShard & ShardedInvertedIndex
 // ============================================================================
 
-/// Summary returned by [`ShardedInvertedIndex::compact`] / [`CorpusIndex::compact`].
+/// Summary returned by [`ShardedInvertedIndex::compact`] / [`super::CorpusIndex::compact`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompactionReport {
     pub shards_compacted: usize,

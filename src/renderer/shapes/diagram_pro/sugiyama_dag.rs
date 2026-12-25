@@ -952,7 +952,7 @@ impl FenwickTree {
         let mut i = idx + 1;
         while i < self.tree.len() {
             self.tree[i] += delta;
-            i += i.isolate_lowest_one();
+            i += i & i.wrapping_neg();
         }
     }
 
@@ -961,7 +961,7 @@ impl FenwickTree {
         let mut i = count.min(self.tree.len().saturating_sub(1));
         while i > 0 {
             s += self.tree[i];
-            i -= i.isolate_lowest_one();
+            i -= i & i.wrapping_neg();
         }
         s
     }

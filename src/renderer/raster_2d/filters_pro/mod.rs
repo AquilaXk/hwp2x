@@ -525,7 +525,7 @@ impl RgbaImageBuf {
         }
     }
 
-    /// Construct a premultiplied [`RgbaImageBuf`] from [`SoftwareRasterizer::pixels_premul`].
+    /// Construct a premultiplied [`RgbaImageBuf`] from [`crate::renderer::raster_2d::SoftwareRasterizer::pixels_premul`].
     pub fn from_packed_premul(width: u32, height: u32, packed: &[u32]) -> FilterResult<Self> {
         let pixels = validate_filter_dimensions(width, height)?;
         if packed.len() != pixels {

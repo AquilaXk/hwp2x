@@ -1681,7 +1681,7 @@ const USE_TABLE: &[UseRangeEntry] = &[
 ];
 
 /// Classify any Unicode scalar value into its [`UseCharInfo`] via O(log N) binary search
-/// over the compact bit-packed [`USE_TABLE`].
+/// over the compact bit-packed `USE_TABLE`.
 #[inline]
 pub fn classify_use_char(ch: char) -> UseCharInfo {
     let cp = ch as u32;

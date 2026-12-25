@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 /// Output rendering profile: interactive `Screen` preview vs clean `Print`/PDF output.
 /// In `Print` mode, unmodified ClickHere instruction guides and missing-image placeholders
 /// are suppressed while user-filled field values are preserved.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum RenderProfile {
     #[default]

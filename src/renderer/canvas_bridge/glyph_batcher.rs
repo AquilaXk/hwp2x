@@ -356,7 +356,7 @@ impl DeltaAtlasTracker {
     }
 
     /// Check whether `(key, entry)` needs to be uploaded to GPU memory; if so, extract its
-    /// tightly packed A8 coverage pixels from `atlas`, enqueue an [`AtlasDirtyRect`] into
+    /// tightly packed A8 coverage pixels from `atlas`, enqueue an `AtlasDirtyRect` into
     /// `queue`, and return `true`. Returns `false` if already resident at the exact same slot.
     pub fn record_if_dirty(
         &mut self,

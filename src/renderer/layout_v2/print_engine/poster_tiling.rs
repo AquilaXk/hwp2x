@@ -7,7 +7,7 @@
 //!   `BalancedSplit`, and zero-overlap butt-joint modes).
 //! - Automatic sheet orientation optimization (`MinimizeSheetCount`) choosing Portrait vs
 //!   Landscape tile orientation to minimize physical sheet count.
-//! - Precision clipping of each tile's artwork into a validated [`SceneLayerTree`] via
+//! - Precision clipping of each tile's artwork into a validated [`crate::paint::SceneLayerTree`] via
 //!   exact 2D affine [`Transform2D`] and `LayerNode::Clip`.
 //! - Dashed scissor/rotary cut lines, subtle shaded glue-flap bands (`GLUE / 풀칠`), concentric
 //!   alignment crosshairs at exact interior corner intersections, `(Row, Col)` tile labels,

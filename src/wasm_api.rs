@@ -1,4 +1,4 @@
-//! WebAssembly (`wasm-bindgen`) surface matching `@hwp2x/core` and `@hwp2x/editor` contracts.
+//! WebAssembly (`wasm-bindgen`) bindings for browser and WASI/Node.js hosts.
 
 #[cfg(feature = "wasm")]
 use crate::document_core::editor::pro::korean_linter::KoreanLinter;

@@ -18,8 +18,8 @@ use zip::ZipArchive;
 
 pub const ZIP_MAGIC: [u8; 4] = [0x50, 0x4B, 0x03, 0x04];
 
-/// Maximum uncompressed size allowed for any single HWPX entry (64 MiB).
-const MAX_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
+/// Maximum uncompressed size allowed for `META-INF/manifest.xml` (4 MiB).
+const MAX_MANIFEST_BYTES: u64 = 4 * 1024 * 1024;
 
 pub fn parse_hwpx(bytes: &[u8]) -> Result<Document> {
     parse_hwpx_with_password(bytes, None)
@@ -35,8 +35,34 @@ pub fn parse_hwpx_with_password(bytes: &[u8], password: Option<&str>) -> Result<
 /// `masterpage*.xml`, `Preview/*`, `BinData/*`, `Chart/*`, `DocInfoExt`, `SectionDef`,
 /// `ParagraphExt`, `RichTable`, and `UnknownPreservation`.
 pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<DocumentLossless> {
+    parse_hwpx_lossless_with_limits(bytes, password, &crate::parser::ParseLimits::standard())
+}
+
+/// Parse an HWPX archive into [`DocumentLossless`] with explicit fail-closed
+/// [`crate::parser::ParseLimits`].
+pub fn parse_hwpx_lossless_with_limits(
+    bytes: &[u8],
+    password: Option<&str>,
+    limits: &crate::parser::ParseLimits,
+) -> Result<DocumentLossless> {
+    if bytes.len() > limits.max_input_bytes {
+        return Err(Hwp2xError::LimitExceeded(format!(
+            "HWPX input ({} bytes) exceeds maximum allowed limit ({} bytes)",
+            bytes.len(),
+            limits.max_input_bytes
+        )));
+    }
     let cursor = Cursor::new(bytes);
     let mut archive = ZipArchive::new(cursor)?;
+    if archive.len() > limits.max_entries {
+        return Err(Hwp2xError::LimitExceeded(format!(
+            "HWPX archive contains {} entries, exceeding limit of {}",
+            archive.len(),
+            limits.max_entries
+        )));
+    }
+
+    let mut budget = HwpxReadBudget::new(limits);
 
     let mut entry_names: Vec<String> = Vec::with_capacity(archive.len());
     let mut lower_to_exact: HashMap<String, String> = HashMap::new();
@@ -90,13 +116,17 @@ pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
         }
     }
 
-    // 1. Encryption manifest (META-INF/manifest.xml)
+    // 1. Encryption manifest (META-INF/manifest.xml) — strictly bounded read
     let mut enc_map: HashMap<String, crypto::OdfEncryptionInfo> = HashMap::new();
     let mut is_encrypted = false;
     if let Some(ref mpath) = manifest_path {
-        let mut ms = String::new();
-        if let Ok(mut f) = archive.by_name(mpath)
-            && f.read_to_string(&mut ms).is_ok()
+        let raw = read_hwpx_raw_bounded(
+            &mut archive,
+            mpath,
+            budget.max_entry_bytes.min(MAX_MANIFEST_BYTES),
+            &mut budget,
+        )?;
+        if let Ok(ms) = String::from_utf8(raw)
             && crypto::is_manifest_encrypted(&ms)
         {
             is_encrypted = true;
@@ -124,8 +154,8 @@ pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
     };
     if let Some(ref vpath) = version_path {
         consumed_paths.insert(vpath.trim_start_matches('/').to_ascii_lowercase());
-        if let Ok(raw) = read_hwpx_entry(&mut archive, vpath, &enc_map, password)
-            && let Ok(s) = String::from_utf8(raw)
+        let raw = read_hwpx_entry(&mut archive, vpath, &enc_map, password, &mut budget)?;
+        if let Ok(s) = String::from_utf8(raw)
             && let Ok(vinfo) = manifest::parse_version_xml(&s)
         {
             doc_version = vinfo.to_document_version();
@@ -136,8 +166,8 @@ pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
     let mut hpf_path = content_hpf_scan.clone();
     if let Some(ref cpath) = container_path {
         consumed_paths.insert(cpath.trim_start_matches('/').to_ascii_lowercase());
-        if let Ok(raw) = read_hwpx_entry(&mut archive, cpath, &enc_map, password)
-            && let Ok(s) = String::from_utf8(raw)
+        let raw = read_hwpx_entry(&mut archive, cpath, &enc_map, password, &mut budget)?;
+        if let Ok(s) = String::from_utf8(raw)
             && let Ok(cinfo) = manifest::parse_container_xml(&s)
             && let Some(found) = cinfo.content_hpf_path()
         {
@@ -152,8 +182,8 @@ pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
     let mut pkg_info = manifest::HwpxPackageInfo::default();
     if let Some(ref ppath) = hpf_path {
         consumed_paths.insert(ppath.trim_start_matches('/').to_ascii_lowercase());
-        if let Ok(raw) = read_hwpx_entry(&mut archive, ppath, &enc_map, password)
-            && let Ok(s) = String::from_utf8(raw)
+        let raw = read_hwpx_entry(&mut archive, ppath, &enc_map, password, &mut budget)?;
+        if let Ok(s) = String::from_utf8(raw)
             && let Ok(parsed_pkg) = manifest::parse_content_hpf(&s)
         {
             pkg_info = parsed_pkg;
@@ -170,39 +200,43 @@ pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
     for (idx, bname) in bin_names.into_iter().enumerate() {
         let lower_bname = bname.trim_start_matches('/').to_ascii_lowercase();
         consumed_paths.insert(lower_bname.clone());
-        if let Ok(data) = read_hwpx_entry(&mut archive, &bname, &enc_map, password) {
-            let short = bname.rsplit('/').next().unwrap_or(&bname).to_string();
-            let ext = short.rsplit('.').next().unwrap_or("bin").to_string();
-            let id = (idx + 1) as u16;
-            let short_lower = short.to_ascii_lowercase();
-            let stem_lower = short
-                .rsplit_once('.')
-                .map(|(s, _)| s)
-                .unwrap_or(&short)
-                .to_ascii_lowercase();
-            bin_lookup.entry(stem_lower).or_insert(id);
-            bin_lookup.entry(short_lower).or_insert(id);
-            bin_lookup.entry(lower_bname.clone()).or_insert(id);
-            href_to_bin_id.insert(lower_bname, id);
+        match read_hwpx_entry(&mut archive, &bname, &enc_map, password, &mut budget) {
+            Ok(data) => {
+                let short = bname.rsplit('/').next().unwrap_or(&bname).to_string();
+                let ext = short.rsplit('.').next().unwrap_or("bin").to_string();
+                let id = (idx + 1) as u16;
+                let short_lower = short.to_ascii_lowercase();
+                let stem_lower = short
+                    .rsplit_once('.')
+                    .map(|(s, _)| s)
+                    .unwrap_or(&short)
+                    .to_ascii_lowercase();
+                bin_lookup.entry(stem_lower).or_insert(id);
+                bin_lookup.entry(short_lower).or_insert(id);
+                bin_lookup.entry(lower_bname.clone()).or_insert(id);
+                href_to_bin_id.insert(lower_bname, id);
 
-            rich_bin_items.push(RichBinDataItem {
-                id,
-                data_type: BinDataType::Embedding,
-                compression: BinDataCompression::Default,
-                status: BinDataStatus::Success,
-                abs_path: None,
-                rel_path: Some(bname.clone()),
-                storage_id: id,
-                extension: ext.clone(),
-                bytes: BinDataBytes::Loaded(data.clone()),
-                raw_data: None,
-            });
-            bin_items.push(BinDataItem {
-                id,
-                name: short,
-                ext,
-                data,
-            });
+                rich_bin_items.push(RichBinDataItem {
+                    id,
+                    data_type: BinDataType::Embedding,
+                    compression: BinDataCompression::Default,
+                    status: BinDataStatus::Success,
+                    abs_path: None,
+                    rel_path: Some(bname.clone()),
+                    storage_id: id,
+                    extension: ext.clone(),
+                    bytes: BinDataBytes::Loaded(data.clone()),
+                    raw_data: None,
+                });
+                bin_items.push(BinDataItem {
+                    id,
+                    name: short,
+                    ext,
+                    data,
+                });
+            }
+            Err(e) if e.is_limit_exceeded() => return Err(e),
+            Err(_) => {}
         }
     }
 
@@ -220,15 +254,19 @@ pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
     let mut preservation = UnknownPreservation::default();
     for cname in chart_names {
         let norm = cname.trim_start_matches('/').to_ascii_lowercase();
-        if let Ok(raw) = read_hwpx_entry(&mut archive, &cname, &enc_map, password) {
-            preservation
-                .hwpx_aux_entries
-                .insert(cname.clone(), raw.clone());
-            if let Ok(xml) = String::from_utf8(raw) {
-                let base = norm.rsplit('/').next().unwrap_or(&norm).to_string();
-                chart_xmls.insert(norm.clone(), xml.clone());
-                chart_xmls.entry(base).or_insert(xml);
+        match read_hwpx_entry(&mut archive, &cname, &enc_map, password, &mut budget) {
+            Ok(raw) => {
+                preservation
+                    .hwpx_aux_entries
+                    .insert(cname.clone(), raw.clone());
+                if let Ok(xml) = String::from_utf8(raw) {
+                    let base = norm.rsplit('/').next().unwrap_or(&norm).to_string();
+                    chart_xmls.insert(norm.clone(), xml.clone());
+                    chart_xmls.entry(base).or_insert(xml);
+                }
             }
+            Err(e) if e.is_limit_exceeded() => return Err(e),
+            Err(_) => {}
         }
         consumed_paths.insert(norm);
     }
@@ -245,7 +283,7 @@ pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
 
     let (mut doc_info, mut doc_info_ext, mut doc_properties) = if let Some(hpath) = header_path {
         consumed_paths.insert(hpath.trim_start_matches('/').to_ascii_lowercase());
-        let raw = read_hwpx_entry(&mut archive, &hpath, &enc_map, password)?;
+        let raw = read_hwpx_entry(&mut archive, &hpath, &enc_map, password, &mut budget)?;
         let s = String::from_utf8(raw).map_err(|e| {
             Hwp2xError::InvalidFormat(format!("HWPX header.xml is not valid UTF-8: {e}"))
         })?;
@@ -265,17 +303,21 @@ pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
     // 8. settings.xml (preserve raw bytes in hwpx_aux_entries AND extract caret position)
     if let Some(ref spath) = settings_path {
         let norm = spath.trim_start_matches('/').to_ascii_lowercase();
-        if let Ok(raw) = read_hwpx_entry(&mut archive, spath, &enc_map, password) {
-            preservation
-                .hwpx_aux_entries
-                .insert(spath.clone(), raw.clone());
-            if let Ok(s) = String::from_utf8(raw)
-                && let Ok(settings) = manifest::parse_settings_xml(&s)
-            {
-                doc_properties.caret_list_id = settings.caret_list_id;
-                doc_properties.caret_para_id = settings.caret_para_id;
-                doc_properties.caret_char_pos = settings.caret_pos;
+        match read_hwpx_entry(&mut archive, spath, &enc_map, password, &mut budget) {
+            Ok(raw) => {
+                preservation
+                    .hwpx_aux_entries
+                    .insert(spath.clone(), raw.clone());
+                if let Ok(s) = String::from_utf8(raw)
+                    && let Ok(settings) = manifest::parse_settings_xml(&s)
+                {
+                    doc_properties.caret_list_id = settings.caret_list_id;
+                    doc_properties.caret_para_id = settings.caret_para_id;
+                    doc_properties.caret_char_pos = settings.caret_pos;
+                }
             }
+            Err(e) if e.is_limit_exceeded() => return Err(e),
+            Err(_) => {}
         }
         consumed_paths.insert(norm);
     }
@@ -285,19 +327,27 @@ pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
     let mut preview_image: Option<PreviewImage> = None;
     if let Some(ref pt_path) = prv_text_path {
         let norm = pt_path.trim_start_matches('/').to_ascii_lowercase();
-        if let Ok(raw) = read_hwpx_entry(&mut archive, pt_path, &enc_map, password) {
-            preview_text = decode_preview_text(&raw);
-            preservation.hwpx_aux_entries.insert(pt_path.clone(), raw);
+        match read_hwpx_entry(&mut archive, pt_path, &enc_map, password, &mut budget) {
+            Ok(raw) => {
+                preview_text = decode_preview_text(&raw);
+                preservation.hwpx_aux_entries.insert(pt_path.clone(), raw);
+            }
+            Err(e) if e.is_limit_exceeded() => return Err(e),
+            Err(_) => {}
         }
         consumed_paths.insert(norm);
     }
     if let Some(ref pi_path) = prv_image_path {
         let norm = pi_path.trim_start_matches('/').to_ascii_lowercase();
-        if let Ok(raw) = read_hwpx_entry(&mut archive, pi_path, &enc_map, password) {
-            preservation
-                .hwpx_aux_entries
-                .insert(pi_path.clone(), raw.clone());
-            preview_image = Some(PreviewImage::from_bytes(raw));
+        match read_hwpx_entry(&mut archive, pi_path, &enc_map, password, &mut budget) {
+            Ok(raw) => {
+                preservation
+                    .hwpx_aux_entries
+                    .insert(pi_path.clone(), raw.clone());
+                preview_image = Some(PreviewImage::from_bytes(raw));
+            }
+            Err(e) if e.is_limit_exceeded() => return Err(e),
+            Err(_) => {}
         }
         consumed_paths.insert(norm);
     }
@@ -330,22 +380,27 @@ pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
     for (opf_id, mpath) in mp_paths {
         let norm = mpath.trim_start_matches('/').to_ascii_lowercase();
         consumed_paths.insert(norm.clone());
-        if let Ok(raw) = read_hwpx_entry(&mut archive, &mpath, &enc_map, password)
-            && let Ok(xml) = String::from_utf8(raw)
-            && let Ok(pair) = section::parse_masterpage_xml(&xml, &bin_lookup, &chart_xmls)
-        {
-            let stem = mpath
-                .rsplit('/')
-                .next()
-                .unwrap_or(&mpath)
-                .trim_end_matches(".xml")
-                .trim_end_matches(".XML")
-                .to_ascii_lowercase();
-            masterpage_map.insert(stem, pair.clone());
-            masterpage_map.insert(norm, pair.clone());
-            if let Some(id) = opf_id {
-                masterpage_map.insert(id.to_ascii_lowercase(), pair);
+        match read_hwpx_entry(&mut archive, &mpath, &enc_map, password, &mut budget) {
+            Ok(raw) => {
+                if let Ok(xml) = String::from_utf8(raw)
+                    && let Ok(pair) = section::parse_masterpage_xml(&xml, &bin_lookup, &chart_xmls)
+                {
+                    let stem = mpath
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or(&mpath)
+                        .trim_end_matches(".xml")
+                        .trim_end_matches(".XML")
+                        .to_ascii_lowercase();
+                    masterpage_map.insert(stem, pair.clone());
+                    masterpage_map.insert(norm, pair.clone());
+                    if let Some(id) = opf_id {
+                        masterpage_map.insert(id.to_ascii_lowercase(), pair);
+                    }
+                }
             }
+            Err(e) if e.is_limit_exceeded() => return Err(e),
+            Err(_) => {}
         }
     }
 
@@ -387,7 +442,7 @@ pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
 
     for (idx, spath) in section_names.iter().enumerate() {
         consumed_paths.insert(spath.trim_start_matches('/').to_ascii_lowercase());
-        let raw = read_hwpx_entry(&mut archive, spath, &enc_map, password)?;
+        let raw = read_hwpx_entry(&mut archive, spath, &enc_map, password, &mut budget)?;
         let xml = String::from_utf8(raw).map_err(|e| {
             Hwp2xError::InvalidFormat(format!("HWPX {spath} is not valid UTF-8: {e}"))
         })?;
@@ -426,10 +481,14 @@ pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
     // 13. Preserve any unmodeled auxiliary ZIP entries verbatim (Scripts/*, container.rdf, etc.)
     for ename in entry_names {
         let norm = ename.trim_start_matches('/').to_ascii_lowercase();
-        if !consumed_paths.contains(&norm)
-            && let Ok(raw) = read_hwpx_entry(&mut archive, &ename, &enc_map, password)
-        {
-            preservation.hwpx_aux_entries.insert(ename, raw);
+        if !consumed_paths.contains(&norm) {
+            match read_hwpx_entry(&mut archive, &ename, &enc_map, password, &mut budget) {
+                Ok(raw) => {
+                    preservation.hwpx_aux_entries.insert(ename, raw);
+                }
+                Err(e) if e.is_limit_exceeded() => return Err(e),
+                Err(_) => {}
+            }
         }
     }
 
@@ -501,21 +560,60 @@ fn decode_preview_text(raw: &[u8]) -> Option<String> {
     Some(String::from_utf8_lossy(raw).into_owned())
 }
 
+struct HwpxReadBudget {
+    max_entry_bytes: u64,
+    max_total_bytes: u64,
+    total_read: u64,
+}
+
+impl HwpxReadBudget {
+    fn new(limits: &crate::parser::ParseLimits) -> Self {
+        Self {
+            max_entry_bytes: limits.max_entry_bytes as u64,
+            max_total_bytes: limits.max_total_uncompressed_bytes as u64,
+            total_read: 0,
+        }
+    }
+
+    fn charge(&mut self, bytes: u64, entry_path: &str) -> Result<()> {
+        self.total_read = self.total_read.saturating_add(bytes);
+        if self.total_read > self.max_total_bytes {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "HWPX cumulative uncompressed size ({} bytes) exceeds {} byte security ceiling at '{entry_path}'",
+                self.total_read, self.max_total_bytes
+            )));
+        }
+        Ok(())
+    }
+}
+
+fn read_hwpx_raw_bounded<R: Read + std::io::Seek>(
+    archive: &mut ZipArchive<R>,
+    entry_path: &str,
+    max_entry_bytes: u64,
+    budget: &mut HwpxReadBudget,
+) -> Result<Vec<u8>> {
+    let f = archive.by_name(entry_path)?;
+    let mut raw = Vec::new();
+    let mut limited = f.take(max_entry_bytes.saturating_add(1));
+    limited.read_to_end(&mut raw)?;
+    if raw.len() as u64 > max_entry_bytes {
+        return Err(Hwp2xError::LimitExceeded(format!(
+            "HWPX entry '{entry_path}' exceeds {max_entry_bytes} byte security ceiling"
+        )));
+    }
+    budget.charge(raw.len() as u64, entry_path)?;
+    Ok(raw)
+}
+
 fn read_hwpx_entry<R: Read + std::io::Seek>(
     archive: &mut ZipArchive<R>,
     entry_path: &str,
     enc_map: &HashMap<String, crypto::OdfEncryptionInfo>,
     password: Option<&str>,
+    budget: &mut HwpxReadBudget,
 ) -> Result<Vec<u8>> {
-    let f = archive.by_name(entry_path)?;
-    let mut raw = Vec::new();
-    let mut limited = f.take(MAX_ENTRY_BYTES + 1);
-    limited.read_to_end(&mut raw)?;
-    if raw.len() as u64 > MAX_ENTRY_BYTES {
-        return Err(Hwp2xError::InvalidFormat(format!(
-            "HWPX entry '{entry_path}' exceeds {MAX_ENTRY_BYTES} byte security ceiling"
-        )));
-    }
+    let raw = read_hwpx_raw_bounded(archive, entry_path, budget.max_entry_bytes, budget)?;
 
     let enc_info = enc_map.get(entry_path).or_else(|| {
         let trimmed = entry_path.trim_start_matches('/');
@@ -531,7 +629,14 @@ fn read_hwpx_entry<R: Read + std::io::Seek>(
         let pw = password.ok_or_else(|| {
             Hwp2xError::Unsupported("Password-encrypted HWPX file requires a password".to_string())
         })?;
-        crypto::decrypt_hwpx_entry(&raw, pw, info)
+        let decrypted = crypto::decrypt_hwpx_entry(&raw, pw, info)?;
+        if decrypted.len() as u64 > budget.max_entry_bytes {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "Decrypted HWPX entry '{entry_path}' exceeds {} byte security ceiling",
+                budget.max_entry_bytes
+            )));
+        }
+        Ok(decrypted)
     } else {
         Ok(raw)
     }

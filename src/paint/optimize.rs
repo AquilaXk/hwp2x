@@ -1,7 +1,7 @@
 //! Multi-pass deterministic Paint IR optimizer (`optimize_scene_tree`).
 //!
 //! Shrinks [`SceneLayerTree`] complexity before dispatching to SVG, PDF, PNG, or Canvas2D
-//! while preserving pixel-exact visual output across all four [`PaintPlane`]s:
+//! while preserving pixel-exact visual output across all four [`crate::paint::PaintPlane`]s:
 //!
 //! 1. **Pass 1 — State & Identity Elision**: Drops empty leaves/groups, unwraps trivial
 //!    identity `Transform`/`Opacity`/`Group` wrappers, composes nested compatible transforms,

@@ -540,7 +540,7 @@ impl WalJournal {
     /// Crash recovery loader: recovers all complete, CRC32-verified frames and cleanly discards
     /// any incomplete truncated tail left by a mid-write crash.
     ///
-    /// Returns [`Err(WalError::ChecksumMismatch)`] (or [`WalError::CorruptFrame`]) if any complete
+    /// Returns `Err(`[`WalError::ChecksumMismatch`]`)` (or [`WalError::CorruptFrame`]) if any complete
     /// frame fails CRC32 integrity verification.
     pub fn recover_from_bytes(bytes: &[u8]) -> Result<WalRecovery, WalError> {
         Self::decode_stream(bytes, true, false)

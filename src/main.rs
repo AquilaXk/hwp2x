@@ -15,11 +15,11 @@ use hwp2x::dx::template::{TemplateContext, TemplateEngine, TemplateOptions};
 use hwp2x::error::{DiagnosticContext, Hwp2xError, Hwp2xResultExt};
 use hwp2x::interop::{self, EpubOptions, LatexOptions};
 use hwp2x::mcp::{McpServer, parse_conflict_policy, parse_validation_profile, save_core_to_path};
+use hwp2x::model::Document;
 use hwp2x::model::diff_patch::{
     UnifiedDiffOptions, diff_documents as diff_ast_documents, encode_h2mp,
     format_document_unified_diff,
 };
-use hwp2x::model::{Document, DocumentFormat};
 use hwp2x::paint::{PAINT_IR_SCHEMA_VERSION, PAINT_IR_V2_SCHEMA_VERSION, PageLayerTree};
 use hwp2x::parser;
 use hwp2x::parser::forensics_pro::{ForensicsConfig, ParserForensicsEngine};
@@ -2207,13 +2207,7 @@ fn run_corpus_file(path: &Path, render_svg: bool) -> CorpusFileOutcome {
 
     match parse_outcome {
         Ok(Ok(doc)) => {
-            let fmt_key = match doc.format {
-                DocumentFormat::Hwp5 => "hwp5",
-                DocumentFormat::Hwp3 => "hwp3",
-                DocumentFormat::Hwpx => "hwpx",
-                DocumentFormat::Hml => "hml",
-                DocumentFormat::Synthetic => "synthetic",
-            };
+            let fmt_key = doc.format.as_str();
             let core = DocumentCore::new(doc);
             let layout_outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let pages = core.layout_pages_shared();

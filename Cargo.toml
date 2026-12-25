@@ -2,13 +2,24 @@
 name = "hwp2x"
 version = "0.3.0"
 edition = "2024"
-description = "High-performance HWP 5.0 / HWP 3.x / HWPX / HML / PDF document engine in pure Rust & WebAssembly"
+rust-version = "1.88"
+description = "Pure-Rust HWP 5.0 / HWP 3.x / HWPX / HML / PDF document engine with layout, rendering, validation, and WebAssembly support"
 license = "Apache-2.0"
 repository = "https://github.com/AquilaXk/hwp2x"
 homepage = "https://github.com/AquilaXk/hwp2x#readme"
+documentation = "https://docs.rs/hwp2x"
 readme = "README.md"
 keywords = ["hwp", "hwpx", "hml", "document", "wasm"]
 categories = ["parsing", "rendering", "wasm"]
+include = [
+    "/Cargo.toml",
+    "/LICENSE",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/THIRD_PARTY.md",
+    "/src/**",
+    "/tests/**",
+]
 
 [lib]
 name = "hwp2x"
@@ -17,16 +28,18 @@ crate-type = ["cdylib", "rlib"]
 [[bin]]
 name = "hwp2x"
 path = "src/main.rs"
+required-features = ["cli"]
 
 [features]
-default = []
+default = ["cli"]
+cli = ["dep:clap"]
 wasm = ["dep:wasm-bindgen"]
 
 [dependencies]
 aes = "0.8"
 base64 = "0.22"
 cfb = "0.11"
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive"], optional = true }
 flate2 = "1"
 png = "0.17"
 quick-xml = "0.37"
@@ -46,8 +59,4 @@ tempfile = "3"
 
 [profile.dev]
 debug = 0
-
-[profile.release]
-opt-level = 1
-codegen-units = 64
 

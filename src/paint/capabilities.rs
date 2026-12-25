@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use std::f64::consts::TAU;
 
 /// Rendering output profile controlling editor-only chrome, control marks, and clip snapping.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RenderProfile {
@@ -24,6 +25,7 @@ pub enum RenderProfile {
 }
 
 /// Canonical output backend targets supported by the Paint IR.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum BackendKind {

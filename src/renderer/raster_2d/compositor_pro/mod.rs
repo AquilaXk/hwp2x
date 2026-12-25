@@ -1168,7 +1168,7 @@ impl CompositorProConfig {
     }
 }
 
-/// Declarative compositing layer specification for [`CompositorProEngine::composite_layer_spec`].
+/// Declarative compositing layer specification for [`CompositorProEngine`].
 #[derive(Debug, Clone)]
 pub struct CompositorLayer {
     /// Human-readable diagnostic name.

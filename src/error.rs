@@ -80,7 +80,23 @@ impl fmt::Display for DiagnosticContext {
     }
 }
 
-/// Unified error type for HWP/HWPX/HML operations.
+/// Unified error type for `hwp2x` parsing, serialization, rendering, and editing operations.
+///
+/// Use [`Hwp2xError::root_cause`] to inspect the underlying variant through any
+/// [`Hwp2xError::WithContext`] wrappers, or use convenience predicates such as
+/// [`Hwp2xError::is_password_required`] and [`Hwp2xError::is_limit_exceeded`].
+///
+/// # Example
+/// ```
+/// use hwp2x::{DiagnosticContext, Hwp2xError};
+///
+/// let err = Hwp2xError::LimitExceeded("archive exceeded 10000 entries".into())
+///     .with_context(DiagnosticContext::new().with_file("input.hwpx"));
+/// assert!(err.is_limit_exceeded());
+/// assert_eq!(err.exit_code(), 4);
+/// assert!(err.format_diagnostic().contains("input.hwpx"));
+/// ```
+#[non_exhaustive]
 #[derive(Debug, Error)]
 pub enum Hwp2xError {
     #[error("I/O error: {0}")]
@@ -100,6 +116,9 @@ pub enum Hwp2xError {
 
     #[error("Unsupported feature or structure: {0}")]
     Unsupported(String),
+
+    #[error("Resource or safety limit exceeded: {0}")]
+    LimitExceeded(String),
 
     #[error("Loss-safe save blocked due to unsupported elements: {0}")]
     LossySaveBlocked(String),
@@ -147,6 +166,42 @@ impl Hwp2xError {
         cur
     }
 
+    /// Returns `true` if the root cause is an I/O error.
+    pub fn is_io(&self) -> bool {
+        matches!(self.root_cause(), Self::Io(_))
+    }
+
+    /// Returns `true` if the root cause indicates an invalid, corrupted, or unrecognized format.
+    pub fn is_invalid_format(&self) -> bool {
+        matches!(
+            self.root_cause(),
+            Self::InvalidFormat(_) | Self::Zip(_) | Self::Xml(_)
+        )
+    }
+
+    /// Returns `true` if the root cause indicates an unsupported document feature or encryption mode.
+    pub fn is_unsupported(&self) -> bool {
+        matches!(self.root_cause(), Self::Unsupported(_))
+    }
+
+    /// Returns `true` if the root cause indicates that a password is required to open the document.
+    pub fn is_password_required(&self) -> bool {
+        match self.root_cause() {
+            Self::Unsupported(msg) => {
+                let lower = msg.to_ascii_lowercase();
+                lower.contains("passwordrequired")
+                    || (lower.contains("password") && lower.contains("require"))
+                    || (lower.contains("encrypted") && lower.contains("password"))
+            }
+            _ => false,
+        }
+    }
+
+    /// Returns `true` if parsing or processing was rejected due to a fail-closed resource ceiling.
+    pub fn is_limit_exceeded(&self) -> bool {
+        matches!(self.root_cause(), Self::LimitExceeded(_))
+    }
+
     /// Provides a default actionable developer hint based on the root error variant.
     pub fn default_hint(&self) -> &'static str {
         match self.root_cause() {
@@ -161,6 +216,9 @@ impl Hwp2xError {
             }
             Self::Unsupported(_) => {
                 "This document feature is not yet supported; try converting or inspecting with `hwp2x info`."
+            }
+            Self::LimitExceeded(_) => {
+                "Input exceeded fail-closed byte, entry, or nesting safety ceilings; inspect the file or adjust explicit ParseLimits."
             }
             Self::LossySaveBlocked(_) => {
                 "Re-run with `--allow-lossy` or save to `.hwp`/`.hwpx` to preserve all elements."
@@ -179,11 +237,11 @@ impl Hwp2xError {
     /// Returns deterministic CLI exit code for this error:
     /// - `1`: I/O or runtime error
     /// - `3`: Unsupported feature or encrypted document
-    /// - `4`: Invalid or corrupted document format
+    /// - `4`: Invalid, corrupted, or safety-limit-exceeded document input
     pub fn exit_code(&self) -> i32 {
         match self.root_cause() {
             Self::Unsupported(_) => 3,
-            Self::InvalidFormat(_) | Self::Zip(_) | Self::Xml(_) => 4,
+            Self::InvalidFormat(_) | Self::LimitExceeded(_) | Self::Zip(_) | Self::Xml(_) => 4,
             Self::Io(_)
             | Self::Json(_)
             | Self::LossySaveBlocked(_)

@@ -1263,8 +1263,7 @@ impl<'a> MergeEngine<'a> {
         type GapMoveEntry = (usize, Option<usize>, Option<usize>);
         let mut moves_at_gap: BTreeMap<usize, Vec<GapMoveEntry>> = BTreeMap::new();
 
-        #[allow(clippy::needless_range_loop)]
-        for base_idx in 0..base_ps.len() {
+        for (base_idx, base_para) in base_ps.iter().enumerate() {
             let o_action = &map_ours.base_actions[base_idx];
             let t_action = &map_theirs.base_actions[base_idx];
 
@@ -1315,7 +1314,7 @@ impl<'a> MergeEngine<'a> {
                             format!(
                                 "paragraph {base_idx} moved to different positions (ours gap {og}, theirs gap {tg})"
                             ),
-                            ConflictPayload::Paragraph(Box::new(base_ps[base_idx].clone())),
+                            ConflictPayload::Paragraph(Box::new(base_para.clone())),
                             ConflictPayload::Paragraph(Box::new(ours_ps[*oi].clone())),
                             ConflictPayload::Paragraph(Box::new(theirs_ps[*ti].clone())),
                         );

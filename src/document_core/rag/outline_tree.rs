@@ -2,8 +2,8 @@
 //!
 //! Extracts a multi-level heading hierarchy and stable breadcrumb paths from a
 //! [`Document`] by combining four complementary signals:
-//! 1. Explicit [`StyleDef`] names (`개요 1..6`, `제목 1..6`, `표제`, `Outline 1..6`, `Heading 1..6`, `Title`).
-//! 2. Explicit [`ParaShape`] outline metadata (`heading_kind == HeadingKind::Outline` & `heading_level`).
+//! 1. Explicit [`crate::model::StyleDef`] names (`개요 1..6`, `제목 1..6`, `표제`, `Outline 1..6`, `Heading 1..6`, `Title`).
+//! 2. Explicit [`crate::model::ParaShape`] outline metadata (`heading_kind == HeadingKind::Outline` & `heading_level`).
 //! 3. Korean public-document & statutory/contract numbering (`제1편`, `제1장`, `제1절`, `제1관`,
 //!    `제1조`, `제1조의2`, `Ⅰ.`, `1.`, `1.1`, `가.`, `1)`, `가)`, `(1)`, `(가)`, `①`).
 //! 4. Typography / font-size prominence relative to the document's modal body font size.

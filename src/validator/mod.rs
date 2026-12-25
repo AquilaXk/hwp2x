@@ -22,6 +22,8 @@ pub use a11y::{
     wcag_aa_min_contrast,
 };
 
+/// Finding severity emitted by [`validate_document`] and [`validate_document_lossless`].
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
@@ -213,6 +215,24 @@ impl ValidationProfile {
         p.name = "comprehensive".to_string();
         p.check_accessibility = true;
         p
+    }
+
+    /// Enables or disables Korean public-official document compliance rules.
+    pub fn with_gov_rules(mut self, enabled: bool) -> Self {
+        self.check_gov_rules = enabled;
+        self
+    }
+
+    /// Enables or disables WCAG 2.1 AA / KWCAG 2.2 accessibility auditing rules.
+    pub fn with_accessibility(mut self, enabled: bool) -> Self {
+        self.check_accessibility = enabled;
+        self
+    }
+
+    /// Sets whether unfilled template/ClickHere fields are flagged as findings.
+    pub fn with_disallow_unfilled_fields(mut self, disallow: bool) -> Self {
+        self.disallow_unfilled_fields = disallow;
+        self
     }
 }
 

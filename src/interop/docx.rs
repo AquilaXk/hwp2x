@@ -9,9 +9,9 @@
 
 use crate::error::{Hwp2xError, Result};
 use crate::interop::{
-    detect_image_dimensions_px, detect_image_ext, ensure_border_fill, ensure_char_shape,
-    ensure_font, ensure_para_shape, mime_from_ext, normalized_bin_ext, push_bin_data, xml_escape,
-    zip_deflated_options,
+    InteropZipBudget, detect_image_dimensions_px, detect_image_ext, ensure_border_fill,
+    ensure_char_shape, ensure_font, ensure_para_shape, mime_from_ext, normalized_bin_ext,
+    push_bin_data, xml_escape, zip_deflated_options,
 };
 use crate::model::{
     Alignment, ApplyPageTarget, BorderEdge, BorderFill, BorderLineKind, CharShape, ColumnDef,
@@ -24,7 +24,7 @@ use crate::units::{ColorRef, HwpUnit, Margins};
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Write};
 use zip::{ZipArchive, ZipWriter};
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -443,11 +443,12 @@ fn normalize_word_target(target: &str) -> String {
     }
 }
 
-fn read_zip_text(archive: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Option<String> {
-    let mut entry = archive.by_name(name).ok()?;
-    let mut s = String::new();
-    entry.read_to_string(&mut s).ok()?;
-    Some(s)
+fn read_zip_text(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    budget: &mut InteropZipBudget,
+    name: &str,
+) -> Result<Option<String>> {
+    budget.read_text(archive, name)
 }
 
 fn attr_val(e: &BytesStart<'_>, local: &[u8]) -> Option<String> {
@@ -2009,25 +2010,28 @@ fn parse_header_footer_xml(
 
 /// Parse an ECMA-376 `.docx` package into an `hwp2x` [`Document`].
 pub fn parse_docx(bytes: &[u8]) -> Result<Document> {
-    let mut archive = ZipArchive::new(Cursor::new(bytes))?;
+    let (mut archive, mut budget) = InteropZipBudget::open_checked(bytes, "DOCX")?;
 
     // Validate basic DOCX structure
-    let _content_types = read_zip_text(&mut archive, "[Content_Types].xml");
-    let doc_xml = read_zip_text(&mut archive, "word/document.xml").ok_or_else(|| {
-        Hwp2xError::InvalidFormat("DOCX package missing required word/document.xml".to_string())
-    })?;
+    let _content_types = read_zip_text(&mut archive, &mut budget, "[Content_Types].xml")?;
+    let doc_xml =
+        read_zip_text(&mut archive, &mut budget, "word/document.xml")?.ok_or_else(|| {
+            Hwp2xError::InvalidFormat("DOCX package missing required word/document.xml".to_string())
+        })?;
 
-    let summary = read_zip_text(&mut archive, "docProps/core.xml")
+    let summary = read_zip_text(&mut archive, &mut budget, "docProps/core.xml")?
         .map(|xml| parse_core_props(&xml))
         .unwrap_or_default();
 
     let mut ctx = DocxParseContext::new();
 
-    if let Some(rels_xml) = read_zip_text(&mut archive, "word/_rels/document.xml.rels") {
+    if let Some(rels_xml) =
+        read_zip_text(&mut archive, &mut budget, "word/_rels/document.xml.rels")?
+    {
         ctx.rels = parse_rels_xml(&rels_xml);
     }
 
-    // Load all media entries in deterministic sorted order
+    // Load all media entries in deterministic sorted order with fail-closed byte bounds
     let mut media_names: Vec<String> = (0..archive.len())
         .filter_map(|i| {
             archive
@@ -2039,38 +2043,35 @@ pub fn parse_docx(bytes: &[u8]) -> Result<Document> {
         .collect();
     media_names.sort();
     for path in media_names {
-        if let Ok(mut entry) = archive.by_name(&path) {
-            let mut data = Vec::new();
-            if entry.read_to_end(&mut data).is_ok() {
-                let file_name = path.rsplit('/').next().unwrap_or(&path).to_string();
-                let ext = file_name
-                    .rsplit('.')
-                    .next()
-                    .filter(|s| *s != file_name)
-                    .map(|s| s.to_ascii_lowercase())
-                    .unwrap_or_else(|| detect_image_ext(&data).to_string());
-                let id = push_bin_data(&mut ctx.doc_info, file_name, ext, data);
-                ctx.media_map.insert(path, id);
-            }
+        if let Some(data) = budget.read_bytes(&mut archive, &path)? {
+            let file_name = path.rsplit('/').next().unwrap_or(&path).to_string();
+            let ext = file_name
+                .rsplit('.')
+                .next()
+                .filter(|s| *s != file_name)
+                .map(|s| s.to_ascii_lowercase())
+                .unwrap_or_else(|| detect_image_ext(&data).to_string());
+            let id = push_bin_data(&mut ctx.doc_info, file_name, ext, data);
+            ctx.media_map.insert(path, id);
         }
     }
 
-    if let Some(num_xml) = read_zip_text(&mut archive, "word/numbering.xml") {
+    if let Some(num_xml) = read_zip_text(&mut archive, &mut budget, "word/numbering.xml")? {
         ctx.numbering = parse_numbering_xml(&num_xml);
     }
-    if let Some(styles_xml) = read_zip_text(&mut archive, "word/styles.xml") {
+    if let Some(styles_xml) = read_zip_text(&mut archive, &mut budget, "word/styles.xml")? {
         parse_styles_xml(&styles_xml, &mut ctx);
     }
 
     let doc_rels = ctx.rels.clone();
-    if let Some(fn_xml) = read_zip_text(&mut archive, "word/footnotes.xml") {
-        let fn_rels = read_zip_text(&mut archive, "word/_rels/footnotes.xml.rels")
+    if let Some(fn_xml) = read_zip_text(&mut archive, &mut budget, "word/footnotes.xml")? {
+        let fn_rels = read_zip_text(&mut archive, &mut budget, "word/_rels/footnotes.xml.rels")?
             .map(|x| parse_rels_xml(&x))
             .unwrap_or_else(|| doc_rels.clone());
         ctx.footnotes = parse_notes_xml(&fn_xml, b"footnote", &mut ctx, &fn_rels);
     }
-    if let Some(en_xml) = read_zip_text(&mut archive, "word/endnotes.xml") {
-        let en_rels = read_zip_text(&mut archive, "word/_rels/endnotes.xml.rels")
+    if let Some(en_xml) = read_zip_text(&mut archive, &mut budget, "word/endnotes.xml")? {
+        let en_rels = read_zip_text(&mut archive, &mut budget, "word/_rels/endnotes.xml.rels")?
             .map(|x| parse_rels_xml(&x))
             .unwrap_or_else(|| doc_rels.clone());
         ctx.endnotes = parse_notes_xml(&en_xml, b"endnote", &mut ctx, &en_rels);
@@ -2104,9 +2105,10 @@ pub fn parse_docx(bytes: &[u8]) -> Result<Document> {
                                     std::mem::take(&mut cur_paras),
                                     &sp,
                                     &mut archive,
+                                    &mut budget,
                                     &mut ctx,
                                     &doc_rels,
-                                );
+                                )?;
                                 sections.push(sec);
                             }
                         }
@@ -2141,9 +2143,10 @@ pub fn parse_docx(bytes: &[u8]) -> Result<Document> {
             cur_paras,
             &sp,
             &mut archive,
+            &mut budget,
             &mut ctx,
             &doc_rels,
-        );
+        )?;
         sections.push(sec);
     }
 
@@ -2162,18 +2165,20 @@ fn build_section_from_sect_pr(
     paragraphs: Vec<Paragraph>,
     sp: &SectPrParsed,
     archive: &mut ZipArchive<Cursor<&[u8]>>,
+    budget: &mut InteropZipBudget,
     ctx: &mut DocxParseContext,
     doc_rels: &BTreeMap<String, RelEntry>,
-) -> Section {
+) -> Result<Section> {
     let mut headers = Vec::new();
     for (target, rid) in &sp.header_refs {
         if let Some(rel) = doc_rels.get(rid) {
             let path = normalize_word_target(&rel.target);
-            if let Some(hxml) = read_zip_text(archive, &path) {
+            if let Some(hxml) = read_zip_text(archive, budget, &path)? {
                 let hrels = read_zip_text(
                     archive,
+                    budget,
                     &format!("word/_rels/{}.rels", path.rsplit('/').next().unwrap_or("")),
-                )
+                )?
                 .map(|x| parse_rels_xml(&x))
                 .unwrap_or_else(|| doc_rels.clone());
                 let hparas = parse_header_footer_xml(&hxml, ctx, &hrels);
@@ -2190,11 +2195,12 @@ fn build_section_from_sect_pr(
     for (target, rid) in &sp.footer_refs {
         if let Some(rel) = doc_rels.get(rid) {
             let path = normalize_word_target(&rel.target);
-            if let Some(fxml) = read_zip_text(archive, &path) {
+            if let Some(fxml) = read_zip_text(archive, budget, &path)? {
                 let frels = read_zip_text(
                     archive,
+                    budget,
                     &format!("word/_rels/{}.rels", path.rsplit('/').next().unwrap_or("")),
-                )
+                )?
                 .map(|x| parse_rels_xml(&x))
                 .unwrap_or_else(|| doc_rels.clone());
                 let fparas = parse_header_footer_xml(&fxml, ctx, &frels);
@@ -2207,7 +2213,7 @@ fn build_section_from_sect_pr(
         }
     }
 
-    Section {
+    Ok(Section {
         index,
         page_def: sp.page_def,
         column_def: sp.column_def,
@@ -2216,7 +2222,7 @@ fn build_section_from_sect_pr(
         footers,
         master_pages: Vec::new(),
         paragraphs,
-    }
+    })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

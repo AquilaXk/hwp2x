@@ -7,13 +7,13 @@
 //! traditional 6-way Korean typographic geometric layout (육벌식), and Hancom/Hanyang
 //! Private Use Area (`U+E0BC..=U+F8F7`) lossless round-trip mapping.
 
-/// Total number of Unicode Choseong scalar values (`U+1100..=U+115F` [96] + `U+A960..=U+A97C` [29]).
+/// Total number of Unicode Choseong scalar values (`U+1100..=U+115F` (96) + `U+A960..=U+A97C` (29)).
 pub const OLD_CHOSEONG_COUNT: usize = 125;
 
-/// Total number of Unicode Jungseong scalar values (`U+1160..=U+11A7` [72] + `U+D7B0..=U+D7C6` [23]).
+/// Total number of Unicode Jungseong scalar values (`U+1160..=U+11A7` (72) + `U+D7B0..=U+D7C6` (23)).
 pub const OLD_JUNGSEONG_COUNT: usize = 95;
 
-/// Total number of Unicode Jongseong scalar values (`U+11A8..=U+11FF` [88] + `U+D7CB..=U+D7FB` [49]).
+/// Total number of Unicode Jongseong scalar values (`U+11A8..=U+11FF` (88) + `U+D7CB..=U+D7FB` (49)).
 pub const OLD_JONGSEONG_COUNT: usize = 137;
 
 /// First code point of the Hancom / Hanyang Old Hangul PUA block (`U+E0BC`).

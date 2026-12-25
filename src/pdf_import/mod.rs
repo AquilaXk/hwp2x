@@ -33,6 +33,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Layout reconstruction profile when importing a PDF into Document IR.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ImportProfile {
     /// Reconstruct flowing paragraphs, headings, multi-column layouts, and grid-detected tables for editing.
@@ -77,6 +78,24 @@ impl PdfResourceProfile {
             max_objects: 15_000,
         }
     }
+
+    /// Overrides the maximum page budget.
+    pub fn with_max_pages(mut self, max_pages: usize) -> Self {
+        self.max_pages = max_pages;
+        self
+    }
+
+    /// Overrides the maximum decoded stream size budget in bytes.
+    pub fn with_max_stream_bytes(mut self, max_stream_bytes: usize) -> Self {
+        self.max_stream_bytes = max_stream_bytes;
+        self
+    }
+
+    /// Overrides the maximum PDF object count budget.
+    pub fn with_max_objects(mut self, max_objects: usize) -> Self {
+        self.max_objects = max_objects;
+        self
+    }
 }
 
 /// Options controlling PDF import behavior and resource budgets.
@@ -85,6 +104,31 @@ pub struct PdfImportOptions {
     pub profile: ImportProfile,
     pub password: Option<String>,
     pub resources: PdfResourceProfile,
+}
+
+impl PdfImportOptions {
+    /// Creates default [`PdfImportOptions`] (`ImportProfile::Editable`, standard resource budget).
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Selects the PDF reconstruction profile (`Editable` or `Fidelity`).
+    pub fn with_profile(mut self, profile: ImportProfile) -> Self {
+        self.profile = profile;
+        self
+    }
+
+    /// Supplies a decryption password for encrypted PDF inputs.
+    pub fn with_password(mut self, password: impl Into<String>) -> Self {
+        self.password = Some(password.into());
+        self
+    }
+
+    /// Sets explicit resource safety ceilings.
+    pub fn with_resources(mut self, resources: PdfResourceProfile) -> Self {
+        self.resources = resources;
+        self
+    }
 }
 
 /// Quantitative summary of a completed or cancelled PDF import run.

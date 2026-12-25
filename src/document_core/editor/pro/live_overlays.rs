@@ -920,7 +920,7 @@ pub struct ContextMenuItem {
     pub enabled: bool,
     pub checked: Option<bool>,
     pub is_separator: bool,
-    /// When present, clicking applies `(diagnostic_id, fix_index)` from [`KoreanLinter`].
+    /// When present, clicking applies `(diagnostic_id, fix_index)` from [`super::KoreanLinter`].
     pub lint_quick_fix: Option<(u64, usize)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub submenu: Vec<ContextMenuItem>,

@@ -2037,7 +2037,19 @@ fn parse_hyperlink_from_fldinst(inst: &str) -> Option<String> {
 }
 
 /// Parse an RTF 1.9 (`\ansicpg949` Korean + Unicode) byte stream into an `hwp2x` [`Document`].
+/// Maximum RTF input size accepted by [`parse_rtf`] (128 MiB).
+const MAX_RTF_BYTES: usize = 128 * 1024 * 1024;
+/// Maximum RTF `{ ... }` group nesting depth accepted by [`parse_rtf`].
+const MAX_RTF_GROUP_DEPTH: usize = 256;
+
+/// Parse an RTF 1.9 byte buffer (with Korean CP949/EUC-KR and Unicode `\uN` support) into an `hwp2x` [`Document`].
 pub fn parse_rtf(bytes: &[u8]) -> Result<Document> {
+    if bytes.len() > MAX_RTF_BYTES {
+        return Err(Hwp2xError::LimitExceeded(format!(
+            "RTF input ({} bytes) exceeds maximum allowed limit ({MAX_RTF_BYTES} bytes)",
+            bytes.len()
+        )));
+    }
     // Skip leading ASCII whitespace
     let mut pos = 0usize;
     while pos < bytes.len() && bytes[pos].is_ascii_whitespace() {
@@ -2058,6 +2070,11 @@ pub fn parse_rtf(bytes: &[u8]) -> Result<Document> {
         let b = bytes[pos];
         match b {
             b'{' => {
+                if stack.len() >= MAX_RTF_GROUP_DEPTH {
+                    return Err(Hwp2xError::LimitExceeded(format!(
+                        "RTF group nesting depth exceeds limit ({MAX_RTF_GROUP_DEPTH})"
+                    )));
+                }
                 p.flush_lead_byte(&state);
                 stack.push(state.clone());
                 ignorable_next = false;

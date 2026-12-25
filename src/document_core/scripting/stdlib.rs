@@ -1,4 +1,4 @@
-//! Host Standard Library for `HwpScript`: [`DocumentCore`] bindings, Korean NLP
+//! Host Standard Library for `HwpScript`: [`crate::document_core::DocumentCore`] bindings, Korean NLP
 //! (`ko_josa`, `ko_number`), strings, math, collections, and ReDoS-safe [`BoundedRegex`].
 //!
 //! 100% pure Rust & WASM-safe (zero filesystem/network/clock escape).

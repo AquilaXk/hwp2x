@@ -127,6 +127,7 @@ pub const KNOWN_CLI_FLAGS: &[&str] = &[
 ];
 
 /// Severity level of an [`HwpDiagnostic`].
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DiagnosticSeverity {
@@ -160,6 +161,7 @@ impl fmt::Display for DiagnosticSeverity {
 }
 
 /// Output language for rendered diagnostics.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DiagnosticLocale {
@@ -169,6 +171,7 @@ pub enum DiagnosticLocale {
 }
 
 /// Canonical diagnostic code (`HWP2X-E001..E599`, `HWP2X-W001..W199`, `HWP2X-I001..`).
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DiagnosticCode {
     // Container, I/O & Crypto (E001..E099)
@@ -1208,6 +1211,11 @@ impl From<&Hwp2xError> for HwpDiagnostic {
                     )
                 }
             }
+            Hwp2xError::LimitExceeded(detail) => (
+                DiagnosticCode::ResourceLimitExceeded,
+                format!("Resource or safety limit exceeded: {detail}"),
+                format!("리소스 또는 보안 제한 초과: {detail}"),
+            ),
             Hwp2xError::LossySaveBlocked(detail) => (
                 DiagnosticCode::LossySaveBlocked,
                 format!("Loss-safe save blocked due to unsupported elements: {detail}"),

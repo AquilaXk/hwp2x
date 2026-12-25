@@ -37,6 +37,7 @@ use crate::error::Result;
 use crate::model::{Document, DocumentLossless};
 
 /// Target output format for unified document serialization.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SerializeFormat {
     #[default]
@@ -64,6 +65,11 @@ pub struct SerializeOptions {
 }
 
 impl SerializeOptions {
+    /// Creates default [`SerializeOptions`] targeting [`SerializeFormat::Hwp5`].
+    pub fn new() -> Self {
+        Self::default()
+    }
+
     pub fn for_format(format: SerializeFormat) -> Self {
         let mut opts = Self {
             format,
@@ -75,6 +81,12 @@ impl SerializeOptions {
             opts.html.layout_mode = HtmlLayoutMode::FixedLayout;
         }
         opts
+    }
+
+    /// Sets whether lossy fallback is permitted (e.g. when serializing to HML).
+    pub fn with_allow_lossy(mut self, allow_lossy: bool) -> Self {
+        self.allow_lossy = allow_lossy;
+        self
     }
 }
 

@@ -2,7 +2,7 @@
 //! MathML 3.0 / Core & Accessible Web Publisher (`epub_pro`).
 //!
 //! Modular architecture:
-//! - [`mod.rs`]: Public orchestration API ([`WebPublishMode`], [`WebPublishConfig`],
+//! - `mod.rs`: Public orchestration API ([`WebPublishMode`], [`WebPublishConfig`],
 //!   [`PublishedBundle`], [`WebPublisherPro`]), document-to-chapter semantic renderer,
 //!   media asset pipeline, and XSS-hardened escaping utilities.
 //! - [`css_compiler`]: Deterministic CSS3 Style-Sheet Compiler & Deduplicator,
@@ -269,7 +269,7 @@ impl EmbeddedFontAsset {
     }
 }
 
-/// Embedded image resource derived from [`DocInfo::bin_data`].
+/// Embedded image resource derived from [`crate::model::DocInfo::bin_data`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EmbeddedImageAsset {
     pub bin_item_id: u16,

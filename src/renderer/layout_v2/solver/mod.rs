@@ -12,8 +12,8 @@
 //! - [`transitions`]: Full section transition state machine (`Continuous`, `NextPage`, `EvenPage`,
 //!   `OddPage`), Portrait ↔ Landscape mid-document orientation switches, transitive running
 //!   header/footer `link_to_previous` chain resolution, and page-number reset/format switches.
-//! - [`inc_paginate`]: Incremental diff-based re-pagination bridge connecting [`PageCheckpoint`]
-//!   early termination with [`TileMask`] / [`TileGrid`] 256×256 dirty rectangles.
+//! - [`inc_paginate`]: Incremental diff-based re-pagination bridge connecting page-checkpoint
+//!   early termination with [`crate::paint::TileMask`] / [`crate::paint::TileGrid`] 256×256 dirty rectangles.
 
 pub mod balance;
 pub mod inc_paginate;

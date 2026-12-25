@@ -1,4 +1,19 @@
+//! Core document measurement units ([`HwpUnit`], [`Margins`], [`RectPx`]) and color primitives ([`ColorRef`]).
+//!
+//! # Example
+//! ```
+//! use hwp2x::{ColorRef, HwpUnit};
+//!
+//! let size = HwpUnit::from_pt(12.0);
+//! assert_eq!(size.raw(), 1200);
+//! assert_eq!(size.to_string(), "12.00pt");
+//!
+//! let blue = ColorRef::from_hex("#1D4ED8").unwrap();
+//! assert_eq!(blue.to_string(), "#1D4ED8");
+//! ```
+
 use serde::{Deserialize, Serialize};
+use std::fmt;
 use std::ops::{Add, Neg, Sub};
 
 /// Hancom document unit: 1 inch = 7,200 HWPUNIT = 25.4 mm = 72 pt = 96 CSS px.
@@ -101,6 +116,12 @@ impl Neg for HwpUnit {
     }
 }
 
+impl fmt::Display for HwpUnit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:.2}pt", self.to_pt())
+    }
+}
+
 /// RGB color stored cleanly while supporting Windows/HWP `0x00BBGGRR` COLORREF encoding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct ColorRef {
@@ -158,6 +179,12 @@ impl ColorRef {
             f64::from(self.g) / 255.0,
             f64::from(self.b) / 255.0,
         )
+    }
+}
+
+impl fmt::Display for ColorRef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "#{:02X}{:02X}{:02X}", self.r, self.g, self.b)
     }
 }
 

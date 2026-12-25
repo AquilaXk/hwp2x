@@ -731,7 +731,7 @@ pub fn decompress_stream_bounded(raw: &[u8], max_bytes: usize) -> Result<Vec<u8>
     let mut out = Vec::new();
     match decoder.read_to_end(&mut out) {
         Ok(_) if out.len() > max_bytes => {
-            return Err(Hwp2xError::InvalidFormat(format!(
+            return Err(Hwp2xError::LimitExceeded(format!(
                 "Decompressed HWP 5.0 stream exceeded ceiling of {max_bytes} bytes"
             )));
         }
@@ -739,7 +739,7 @@ pub fn decompress_stream_bounded(raw: &[u8], max_bytes: usize) -> Result<Vec<u8>
         // Lenient recovery: if deflate produced valid prefix bytes before truncation, preserve them.
         Err(_) if !out.is_empty() => {
             if out.len() > max_bytes {
-                return Err(Hwp2xError::InvalidFormat(format!(
+                return Err(Hwp2xError::LimitExceeded(format!(
                     "Decompressed HWP 5.0 stream exceeded ceiling of {max_bytes} bytes"
                 )));
             }
@@ -751,13 +751,13 @@ pub fn decompress_stream_bounded(raw: &[u8], max_bytes: usize) -> Result<Vec<u8>
     let mut zdec = flate2::read::ZlibDecoder::new(raw).take(cap_plus_one);
     out.clear();
     match zdec.read_to_end(&mut out) {
-        Ok(_) if out.len() > max_bytes => Err(Hwp2xError::InvalidFormat(format!(
+        Ok(_) if out.len() > max_bytes => Err(Hwp2xError::LimitExceeded(format!(
             "Decompressed HWP 5.0 stream exceeded ceiling of {max_bytes} bytes"
         ))),
         Ok(_) => Ok(out),
         Err(_) if !out.is_empty() => {
             if out.len() > max_bytes {
-                return Err(Hwp2xError::InvalidFormat(format!(
+                return Err(Hwp2xError::LimitExceeded(format!(
                     "Decompressed HWP 5.0 stream exceeded ceiling of {max_bytes} bytes"
                 )));
             }
