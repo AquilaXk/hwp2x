@@ -2,6 +2,8 @@ changelog:
   exclude:
     labels:
       - ignore-for-release
+    authors:
+      - dependabot
   categories:
     - title: Breaking Changes
       labels:
@@ -19,14 +21,13 @@ changelog:
       labels:
         - performance
         - perf
+    - title: Security
+      labels:
+        - security
     - title: Documentation
       labels:
         - documentation
         - docs
-    - title: Dependencies & CI
-      labels:
-        - dependencies
-        - ci
     - title: Other Changes
       labels:
         - "*"

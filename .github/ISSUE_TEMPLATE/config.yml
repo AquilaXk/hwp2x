@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: GitHub Discussions (Questions & Ideas)
+    url: https://github.com/AquilaXk/hwp2x/discussions
+    about: Ask usage questions, discuss integration, or share ideas (Issues are reserved for reproducible bug reports).
+  - name: Security Vulnerability (Private Report)
+    url: https://github.com/AquilaXk/hwp2x/security/advisories/new
+    about: Report a security vulnerability privately through GitHub Security Advisories instead of a public issue.
