@@ -1,7 +1,7 @@
 # Engineering Specification: Campaign 2 Renderer, OpenType Shaping, Unified Layout v2 & Paint IR Engine
 
 **Target Repository:** `hwp2x` (`AquilaXk/hwp2x`, Apache-2.0)  
-**Document Scope:** Campaign 2 Architectural Upgrade — Pure-Rust OpenType Shaping (`GSUB`/`GPOS`), Pure-Rust TrueType Subsetter, Cache-Line/Bit-Level Optimization, Unified Incremental Layout Engine v2, Deep Hancom Compatibility Edge-Case Matrix, Paint IR Optimizer, 256×256 Dirty-Tile Engine, Skyline `GlyphAtlas`, and PDF/PNG/SVG Backend Upgrades.  
+**Document Scope:** Campaign 2 Architectural Upgrade — Pure-Rust OpenType Shaping (`GSUB`/`GPOS`), Pure-Rust TrueType Subsetter, Cache-Line/Bit-Level Optimization, Unified Incremental Layout Engine v2, Deep HWP Layout Compatibility Edge-Case Matrix, Paint IR Optimizer, 256×256 Dirty-Tile Engine, Skyline `GlyphAtlas`, and PDF/PNG/SVG Backend Upgrades.  
 **Predecessor Specification:** Extends and supersedes gap items from [RENDERER_AND_PAINT_SPEC.md](RENDERER_AND_PAINT_SPEC.md) (Campaign 1, Waves 1–10).  
 **Specification Scope:** Pure prose, algorithmic, mathematical, and tabular engineering specification written from first principles and public standards (OpenType 1.9, TrueType SFNT, ISO 32000-1 PDF 1.7, SVG 1.1, UAX #9/#14/#29, KS X 6101 HWPX, HWP 5.0 Binary Specification). Zero third-party source code, comments, or copied lookup tables are included.
 
@@ -11,10 +11,10 @@
 
 ### 0.1 Baseline Assessment (`hwp2x` Wave 10) vs. Campaign 2 Target
 
-At the close of Campaign 1 (Wave 10), `hwp2x` achieves 100% visual parity across all 20 Hancom Viewer PDF oracle pages (`<= 0.85%` pixel mismatch, SSIM `0.9690–0.9924`), all 40 real HWP5↔HWPX pairs (average `0.052%` mismatch, SSIM `0.9988`), `0.000%` self HWP5↔HWPX round-trip, and `209/209` unencrypted corpus stability. However, inspecting the current codebase reveals four structural bottlenecks that Campaign 2 resolves:
+At the close of Campaign 1 (Wave 10), `hwp2x` established deterministic HWP 5.0 / HWPX / HML / HWP 3.x round-trip rendering and `<= 2.0%` visual parity across the tracked corpus and self round-trips. However, inspecting the Campaign 1 architecture revealed four structural bottlenecks that Campaign 2 resolves:
 
 1. **No True OpenType Shaping or Font Subsetting**: Text measurement (`src/renderer/font_metrics.rs`) resolves individual codepoints via `ttf-parser` `cmap`/`hmtx` and legacy `kern` tables only. There is no `GSUB` substitution (`liga`, `vert`, `vrt2`, `ljmo`, `vjmo`, `tjmo`), no `GPOS` positioning (class-based pair kerning, mark-to-base, mark-to-mark), no `GDEF` glyph classification, no pure-Rust TrueType subsetter, and no lock-free Hangul fast path or cache-line-aligned Structure-of-Arrays (SoA) glyph buffer.
-2. **Dual Legacy v1 / Modern v2 Layout Split**: CLI, WASM, MCP, fixed HTML export, and PDF-import pipelines still invoke the monolithic v1 pipeline (`paginate_document` -> `LayoutPage` -> `PageLayerTree` v1), while the modular v2 stack (`typeset`, `float_placement`, `table_layout`, `pagination`, `shapes`, `equation` -> `PaintDocument` v2) operates in parallel. In addition, several Hancom layout semantics already modeled in `src/model/` — including the 20-byte `LayoutCompatibility` flags, `widow_orphan` / `keep_with_next` / `keep_lines_together` lookahead pagination, document grid snapping (`snap_to_grid`), contour polygon extraction for `Tight`/`Through` wrapping (`local_contour` is currently passed as `None`), 3+-page straddling `row_span` continuation, nested table splitting inside `CellBreak` cells, border T-junction/cross-junction miter topology, and full `tategaki` vertical section pagination — require completion and unification.
+2. **Dual Legacy v1 / Modern v2 Layout Split**: CLI, WASM, MCP, fixed HTML export, and PDF-import pipelines still invoke the monolithic v1 pipeline (`paginate_document` -> `LayoutPage` -> `PageLayerTree` v1), while the modular v2 stack (`typeset`, `float_placement`, `table_layout`, `pagination`, `shapes`, `equation` -> `PaintDocument` v2) operates in parallel. In addition, several HWP layout semantics already modeled in `src/model/` — including the 20-byte `LayoutCompatibility` flags, `widow_orphan` / `keep_with_next` / `keep_lines_together` lookahead pagination, document grid snapping (`snap_to_grid`), contour polygon extraction for `Tight`/`Through` wrapping (`local_contour` is currently passed as `None`), 3+-page straddling `row_span` continuation, nested table splitting inside `CellBreak` cells, border T-junction/cross-junction miter topology, and full `tategaki` vertical section pagination — require completion and unification.
 3. **Unoptimized Paint IR & Full-Frame Redraws**: `src/paint/` provides scene construction, resource deduplication, capability lowering, and validation, but lacks an IR optimization pipeline (state/transform elision, clip culling, adjacent fill/stroke batching, opaque occlusion culling), lacks a 256×256 `TileGrid` bitmask dirty-rect engine for 60fps WASM/Canvas2D interactive editing, and lacks a Skyline 2D bin-packing `GlyphAtlas` for fast raster text blitting.
 4. **Backend Searchability & Raster/Vector Efficiency Gaps**:
    - `pdf.rs` emits only built-in Type1 Helvetica (`/F1..F4`) for ASCII and falls back to vector paths for Korean/CJK/non-ASCII text, preventing native searchable/copyable Korean PDFs without subsetted `CIDFontType2` + `/ToUnicode` CMap embedding.
@@ -59,9 +59,9 @@ flowchart TD
 
 Every implementation wave derived from this specification MUST uphold all existing release gates without exception:
 
-- **Hancom PDF Oracle Parity**: 20/20 pages (`aligns.hml` 16 pages, `formatting_table.hml`, `exambank_math_equations_min.{hwp,hwpx,hml}`) MUST preserve exact page counts and stay `<= 0.85%` pixel mismatch (8×8 luminance SSIM `>= 0.9690`) at 96 DPI.
-- **Cross-Format HWP5 ↔ HWPX Parity**: 40/40 real corpus pairs MUST stay `<= 1.25%` mismatch (mean `<= 0.06%`, SSIM `>= 0.998`).
-- **Self Round-Trip & Corpus Stability**: `0.000%` mismatch on `sample.hwp -> sample.hwpx` at 96/120 DPI; `<= 2.0%` on PDF round-trip; `209/209` unencrypted corpus documents render with zero panics or failures.
+- **Tracked Corpus Visual Parity**: All tracked HWP5 ↔ HWPX pairs under `fixtures/samples/valid/` MUST preserve exact page counts and stay `<= 2.0%` pixel mismatch at 96 DPI via `bash scripts/visual_diff_corpus.sh`.
+- **Self Round-Trip & PDF Parity**: `0.000%` mismatch on `init-sample` HWP5 ↔ HWPX at 120 DPI; `<= 2.0%` on tracked PDF round-trip fixtures; byte-identical deterministic PDF export (`cmp -s`).
+- **Fail-Closed Corpus Stability**: All tracked valid fixtures parse, paginate, and render with zero panics, and all tracked malformed fixtures under `fixtures/samples/malformed/` exit non-zero cleanly without panics.
 - **Byte-Level Determinism**: Repeated PDF, SVG, PNG, and subsetted TrueType font generations from identical inputs MUST produce SHA-256 bit-identical byte streams across platforms and thread counts.
 - **Safety & Preflight Caps**: Untrusted fonts, malformed OpenType tables, pathological nesting, and adversarial documents MUST hit deterministic bounds without panicking, infinite looping, or unbounded memory growth.
 
@@ -103,9 +103,9 @@ Every text run enters the shaper partitioned into homogeneous `(FontFaceId, Scri
      - Segment contiguous Conjoining Jamo runs (`U+1100..U+11FF`, `U+A960..U+A97F`, `U+D7B0..U+D7FF`) into canonical Hangul syllables matching `L+ V+ T*` (with Tone Marks `U+302E`/`U+302F` attached to the syllable cluster).
      - Normalize modern composable `(L, V, T?)` triples to NFC precomposed Hangul (`U+AC00..U+D7A3`) when lossless.
      - For archaic syllables that cannot compose to NFC, retain the Jamo sequence as a single indivisible cluster and apply per-glyph feature masks: `ljmo` on leading consonants (`L`), `vjmo` on medial vowels (`V`), and `tjmo` on trailing consonants (`T`), followed by `ccmp` and `GPOS` mark positioning.
-     - Map legacy Hancom Old-Hangul PUA codepoints (`U+E0BC..U+F8FF`) through the built-in PUA decomposition/mapping table before shaping. If the active font lacks `ljmo`/`vjmo`/`tjmo` tables (common on generic system fonts), activate **Geometric Jamo Synthesis Fallback**: scale and position `L`, `V`, `T` glyphs inside a single normalized em-square box (top-left/top for `L`, right/bottom for `V`, bottom for `T`) so Old Hangul remains legible without broken tofu boxes.
+     - Map legacy HWP Old-Hangul PUA codepoints (`U+E0BC..U+F8FF`) through the built-in PUA decomposition/mapping table before shaping. If the active font lacks `ljmo`/`vjmo`/`tjmo` tables (common on generic system fonts), activate **Geometric Jamo Synthesis Fallback**: scale and position `L`, `V`, `T` glyphs inside a single normalized em-square box (top-left/top for `L`, right/bottom for `V`, bottom for `T`) so Old Hangul remains legible without broken tofu boxes.
    - **Pair Kerning & Mark Positioning (`GPOS`: `kern`, `mark`, `mkmk`, `curs`)**:
-     - Enable `GPOS` `kern` strictly when `CharShape.use_kerning == true` (matching Hancom Viewer, which disables kerning by default unless opted in per `CharShape`).
+     - Enable `GPOS` `kern` strictly when `CharShape.use_kerning == true` (matching the reference viewer, which disables kerning by default unless opted in per `CharShape`).
      - Always enable `mark` (mark-to-base) and `mkmk` (mark-to-mark) for combining diacritics (`Mn`), Hangul tone marks, and phonetic annotations; if a font lacks `GPOS` mark anchors for a combining mark, fall back to deterministic horizontal bounding-box centering over the base glyph's ascent (above-marks) or below descent (below-marks) with zero pen advance.
    - **BiDi / Arabic Joining**: Resolve UAX #9 visual run order before shaping; for Arabic runs, compute Unicode Joining Type (`R`, `L`, `D`, `C`, `U`, `T`) per character to assign positional feature masks (`isol`, `init`, `medi`, `fina`), execute `GSUB`/`GPOS` in logical order, then reverse glyph output order for left-to-right visual emission while preserving original UTF-8 cluster byte indices for `TextSourceTable`.
 
@@ -213,7 +213,7 @@ Replace heap-allocated `(String, bool, bool, ...)` HashMap keys with determinist
 - **`ShapingStyleKey(u64)`** (exact bit layout, 0 collisions within supported domain):
   - Bits `0..14` (`14` bits): `font_face_id` (interned deterministic index, up to `16,384` loaded faces).
   - Bits `14..28` (`14` bits): `size_tenths` (`(font_size_px * 10.0).round()`, `0.1..=1638.3 px`).
-  - Bits `28..31` (`3` bits): Hancom 7-script slot (`0..=6`).
+  - Bits `28..31` (`3` bits): HWP 7-script slot (`0..=6`).
   - Bits `31..33` (`2` bits): `WritingMode` (`0` Horizontal, `1` VerticalRotateLatin, `2` VerticalUprightLatin, `3` VerticalLR).
   - Bits `33..41` (`8` bits): Active OpenType feature mask (`bit0=kern`, `bit1=liga`, `bit2=vert`, `bit3=vrt2`, `bit4=jamo`, `bit5=rtl`, `bit6=synth_bold`, `bit7=synth_italic`).
   - Bits `41..50` (`9` bits): `ratio_pct` clamped to `50..=200` (encoded as `ratio_pct - 50`).
@@ -237,7 +237,7 @@ Multi-threaded rendering (`corpus-test`, batch PDF/PNG export) previously suffer
 
 ---
 
-## 2. Unified Layout v2 Pipeline & Hancom Compatibility Edge Cases
+## 2. Unified Layout v2 Pipeline & HWP Compatibility Edge Cases
 
 ### 2.1 Architectural Unification Contract (`LayoutEngineV2`)
 
@@ -252,8 +252,8 @@ Currently, `hwp2x` maintains two divergent pagination paths (`paginate_document`
    - Existing public v1 APIs (`paginate_document`, `PageLayerTree`, `render_page_svg`, `render_page_png`, `render_pdf_bytes`) are preserved without breaking external callers by providing a deterministic lossless adapter `paint_document_to_legacy_trees(&PaintDocument) -> Vec<PageLayerTree>` once v2 passes the parity cutover gate.
    - CLI (`main.rs`), WASM (`wasm_api.rs`), MCP (`mcp/mod.rs`), fixed HTML export (`html_export/fixed.rs`), and PDF round-trip (`pdf_import/mod.rs`) migrate directly to `PaintDocument` v2 so all surfaces share identical shaping, layout, and backend upgrades.
 3. **Zero-Regression Dual-Run Cutover Protocol**:
-   - Introduce a verification harness (`HWP2X_LAYOUT_V2_GATE=1`) comparing v2 output against the 20 Hancom PDF oracle pages and 40 HWP5↔HWPX pairs page-by-page before switching the default pipeline.
-   - **Hard Cutover Criteria**: 20/20 Hancom PDF oracle pages `<= 0.85%` mismatch, 40/40 HWP5↔HWPX pairs `<= 1.25%` mismatch (mean `<= 0.06%`), `0.000%` self round-trip, 209/209 unencrypted corpus zero panics.
+   - Introduce a verification harness (`HWP2X_LAYOUT_V2_GATE=1`) comparing v2 output across all tracked HWP5↔HWPX corpus pairs and PDF round-trip fixtures page-by-page before switching the default pipeline.
+   - **Hard Cutover Criteria**: All tracked HWP5↔HWPX pairs `<= 2.0%` mismatch, `0.000%` self round-trip, tracked PDF round-trip `<= 2.0%`, and zero panics across all tracked valid and malformed corpus fixtures.
 
 #### 2.1.2 Fixed-Point Incremental Layout & Multi-Pass Convergence
 
@@ -276,7 +276,7 @@ To serve both batch export and 60fps real-time WYSIWYG editing, `LayoutEngineV2`
 
 ---
 
-### 2.2 Deep Hancom Compatibility Edge-Case Matrix
+### 2.2 Deep HWP Compatibility Edge-Case Matrix
 
 #### 2.2.1 `LayoutCompatibility` 20-Byte Bitfield & `CompatibleTargetProgram`
 
@@ -285,24 +285,24 @@ HWP 5.0 (`HWPTAG_LAYOUT_COMPATIBILITY`, tag `0x1F`) and HWPX (`<hh:compatibleDoc
 - **Preset Resolution**: Initialize an effective `ResolvedCompatPolicy` from `CompatibleTargetProgram` defaults, then apply every explicit bit from `LayoutCompatibility` when present.
 - **Required Behavioral Controls**:
 
-| Flag Group | Hancom Compatibility Policy | Exact Engine Behavior When Enabled |
+| Flag Group | HWP Compatibility Policy | Exact Engine Behavior When Enabled |
 | :--- | :--- | :--- |
 | **Character (`char_flags`)** | `extend_lineheight_to_offset` | Include vertical character offset (`CharShape.offset`) shifts when expanding line ascent/descent under `Percent`/`AtLeast`/`BetweenLines` spacing. |
 | | `exclude_overhang_from_lineheight` | Exclude superscript/subscript and accent glyph overhang from line-box ascent/descent inflation (preventing uneven line rhythm in footnote-numbered prose). |
-| | `adjust_lineheight_to_font` | Compute nominal line height from actual resolved font `ascent + descent + lineGap` rather than legacy 1.0-em Hancom fixed metrics. |
+| | `adjust_lineheight_to_font` | Compute nominal line height from actual resolved font `ascent + descent + lineGap` rather than legacy 1.0-em HWP fixed metrics. |
 | | `adjust_baseline_in_fixed_linespacing` | Anchor baseline proportionally within `Fixed` line-height boxes rather than clamping strictly to top + font ascent. |
 | | `use_inner_underline` / `fixed_underline_width` | Position underline closer to baseline (inside descent box) and lock underline stroke thickness to a fixed width instead of scaling proportionally with font size. |
 | | `do_not_apply_strikeout_with_underline` | Suppress strikeout rendering when underline is simultaneously active on the same run (legacy compat). |
 | | `do_not_align_whitespace_on_right` | Allow trailing spaces on right-aligned/justified lines to overhang past the right margin instead of pulling preceding glyphs left. |
-| | `do_not_adjust_word_in_justify` | Restrict `Justify` expansion strictly to inter-word spaces (Word-compatible justification) instead of Hancom's hybrid CJK inter-character expansion. |
+| | `do_not_adjust_word_in_justify` | Restrict `Justify` expansion strictly to inter-word spaces (Latin-style word justification) instead of HWP's hybrid CJK inter-character expansion. |
 | | `base_char_unit_on_easian` | Interpret character-unit indents (`first_line_indent`, `left_margin` in char units) using East Asian fullwidth em rather than Latin half-em. |
 | **Paragraph (`para_flags`)** | `adjust_para_spacing_at_top_of_page` | Collapse `ParaShape.space_before` to `0` for the very first paragraph placed at the top of a new page or column (unless following a hard page break with explicit spacing). |
 | | `do_not_apply_grid_in_table` / `header_footer` / `textbox` | Exempt paragraphs inside tables, headers/footers, or textboxes from snapping to the section's `line_grid`. |
 | **Object (`object_flags`)** | `adjust_baseline_of_object_to_bottom` | Align `treat_as_char` inline objects (pictures/tables/shapes) with their bottom edge sitting on the text baseline (instead of matching equation math-axis or center). |
-| | `do_not_adjust_empty_anchor_line` | Keep an empty host paragraph that anchors a `TopAndBottom` or `Square` float at zero extra advance when the float pushes downward, matching Hancom's stored-host line-advance semantics. |
-| | `overlap_both_allow_overlap` | Allow two floats to overlap ONLY if **both** set `allow_overlap == true` (default Hancom 2010+ behavior) vs. allowing overlap when the newer float sets `allow_overlap == true`. |
+| | `do_not_adjust_empty_anchor_line` | Keep an empty host paragraph that anchors a `TopAndBottom` or `Square` float at zero extra advance when the float pushes downward, matching HWP's stored-host line-advance semantics. |
+| | `overlap_both_allow_overlap` | Allow two floats to overlap ONLY if **both** set `allow_overlap == true` (modern HWP 5.0+ default) vs. allowing overlap when the newer float sets `allow_overlap == true`. |
 | **Table (`table_flags`)** | `do_not_break_nested_table` | Treat nested tables inside a `CellBreak` outer cell as atomic units rather than splitting the nested table across pages. |
-| | `apply_cell_spacing_to_outer_border` | Include outer `cell_spacing` margin inside the table's outer border box (default Hancom behavior) vs. collapsing outer cell spacing flush against the outer border. |
+| | `apply_cell_spacing_to_outer_border` | Include outer `cell_spacing` margin inside the table's outer border box (default HWP behavior) vs. collapsing outer cell spacing flush against the outer border. |
 | **Footnote (`footnote_flags`)** | `do_not_split_footnote` | Keep each footnote atomic on its anchor page (pushing its referencing body line to the next page if the whole footnote does not fit, unless the footnote alone exceeds a blank page). |
 | | `place_footnote_at_bottom_of_column` | Anchor footnotes strictly to the physical bottom of the content area (even on short final pages) vs. floating directly beneath the last body line. |
 
@@ -336,7 +336,7 @@ Pagination operates on a lookahead buffer of laid-out block candidates before co
    - Treat the paragraph's entire visual line list `[0..L]` as an indivisible block of height $H_{\text{para}}$.
    - If `cur_y + H_para > effective_bottom` AND the current column already contains placed body content (`!is_at_column_top`), push the entire paragraph to the next column/page.
    - If `is_at_column_top` AND $H_{\text{para}}$ exceeds the entire blank column height, automatically relax `keep_lines_together` to line-level splitting to guarantee forward progress.
-2. **`widow_orphan` (`ParaShape.widow_orphan == true`, Default in Hancom)**:
+2. **`widow_orphan` (`ParaShape.widow_orphan == true`, Default in HWP)**:
    - Let a paragraph have $L$ visual lines and let $k$ lines fit in the remaining column height (`0 < k < L`).
    - **Orphan Guard (`k == 1`)**: Never leave 1 lone line at the bottom of a column/page. Push the entire paragraph to the next column/page (unless `is_at_column_top`, in which case place line 0 to guarantee progress).
    - **Widow Guard (`L - k == 1`)**:
@@ -385,13 +385,13 @@ When `ColumnSizingMode` is `Auto` or `FitContainer`, or when any column lacks an
    - **Case 1 ($M_{\max} \le W_{\text{target}}$)**: Use `col_max[c]`; if the table specifies an explicit target width $> M_{\max}$, distribute surplus $(W_{\text{target}} - M_{\max})$ proportionally to `col_max[c]` (or equally if all zero).
    - **Case 2 ($M_{\min} \le W_{\text{target}} < M_{\max}$)**: Linearly interpolate every column:
      $$w_c = \text{col\_min}[c] + (\text{col\_max}[c] - \text{col\_min}[c]) \cdot \frac{W_{\text{target}} - M_{\min}}{M_{\max} - M_{\min}}$$
-   - **Case 3 ($W_{\text{target}} < M_{\min}$)**: Under `FitContainer`, scale proportionally down to $W_{\text{target}}$ clamped at `MIN_COL_PX = 4.0`; under `Fixed`, preserve declared widths for Hancom print parity.
+   - **Case 3 ($W_{\text{target}} < M_{\min}$)**: Under `FitContainer`, scale proportionally down to $W_{\text{target}}$ clamped at `MIN_COL_PX = 4.0`; under `Fixed`, preserve declared widths for HWP print parity.
 
 #### 2.2.6 Border T-Junction & Cross-Junction Miter Topology
 
 Naive uniform endpoint extension (`miter = width / 2`) causes protruding corner ticks at T-junctions and unsightly crossing overlaps on double/triple (`DoubleSlim`, `SlimThick`, `ThickSlim`, `SlimThickSlim`) and 3D borders. Campaign 2 replaces naive mitering with a **Topological Grid Vertex Resolver**:
 
-1. **Grid Vertex Incidence Map**: For every grid intersection `(r, c)`, collect the 4 incident resolved edges `N`, `S`, `E`, `W` (each carrying `{ visible, style, width_px, priority, strand_offsets }` after running Hancom shared-edge conflict resolution).
+1. **Grid Vertex Incidence Map**: For every grid intersection `(r, c)`, collect the 4 incident resolved edges `N`, `S`, `E`, `W` (each carrying `{ visible, style, width_px, priority, strand_offsets }` after running HWP shared-edge conflict resolution).
 2. **Per-Endpoint Trim & Extension Rules**:
    - **Free End** (0 perpendicular visible edges): `trim = 0.0` (exact flush termination).
    - **L-Corner** (exactly 1 perpendicular visible edge of total width $W_\perp$):
@@ -401,7 +401,7 @@ Naive uniform endpoint extension (`miter = width / 2`) causes protruding corner 
      - The continuous horizontal stem (`E`/`W`) passes uninterrupted through `(r, c)`.
      - The perpendicular abutting leg (`S`) retracts to stop flush against the **bottom face** of the horizontal stem (`retract = -W_stem / 2` for single, or flush against the bottom strand's inner edge for multi-strand borders), preventing the leg from poking through or crossing the stem's parallel gap.
    - **Cross-Junction (`+`)** (all 4 edges `N, S, E, W` visible):
-     - Compare horizontal axis priority vs. vertical axis priority (same Hancom rank: thicker > multi-strand > solid > dash > darker).
+     - Compare horizontal axis priority vs. vertical axis priority (same HWP rank: thicker > multi-strand > solid > dash > darker).
      - Single-strand borders: higher-priority axis runs continuously through the junction; lower-priority axis stops flush at the higher-priority axis's outer faces.
      - Matching multi-strand cross (`DoubleSlim` meeting `DoubleSlim`): emit outer/inner strand breaks at the 4 quadrant inner corners so the central whitespace gap stays cleanly open in a true `+` cross-channel.
 
@@ -453,9 +453,9 @@ Couple `ColDef` (`Newspaper`, `BalancedNewspaper`, `Parallel`, equal or explicit
 - **Master Pages (`바탕쪽`)**:
   - Resolve active master pages per page by `ApplyPageTarget` (`Both`, `Even`, `Odd`), supporting cross-section inheritance when `overlap == true` and section override when `replace_base == true`. Suppress entirely when `PageHiding.hide_master_page == true`. Route to `PaintPlane::MasterBackground` by default and `PaintPlane::OverlayInFront` when `master_front == true`.
 - **Watermarks**:
-  - Support both diagonal translucent text watermarks (centered on physical page, rotated `-45°` or configured angle, configurable font/color/opacity) and Hancom image watermarks (applying washout brightness/contrast tone curve + alpha) in `PaintPlane::MasterBackground` (suppressed when `PageHiding.hide_fill` applies if configured as background fill).
+  - Support both diagonal translucent text watermarks (centered on physical page, rotated `-45°` or configured angle, configurable font/color/opacity) and HWP image watermarks (applying washout brightness/contrast tone curve + alpha) in `PaintPlane::MasterBackground` (suppressed when `PageHiding.hide_fill` applies if configured as background fill).
 - **Line Numbering (`LineNumberShape`)**:
-  - Integrate directly into the line emission hook of `LayoutEngineV2` (horizontal and vertical modes): advance counter per visible body text line (skipping table cells, footnotes, headers/footers, and empty hidden control hosts per Hancom rules), honor `Continuous` / `RestartPage` / `RestartSection`, emit right-aligned numeral every `count_by` lines at `column_left - distance` (or top margin in vertical mode) starting from `start_number`.
+  - Integrate directly into the line emission hook of `LayoutEngineV2` (horizontal and vertical modes): advance counter per visible body text line (skipping table cells, footnotes, headers/footers, and empty hidden control hosts per HWP rules), honor `Continuous` / `RestartPage` / `RestartSection`, emit right-aligned numeral every `count_by` lines at `column_left - distance` (or top margin in vertical mode) starting from `start_number`.
 - **Track-Change Views (`Final`, `Original`, `Markup`)**:
   - Filter runs **BEFORE** typesetting and line breaking (not merely hiding during painting!) so line wraps, paragraph heights, and page counts reflect the selected view accurately:
     - `Final`: Strip `TrackChangeKind::Delete` runs prior to shaping; lay out `Insert` runs normally.
@@ -575,11 +575,11 @@ Upgrade `render_paint_document_to_pdf` to support **native searchable embedded T
    - For each used `FontFaceId` with TrueType outlines, run the Pure-Rust TrueType Subsetter (§1.2) once to produce a compact subsetted TTF binary and deterministic `/F_N` resource name.
    - Allocate five deterministic PDF objects per subsetted face:
      1. **`Type0` Root Font**: `<< /Type /Font /Subtype /Type0 /BaseFont /TAGTAG+PostScriptName /Encoding /Identity-H /DescendantFonts [cidId 0 R] /ToUnicode cmapId 0 R >>`.
-     2. **`CIDFontType2` Descendant**: `<< /Type /Font /Subtype /CIDFontType2 /BaseFont /TAGTAG+PostScriptName /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor fdId 0 R /DW default_w_1000 /W [compact_width_ranges] /CIDToGIDMap /Identity >>`.
+     2. **`CIDFontType2` Descendant**: `<< /Type /Font /Subtype /CIDFontType2 /BaseFont /TAGTAG+PostScriptName /CIDSystemInfo << ... /Ordering (Identity) /Supplement 0 >> /FontDescriptor fdId 0 R /DW default_w_1000 /W [compact_width_ranges] /CIDToGIDMap /Identity >>` (standard ISO 32000-1 Identity-0 `/CIDSystemInfo`).
         - Scale every width strictly to `1000`-unit PDF glyph space: `w_pdf = round(advance_du * 1000.0 / units_per_em)`. Compact consecutive equal widths using `c_first c_last w` range syntax and consecutive varying widths using `c [w1 w2 ...]` array syntax.
      3. **`FontDescriptor`**: `<< /Type /FontDescriptor /FontName /TAGTAG+PostScriptName /Flags flags /FontBBox [xMin yMin xMax yMax] /ItalicAngle ang /Ascent asc /Descent desc /CapHeight cap /StemV 80 /FontFile2 streamId 0 R >>` (all metrics scaled to `1000`-unit space).
      4. **`FontFile2` Stream**: Flate-compressed subsetted `.ttf` bytes with `/Length1 uncomp_len` and `/Filter /FlateDecode`.
-     5. **`/ToUnicode` CMap Stream** (ISO 32000-1 §9.10.3 & Adobe TN #5411):
+     5. **`/ToUnicode` CMap Stream** (ISO 32000-1 §9.10.3):
         - Header declaring `1 begincodespacerange <0000> <FFFF> endcodespacerange`.
         - Group contiguous single-scalar mappings into `beginbfrange` blocks (max `100` entries per block; NEVER cross a `0xXXFF -> 0x(XX+1)00` low-byte rollover inside a range!).
         - Emit multi-codepoint ligatures (`fi`, `ffi`), Old Hangul Jamo clusters, and non-BMP scalars (`> U+FFFF`, encoded as UTF-16BE surrogate pairs `<D8xxDCxx>`) in `beginbfchar` blocks (max `100` entries per block).
@@ -598,10 +598,10 @@ Upgrade `render_scene_tree_to_png` for both higher visual fidelity and faster ra
    - Pushing an axis-aligned `ClipRect` intersects `scissor_rect` in O(1) with **zero heap allocation** (preserving outward integer pixel snapping under `RenderProfile::Print`).
    - Allocate a `tiny_skia::Mask` ONLY when a `ClipPath`, `RoundedRect`, or rotated `ClipRect` is pushed, and size offscreen isolation pixmaps (`opacity < 1.0`, non-`Normal` `BlendMode`, `SoftMask`) strictly to the clamped `scissor_rect ∩ node_bounds` rather than full page dimensions.
 2. **High-Fidelity Shading, Patterns & Soft Masks**:
-   - **Conical & Square Gradients**: Render directly via a tight bounding-box procedural pixel shader evaluating `atan2(dy, dx)` (for `Conical`) and `max(|dx|/rx, |dy|/ry)` Chebyshev distance (for `Square`), supporting Hancom discrete `step` quantization (`step < 255`) and subtle 4×4 Bayer ordered dithering on smooth gradients to eliminate 8-bit color banding.
+   - **Conical & Square Gradients**: Render directly via a tight bounding-box procedural pixel shader evaluating `atan2(dy, dx)` (for `Conical`) and `max(|dx|/rx, |dy|/ry)` Chebyshev distance (for `Square`), supporting HWP discrete `step` quantization (`step < 255`) and subtle 4×4 Bayer ordered dithering on smooth gradients to eliminate 8-bit color banding.
    - **2× Supersampled Hatch & Image Patterns**: Generate crisp 2×-oversampled pattern tiles downsampled to device pitch for all 6 `HatchStyle`s so diagonal `/` / `\` / `×` hatches render without jagged moiré.
    - **Mipmap / Box-Filtered Image Downsampling**: Whenever an embedded image is drawn at `< 0.67×` its native pixel resolution, build a cached power-of-two premultiplied box-filtered mipmap pyramid (selecting level `floor(log2(1 / scale))`) before bilinear sampling into `tiny-skia`, eliminating high-frequency shimmer on downscaled screenshots, logos, and scanned seals.
-   - **Soft-Mask & Watermark Tone Pipeline**: Apply Hancom `ImageEffectSpec` (`GrayScale`, `BlackWhite`, `brightness`, `contrast`, `watermark` tone matrix, `SoftMask` luminance/alpha multiplication) in premultiplied RGBA space before compositing.
+   - **Soft-Mask & Watermark Tone Pipeline**: Apply HWP `ImageEffectSpec` (`GrayScale`, `BlackWhite`, `brightness`, `contrast`, `watermark` tone matrix, `SoftMask` luminance/alpha multiplication) in premultiplied RGBA space before compositing.
 3. **GlyphAtlas Fast Path & Paint IR Optimization**:
    - Run `optimize_scene_tree(tree, OptimizeLevel::Fast)` prior to rasterization.
    - Route standard shaped text runs (`dev_size <= 128 px`, unrotated, solid fill) through the thread-local or shared `GlyphAtlas` (§3.3) with fast premultiplied tinted blitting, falling back cleanly to direct `tiny-skia` vector paths for oversized text, rotated text, outline stroke mode, and shadows.
@@ -633,7 +633,7 @@ Upgrade `render_scene_tree_to_svg_with_options` for minimal file size, full port
 | **60fps WASM Dirty-Tile Repaint (1 keystroke)** | Full canvas redraw | `<= 3.0 ms` (1–4 dirty 256×256 tiles) | `TileGrid` diff + partial Canvas2D replay |
 | **Pure-Rust PNG Export (96 DPI, 1 page)** | `14.04 ms` | `<= 5.0 ms` (`>= 2.8×` faster via Scissor + GlyphAtlas) | `hwp2x bench --iterations 100` |
 | **Searchable Korean PDF Size (1 page, embedded font)** | Paths-only (`~86 KB`) / Full TTF (`~4–12 MB`) | `<= 45 KB` (subsetted `CIDFontType2` + `/ToUnicode`) | `export-pdf` + `pdftotext` round-trip |
-| **211-File Parallel Corpus (`corpus-test --render-svg`)** | `2,691 ms` (4T) | `<= 2,000 ms` (4T, zero panics) | `hwp2x corpus-test --render-svg` |
+| **Tracked Corpus Suite (`corpus-test --render-svg`)** | Baseline | `0` failures/panics across tracked valid fixtures | `hwp2x corpus-test fixtures/samples/valid --render-svg` |
 | **GlyphAtlas Hit Rate (multi-page Korean doc)** | N/A | `>= 92%` steady-state hit rate | `GlyphAtlas::stats()` telemetry |
 
 ### 4.2 Mandatory Verification Gates
@@ -644,8 +644,8 @@ Upgrade `render_scene_tree_to_svg_with_options` for minimal file size, full port
 2. **TrueType Subsetter Round-Trip Verification**:
    - Parse every generated subset `.ttf` back through `ttf_parser::Face::parse` verifying valid SFNT header, exact table checksums, `head.checkSumAdjustment` (`whole_font_checksum == 0xB1B0AFBA`), composite glyph component reachability, valid `cmap` Format 4/12 mappings, and exact advance widths.
    - End-to-end Korean/CJK/Latin/Old-Hangul PDF verification: run `pdftotext` (Poppler) on exported PDFs to prove 100% lossless text searchability and copy-paste, AND `pdftoppm -png -r 96` visual diff against `--text-as-paths` proving `< 0.5%` visual delta!
-3. **Unified Layout v2 & Hancom Compatibility Verification**:
-   - All 20 Hancom PDF oracle pages `<= 0.85%` mismatch; all 40 HWP5↔HWPX pairs `<= 1.25%` mismatch; `0.000%` self round-trip; 209/209 unencrypted corpus zero panics.
+3. **Unified Layout v2 & HWP Compatibility Verification**:
+   - All tracked HWP5↔HWPX pairs `<= 2.0%` mismatch via `bash scripts/visual_diff_corpus.sh`; `0.000%` self round-trip; tracked PDF round-trip `<= 2.0%`; zero panics across all tracked valid and malformed corpus fixtures.
    - Dedicated regression tests for every edge case in §2.2: `LayoutCompatibility` flag toggling, `line_grid` snapping, `widow_orphan`/`keep_with_next`/`keep_lines_together` lookahead, 4-page straddling `row_span` `CellBreak`, nested table split inside a `CellBreak` cell, auto-fit min/max column solver, T-junction & cross-junction double-border miters, transparent PNG Marching-Squares `Tight`/`Through` contour extraction, header/footer/cell-scoped floats, `MergedColumn` footnote convergence rollback, `tategaki` vertical pagination, master pages, watermarks, line numbering, and `Final`/`Original`/`Markup` track-change views.
 4. **Paint IR Optimizer, TileGrid & GlyphAtlas Verification**:
    - **Pixel-Exact Optimizer Equivalence**: Render complex pages to PNG with `OptimizeLevel::None` vs. `OptimizeLevel::Aggressive` and assert **`0.000%` (0 mismatched pixels)**!

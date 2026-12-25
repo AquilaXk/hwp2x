@@ -17,15 +17,16 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: "1"
-  WASM_BINDGEN_VERSION: "0.2.130"
-  CARGO_PUBLIC_API_VERSION: "0.53.0"
-  PUBLIC_API_NIGHTLY: "nightly-2026-12-01"
+  WASM_BINDGEN_VERSION: "0.2.131"
   CARGO_SEMVER_CHECKS_VERSION: "0.52.0"
 
 jobs:
   rust-lint-test:
-    name: Rust Lint & Test
+    name: Hygiene, Rust Lint, Test & Public API Guard
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RUSTFLAGS: "-D warnings"
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -42,16 +43,24 @@ jobs:
         with:
           key: rust-lint-test
 
+      - name: Run Structural Hygiene & Corpus Manifest Audit
+        run: python3 scripts/hygiene_audit.py
+
       - name: Check formatting
         run: cargo fmt --all -- --check
 
-      - name: Run Clippy (native all-targets)
-        run: cargo clippy --all-targets -- -D warnings
+      - name: Run Clippy (native all-targets, all-features)
+        run: cargo clippy --all-targets --all-features -- -D warnings
 
       - name: Check library-only build (no default features)
         run: cargo check --no-default-features
 
-      - name: Run unit and integration tests
+      - name: Check full-feature build (all features)
+        run: cargo check --all-features
+
+      - name: Run unit and integration tests (with tracked corpus enforcement)
+        env:
+          HWP2X_REQUIRE_CORPUS: "1"
         run: cargo test --all-targets
 
       - name: Run doc tests
@@ -62,11 +71,14 @@ jobs:
           RUSTDOCFLAGS: "-D warnings"
         run: cargo doc --no-deps
 
+      - name: Verify deterministic Public API snapshot
+        run: python3 scripts/public_api_snapshot.py --check
+
       - name: Verify crate packaging
         run: cargo package --no-verify
 
-  api-guard:
-    name: Public API Snapshot & SemVer Guard
+  semver-checks:
+    name: SemVer Compatibility Checks
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -76,43 +88,50 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Install pinned nightly toolchain for rustdoc JSON
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: ${{ env.PUBLIC_API_NIGHTLY }}
-
       - name: Install Rust stable toolchain
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: api-guard
+          key: semver-checks
 
       - name: Install pinned cargo-semver-checks
         uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2
         with:
           tool: cargo-semver-checks@${{ env.CARGO_SEMVER_CHECKS_VERSION }}
 
-      - name: Cache cargo-public-api binary
-        id: cpa-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.cargo/bin/cargo-public-api
-          key: ${{ runner.os }}-cargo-public-api-${{ env.CARGO_PUBLIC_API_VERSION }}
-
-      - name: Install pinned cargo-public-api
-        if: steps.cpa-cache.outputs.cache-hit != 'true'
-        run: |
-          cargo install --locked cargo-public-api --version "${CARGO_PUBLIC_API_VERSION}"
-
-      - name: Verify Public API snapshot (api/public-api.txt)
+      - name: Run SemVer compatibility checks
         env:
-          PUBLIC_API_TOOLCHAIN: ${{ env.PUBLIC_API_NIGHTLY }}
-        run: ./scripts/check_public_api.sh
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: bash scripts/run_semver_checks.sh
 
-      - name: Run cargo-semver-checks
-        run: ./scripts/check_semver.sh
+  msrv-check:
+    name: MSRV Check (Rust 1.88.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      RUSTFLAGS: "-D warnings"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install MSRV Rust 1.88.0 toolchain
+        uses: dtolnay/rust-toolchain@b0370f15e7a32973a9170f1a645263f87c5f1d19 # 1.88.0
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: msrv-1.88.0
+
+      - name: Check library-only build on MSRV 1.88.0
+        run: cargo check --no-default-features
+
+      - name: Check all-features build on MSRV 1.88.0
+        run: cargo check --all-features
 
   wasm-and-studio:
     name: WASM & Studio Playground
@@ -211,13 +230,16 @@ jobs:
       - name: Build release hwp2x CLI
         run: cargo build --release --bin hwp2x
 
+      - name: Run Tracked Corpus Visual Diff & Fail-Closed Gate
+        run: bash scripts/visual_diff_corpus.sh
+
       - name: Generate sample and convert HWP5 -> HWPX
         run: |
           mkdir -p ci_gate_out/png_hwp ci_gate_out/png_hwpx ci_gate_out/diff
           ./target/release/hwp2x init-sample -o ci_gate_out/sample.hwp
           ./target/release/hwp2x convert ci_gate_out/sample.hwp -o ci_gate_out/sample.hwpx
 
-      - name: Render PNGs and enforce 2% hard visual-diff gate
+      - name: Render PNGs and enforce 2% hard visual-diff gate (120 DPI)
         run: |
           ./target/release/hwp2x export-png ci_gate_out/sample.hwp -o ci_gate_out/png_hwp --dpi 120
           ./target/release/hwp2x export-png ci_gate_out/sample.hwpx -o ci_gate_out/png_hwpx --dpi 120
@@ -259,7 +281,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: visual-gate-artifacts
-          path: ci_gate_out/
+          path: |
+            ci_gate_out/
+            target/visual-regression/
           retention-days: 7
 
   bench-summary:
@@ -282,17 +306,16 @@ jobs:
       - name: Build release hwp2x CLI
         run: cargo build --release --bin hwp2x
 
-      - name: Run hwp2x bench and write GitHub Step Summary
+      - name: Run hwp2x bench on tracked multipage_report.hwp and write GitHub Step Summary
         run: |
           mkdir -p ci_bench_out
-          ./target/release/hwp2x init-sample -o ci_bench_out/sample.hwp
-          ./target/release/hwp2x bench ci_bench_out/sample.hwp --iterations 10 > ci_bench_out/bench.json
+          ./target/release/hwp2x bench fixtures/samples/valid/multipage_report.hwp --iterations 10 > ci_bench_out/bench.json
           cat ci_bench_out/bench.json
 
           {
-            echo "## hwp2x Benchmark Summary"
+            echo "## hwp2x Benchmark Summary (\`fixtures/samples/valid/multipage_report.hwp\`)"
             echo ""
-            echo "- **Sample size**: $(jq -r '.fileBytes' ci_bench_out/bench.json) bytes ($(jq -r '.pages' ci_bench_out/bench.json) pages, $(jq -r '.iterations' ci_bench_out/bench.json) iterations)"
+            echo "- **Fixture size**: $(jq -r '.fileBytes' ci_bench_out/bench.json) bytes ($(jq -r '.pages' ci_bench_out/bench.json) pages, $(jq -r '.iterations' ci_bench_out/bench.json) iterations)"
             echo ""
             echo "| Stage | Metric | Value |"
             echo "| --- | --- | ---: |"
@@ -308,46 +331,48 @@ jobs:
 
   sonar:
     name: SonarCloud Coverage & Quality Gate
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
-      - name: Verify SONAR_TOKEN is configured
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: |
-          if [ -z "$SONAR_TOKEN" ]; then
-            echo "ERROR: SONAR_TOKEN secret is required for SonarCloud analysis." >&2
-            exit 1
-          fi
+      - name: Check SonarCloud token availability
+        if: env.SONAR_TOKEN == ''
+        run: echo "SONAR_TOKEN secret is not configured; skipping SonarCloud analysis."
 
       - name: Checkout repository (full history)
+        if: env.SONAR_TOKEN != ''
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Install Rust toolchain with llvm-tools-preview and clippy
+        if: env.SONAR_TOKEN != ''
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: llvm-tools-preview, clippy
 
       - name: Cache Cargo artifacts
+        if: env.SONAR_TOKEN != ''
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: sonar-coverage
 
       - name: Install cargo-llvm-cov
+        if: env.SONAR_TOKEN != ''
         uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2
         with:
           tool: cargo-llvm-cov
 
       - name: Generate LCOV coverage report
+        if: env.SONAR_TOKEN != ''
         run: |
           mkdir -p coverage
           cargo llvm-cov --all-targets --lcov --output-path coverage/lcov.info
 
       - name: SonarCloud Scan
+        if: env.SONAR_TOKEN != ''
         uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8.4.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

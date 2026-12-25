@@ -1,0 +1,104 @@
+name: Regression & Visual Parity
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hwp2x-regression-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+
+jobs:
+  tracked-corpus-regression:
+    name: Tracked Corpus Integrity & Release Regression Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: regression-corpus
+
+      - name: Verify Tracked Corpus SHA-256 Manifest
+        run: python3 scripts/hygiene_audit.py --verify-corpus
+
+      - name: Run Release Test Suite with Tracked Corpus Enforcement
+        env:
+          HWP2X_REQUIRE_CORPUS: "1"
+        run: cargo test --release --all-targets
+
+  visual-parity-and-determinism:
+    name: Tracked Corpus Visual Parity, Determinism & Benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: regression-visual
+
+      - name: Build release hwp2x CLI
+        run: cargo build --release --bin hwp2x
+
+      - name: Run Tracked Corpus Visual Parity & Fail-Closed Regression Suite
+        run: bash scripts/visual_diff_corpus.sh
+
+      - name: Benchmark Tracked multipage_report.hwp & Write Step Summary
+        run: |
+          mkdir -p target/visual-regression
+          ./target/release/hwp2x bench fixtures/samples/valid/multipage_report.hwp --iterations 10 > target/visual-regression/bench_multipage_report.json
+          cat target/visual-regression/bench_multipage_report.json
+
+          {
+            echo "## hwp2x Tracked Corpus Regression Benchmark (\`fixtures/samples/valid/multipage_report.hwp\`)"
+            echo ""
+            echo "- **Fixture size**: $(jq -r '.fileBytes' target/visual-regression/bench_multipage_report.json) bytes ($(jq -r '.pages' target/visual-regression/bench_multipage_report.json) pages, $(jq -r '.iterations' target/visual-regression/bench_multipage_report.json) iterations)"
+            echo ""
+            echo "| Stage | Metric | Value |"
+            echo "| --- | --- | ---: |"
+            echo "| Parse | Average | $(jq -r '.parse.avgMs' target/visual-regression/bench_multipage_report.json) ms ($(jq -r '.parse.avgUs' target/visual-regression/bench_multipage_report.json) µs) |"
+            echo "| Layout (Cold) | Average | $(jq -r '.layout.coldAvgMs' target/visual-regression/bench_multipage_report.json) ms |"
+            echo "| Layout (Cached) | Average | $(jq -r '.layout.cachedAvgMs' target/visual-regression/bench_multipage_report.json) ms ($(jq -r '.layout.speedup' target/visual-regression/bench_multipage_report.json)x speedup) |"
+            echo "| Query (Linear) | Average | $(jq -r '.query.linearAvgUs' target/visual-regression/bench_multipage_report.json) µs |"
+            echo "| Query (Indexed) | Average | $(jq -r '.query.indexedAvgUs' target/visual-regression/bench_multipage_report.json) µs ($(jq -r '.query.speedup' target/visual-regression/bench_multipage_report.json)x speedup) |"
+            echo "| Export SVG | Page 0 | $(jq -r '.export.svg.avgMs' target/visual-regression/bench_multipage_report.json) ms ($(jq -r '.export.svg.bytes' target/visual-regression/bench_multipage_report.json) B) |"
+            echo "| Export PNG (96 DPI) | Page 0 | $(jq -r '.export.png96dpi.avgMs' target/visual-regression/bench_multipage_report.json) ms ($(jq -r '.export.png96dpi.bytes' target/visual-regression/bench_multipage_report.json) B) |"
+            echo "| Export PDF | Full Doc | $(jq -r '.export.pdf.avgMs' target/visual-regression/bench_multipage_report.json) ms ($(jq -r '.export.pdf.bytes' target/visual-regression/bench_multipage_report.json) B) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Visual Regression Artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: hwp2x-visual-regression
+          path: target/visual-regression/
+          if-no-files-found: ignore
+          retention-days: 7

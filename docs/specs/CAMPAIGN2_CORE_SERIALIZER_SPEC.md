@@ -83,7 +83,7 @@ Browser DOM/WASM hosts and IME APIs operate in UTF-16 code units, Rust strings o
 
 #### C. Edge-Case Matrix for Cursor Navigation
 - **Empty paragraph**: Has exactly 1 caret stop at `offset = 0`, using paragraph's default `CharShape` height and alignment (`Left` → left margin + first-line indent; `Center` → horizontal center; `Right` → right edge).
-- **Paragraph containing only an inline Table or Picture**: Caret can sit immediately *before* (`offset = 0`) or *after* (`offset = 1`) the inline object; `Right` from `offset = 0` before an inline table either enters `(row=0, col=0, para=0, offset=0)` (Hancom table-entry behavior) or steps past it when `step_into_tables` is disabled.
+- **Paragraph containing only an inline Table or Picture**: Caret can sit immediately *before* (`offset = 0`) or *after* (`offset = 1`) the inline object; `Right` from `offset = 0` before an inline table either enters `(row=0, col=0, para=0, offset=0)` (HWP table-entry behavior) or steps past it when `step_into_tables` is disabled.
 - **Merged table cells**: Horizontal `Left`/`Right` and vertical `Up`/`Down` arrow stepping across a table MUST resolve logical grid coordinates through the cell ownership matrix so entering a `col_span > 1` or `row_span > 1` cell always targets its top-left anchor `(anchor_row, anchor_col)` and never visits covered shadow slots twice.
 - **ClickHere / Hyperlink fields**: Caret enters editable ClickHere text cleanly; cursor rect inside a field reports `active_field_id` so UI toolbars can highlight active field metadata.
 
@@ -114,7 +114,7 @@ Browser DOM/WASM hosts and IME APIs operate in UTF-16 code units, Rust strings o
    - **Trigger & Transition Rules**:
      - Dragging pointer out of one table cell into any sibling cell of the same table automatically transitions from intra-cell `TextSelection` to `CellRange` anchored at the origin cell.
      - Dragging back into the origin cell transitions smoothly back to intra-cell `TextSelection`.
-     - `Shift+Click` on another cell in the same table or `F5` (Hancom `TableCellBlock`) + `Shift+Arrow` extends `CellRange` via the fixed-point closure algorithm.
+     - `Shift+Click` on another cell in the same table or `F5` (`TableCellBlock` mode) + `Shift+Arrow` extends `CellRange` via the fixed-point closure algorithm.
      - `F5` twice selects the current cell; `F5` three times selects the entire table (`(0, 0)` to `(rows-1, cols-1)`).
      - Typing while a `CellRange` is active clears all covered cells (or replaces the anchor cell per option) and collapses to an editable caret inside `(min_row, min_col)`.
 3. **Object Selection (`ObjectSelection`)**:
@@ -190,7 +190,7 @@ Given an active `TextSelection` or `CellRange`:
 4. **RTF (`text/rtf`)**:
    - Emits valid RTF 1.9 (`{\rtf1\ansi\ansicpg949\uc1 ...}`) with `\fonttbl`, `\colortbl`, Unicode escapes `\uN?` for Hangul/CJK (signed 16-bit code units), `\b`, `\i`, `\ul`, `\strike`, `\fsN` (half-points), `\ql/\qc/\qr/\qj`, `\trowd...\cellx...\intbl...\cell\row` for tables, and `\par` paragraph breaks.
 5. **Plain Text (`text/plain`)**:
-   - Paragraphs separated by `\n`, table cells separated by `\t` and rows by `\n` (Excel/Google Sheets compatible TSV!).
+   - Paragraphs separated by `\n`, table cells separated by `\t` and rows by `\n` (spreadsheet-compatible TSV).
 
 #### B. Paste Deserialization & Foreign Resource Remapping (5 Formats → IR)
 1. **Internal HWPX / Foreign Document Paste (`merge_foreign_doc_info`)**:
@@ -201,7 +201,7 @@ Given an active `TextSelection` or `CellRange`:
 2. **HTML5 Paste**:
    - Sanitizes input (strips `<script>`, `<style>` exploits, event handlers, `javascript:` URLs).
    - Parses block & inline tags (`p`, `div`, `h1..h6`, `br`, `b`/`strong`, `i`/`em`, `u`, `s`/`del`, `sup`, `sub`, `span` CSS colors/sizes/fonts, `a`, `ul`/`ol`/`li` nested lists, `table`/`thead`/`tbody`/`tr`/`th`/`td` with `colspan`/`rowspan` and inline CSS borders/backgrounds, `img` data URIs, `data-hwp-eq` equations).
-   - Automatically handles HTML pasted from MS Word, Google Docs, Hangul Office, Excel, and web browsers (including `mso-*` style hints and `StartFragment`/`EndFragment` slicing).
+   - Automatically handles HTML pasted from word processors, spreadsheets, and web browsers (including `mso-*` style hints and `StartFragment`/`EndFragment` slicing).
 3. **RTF Paste**:
    - Parses RTF groups, `\fonttbl`, `\colortbl`, `\ucN` skip counts, `\uN` Unicode escapes, `\'hh` CP949/Windows-1252 hex bytes, bold/italic/underline/color/size/alignment, and basic `\trowd` table rows into canonical IR runs/tables.
 4. **GFM Markdown Paste**:
@@ -216,7 +216,7 @@ Given an active `TextSelection` or `CellRange`:
 
 ### 1.6 Smart Structural Editing Semantics (`editor/smart_edit.rs`)
 
-Every structural keystroke executes as a single atomic `DocumentCore` transaction with exact Hancom Office / modern word-processor ergonomics:
+Every structural keystroke executes as a single atomic `DocumentCore` transaction with standard HWP / modern word-processor ergonomics:
 
 | Key / Action | Context | Required Exact Behavior & Edge Cases |
 | :--- | :--- | :--- |
@@ -235,7 +235,7 @@ Every structural keystroke executes as a single atomic `DocumentCore` transactio
 | **`Tab`** | **Offset == 0 of a List item** | Increases list nesting `heading_level` (`0..9` clamped) instead of inserting a literal `\t` character. |
 | **`Shift+Tab`** | **Offset == 0 of a List item** | Decreases list nesting `heading_level` (down to `0`; at `0` optionally exits list). |
 | **`Tab`** | **Inside a Table Cell** | Moves caret to the next cell in visual reading order (left-to-right, top-to-bottom, skipping covered shadow slots of merged cells) and selects its content (or places caret at start). **Bottom-Right Cell Edge Case**: Pressing `Tab` inside the last logical cell of the last row **automatically appends a new row** cloned from the last row's column structure, `BorderFill`, cell margins, alignment, and default `CharShape` (splitting any `row_span` cleanly by giving the new row `row_span = 1` per column), recalculates any affected `BELOW`/`ABOVE` table formulas, and moves the caret into `(new_last_row, col = 0)`! |
-| **`Shift+Tab`** | **Inside a Table Cell** | Moves caret to the previous cell in reading order (stays at `(0, 0)` if already in the first cell). To insert a literal tab inside a table cell, provide explicit `InsertTabInCell` (`Ctrl+Tab` in Hancom Office). |
+| **`Shift+Tab`** | **Inside a Table Cell** | Moves caret to the previous cell in reading order (stays at `(0, 0)` if already in the first cell). To insert a literal tab inside a table cell, provide explicit `InsertTabInCell` (`Ctrl+Tab` in HWP word processors). |
 
 ---
 
@@ -272,7 +272,7 @@ Aligned with the Paint IR `TileGrid` contract (256×256 CSS px tiles at active z
 1. **Live TOC (`query_live_toc() -> Vec<TocEntry>`)**:
    - Extracts all paragraphs with `ParaShape.heading_kind == Outline` (levels `0..=8`), heading styles (`개요 1..9` / `Heading 1..9`), or explicit `TitleMark` (`Mtit`), resolves each entry's live 1-based page number from `LayoutCache` (plus `EditorPosition` anchor and rendered outline prefix e.g. `"1.2.1"`), and caches by `revision`.
 2. **Real-Time Document Statistics (`query_document_stats() -> DocumentStats`)**:
-   - Returns: `page_count`, `section_count`, `paragraph_count`, `non_empty_paragraph_count`, `table_count`, `table_cell_count`, `picture_count`, `equation_count`, `footnote_count`, `endnote_count`, `char_count_with_spaces`, `char_count_without_spaces`, `hangul_syllable_count`, `hanja_count`, `latin_word_count`, `eojeol_count` (Korean whitespace-delimited words, matching Hancom Office's `문서 통계 -> 어절` count!), `utf16_code_unit_count`, `line_count` (from layout), and `manuscript_pages_200` (`원고지 200자` equivalent = `ceil(char_count_with_spaces / 200)` — a core Korean publishing/gov metric!).
+   - Returns: `page_count`, `section_count`, `paragraph_count`, `non_empty_paragraph_count`, `table_count`, `table_cell_count`, `picture_count`, `equation_count`, `footnote_count`, `endnote_count`, `char_count_with_spaces`, `char_count_without_spaces`, `hangul_syllable_count`, `hanja_count`, `latin_word_count`, `eojeol_count` (Korean whitespace-delimited words, matching the standard `문서 통계 -> 어절` count), `utf16_code_unit_count`, `line_count` (from layout), and `manuscript_pages_200` (`원고지 200자` equivalent = `ceil(char_count_with_spaces / 200)` — a core Korean publishing/gov metric).
 
 ---
 
@@ -474,7 +474,7 @@ Organized under `src/dx/`:
 
 ### 3.2 Production Template Engine (`dx/template.rs`)
 
-Designed for Korean government forms, invoices, contracts, and enterprise report generation directly inside real `.hwp` / `.hwpx` templates authored in Hancom Office — preserving 100% of original fonts, styles, borders, headers/footers, and seals!
+Designed for Korean government forms, invoices, contracts, and enterprise report generation directly inside real `.hwp` / `.hwpx` templates authored in external word processors — preserving 100% of original fonts, styles, borders, headers/footers, and seals.
 
 #### A. Template Data Model (`TemplateContext` & `TemplateValue`)
 `TemplateValue` supports JSON-compatible rich values:
@@ -482,7 +482,7 @@ Designed for Korean government forms, invoices, contracts, and enterprise report
 - Seamless `From<serde_json::Value>` conversion so CLI/WASM/MCP callers pass standard JSON payloads.
 
 #### B. Template Syntax & Cross-Run Token Reassembly (Critical Real-World Edge Case!)
-**The Split-Run Problem**: When a human types `{{customer.name}}` in Hancom Office, spellcheck/IME/formatting frequently splits the placeholder across multiple `Run`s inside one `Paragraph` (e.g., Run 0: `"{{"`, Run 1: `"customer"`, Run 2: `".name}}"`).
+**The Split-Run Problem**: When an author types `{{customer.name}}` in a word processor, spellcheck/IME/formatting frequently splits the placeholder across multiple `Run`s inside one `Paragraph` (e.g., Run 0: `"{{"`, Run 1: `"customer"`, Run 2: `".name}}"`).
 - **Mandatory Pre-Pass (Run Coalescing / Span Projection)**: The template scanner MUST scan across the concatenated logical paragraph text while tracking the exact `(run_idx, byte_offset)` origin of every character. When replacing `{{expr}}`, the substituted value inherits the `CharShape` of the **first** character of the placeholder token (preserving bold/color/font applied to `{{var}}` in the template!), cleanly trimming spanned runs without corrupting surrounding runs or adjacent inline controls!
 
 #### C. Complete Directive Catalog
@@ -566,7 +566,7 @@ Replaces opaque error strings with a unified, compiler-grade diagnostic engine m
 
 ## 4. Lossless Surgical In-Place Patching Serializers (`src/serializer/patch/`) & Full Encoder Parity
 
-The defining requirement for enterprise Korean document automation (government forms, legal filings, corporate templates) is **surgical non-destructive saving**: changing one cell or filling 5 template fields inside a complex 50-page `.hwpx` or `.hwp` document MUST NOT rewrite untouched sections, strip proprietary Hancom `ho:*` extensions, break OLE containers, alter untouched `BinData` streams, or disturb layout caches on untouched pages.
+The defining requirement for enterprise Korean document automation (government forms, legal filings, corporate templates) is **surgical non-destructive saving**: changing one cell or filling 5 template fields inside a complex 50-page `.hwpx` or `.hwp` document MUST NOT rewrite untouched sections, strip vendor `ho:*` extensions, break OLE containers, alter untouched `BinData` streams, or disturb layout caches on untouched pages.
 
 Organized under `src/serializer/patch/`:
 - `patch/mod.rs`: Unified `PatchOptions`, `PatchReport`, `PatchStrategy` (`SurgicalOnly`, `SurgicalWithFallback`, `FullRewrite`), `ContentLossReport`, and `PackageCheckReport`.
@@ -586,7 +586,7 @@ Accepts `(original_hwpx_bytes: &[u8], doc: &DocumentLossless, dirty_tracker: &Mu
      - `mimetype` (guaranteed first, `Stored`).
      - `version.xml` (unless version changed).
      - `META-INF/container.xml`, `META-INF/container.rdf`, `META-INF/manifest.xml` (unless encrypted or manifest entries added/removed).
-     - `Scripts/*`, `DocOptions/*`, `Preview/PrvImage.*`, `settings.xml` (unless caret updated), custom Hancom/third-party entries.
+     - `Scripts/*`, `DocOptions/*`, `Preview/PrvImage.*`, `settings.xml` (unless caret updated), custom vendor/third-party entries.
      - Every untouched `BinData/*` asset.
      - Every untouched `Chart/chart*.xml` (unless chart data was mutated).
      - Every untouched `Contents/masterpage*.xml`.
@@ -595,7 +595,7 @@ Accepts `(original_hwpx_bytes: &[u8], doc: &DocumentLossless, dirty_tracker: &Mu
    - **`SurgicalXmlPatch`**: Entries with localized edits where XML structure outside the mutated nodes MUST remain verbatim:
      - **Mutated `Contents/sectionK.xml`**:
        - Parses original `sectionK.xml` with a span-recording XML token scanner that preserves the exact byte ranges of root `<hs:sec ...>` namespace declarations (including `xmlns:ho`, `xmlns:hc`, `xmlns:hh`, `xmlns:hp`, `xmlns:hp10`, `xmlns:hs`, `xmlns:hwpunitchar`, and any unknown `xmlns:*`!), XML comments, processing instructions, and every top-level `<hp:p>` element.
-       - **Untouched paragraphs** (matched by paragraph seal / unchanged index & content digest): splice their **exact original raw XML byte slice** verbatim — preserving every `ho:*` Hancom extension element, unknown attribute, `<hp:linesegarray>` cache, and original attribute ordering!
+       - **Untouched paragraphs** (matched by paragraph seal / unchanged index & content digest): splice their **exact original raw XML byte slice** verbatim — preserving every `ho:*` extension element, unknown attribute, `<hp:linesegarray>` cache, and original attribute ordering.
        - **Modified / inserted paragraphs**: serialize only the mutated `<hp:p>` (or mutated `<hp:tc>` cell subtree inside an existing `<hp:tbl>`, preserving untouched sibling cells and `<hp:tbl>` proprietary attributes verbatim!) and splice into the output buffer.
        - **Deleted paragraphs**: omit their byte range.
      - **Mutated `Contents/header.xml`**:
@@ -611,7 +611,7 @@ Accepts `(original_hwpx_bytes: &[u8], doc: &DocumentLossless, dirty_tracker: &Mu
 #### B. HWPX Encryption Write Support (ODF 1.2 `META-INF/manifest.xml`)
 When `HwpxSerializeOptions.password` is provided:
 - Generate per-entry random 16-byte IV and 16-byte salt (or deterministic seeded CSPRNG in test mode).
-- Derive 128-bit or 256-bit key via PBKDF2-HMAC-SHA256 (default `iteration-count="100000"`, `key-size="32"` for AES-256-CBC, or Hancom-compatible SHA-1/AES-256-CBC mode selectable via option).
+- Derive 128-bit or 256-bit key via PBKDF2-HMAC-SHA256 (default `iteration-count="100000"`, `key-size="32"` for AES-256-CBC, or OWPML-compatible SHA-1/AES-256-CBC mode selectable via option).
 - Deflate-compress each target XML/BinData payload, encrypt with AES-CBC + PKCS#7 padding, store the encrypted ciphertext with `CompressionMethod::Stored` in the ZIP, compute `checksum` (SHA-256 of first 1024 uncompressed bytes), and emit compliant `META-INF/manifest.xml` with `<manifest:encryption-data>` entries (leaving `mimetype`, `version.xml`, `META-INF/container.xml`, and `META-INF/manifest.xml` unencrypted per ODF 1.2 / KS X 6101).
 
 #### C. Post-Write Package Integrity Verifier (`PackageCheckReport`)
@@ -653,7 +653,7 @@ When modifying an existing raw `DocInfo` stream in-place:
    - Splices the newly framed record at that exact byte offset.
    - Updates the corresponding 32-bit LE count field inside `HWPTAG_ID_MAPPINGS` (`0x11`) at its exact slot offset (`0=bin_data, 1..7=7 script fonts, 8=border_fill, 9=char_shape, 10=tab_def, 11=numbering, 12=bullet, 13=para_shape, 14=style, 15=memo_shape, 16=track_change_author, 17=track_change`) — extending `ID_MAPPINGS` from 15→16→18 `i32` entries cleanly if inserting a `MemoShape` or `TrackChange` into an older v5.0.1 document!
 3. **`surgical_insert_font_all_langs(raw_stream, face_name_record)`**:
-   - Inserts the `FACE_NAME` (`0x13`) record at the tail of ALL 7 script font buckets (`Hangul..User`) and increments all 7 font counts in `ID_MAPPINGS` so Hancom's 7-bucket font-ID invariant stays consistent.
+   - Inserts the `FACE_NAME` (`0x13`) record at the tail of ALL 7 script font buckets (`Hangul..User`) and increments all 7 font counts in `ID_MAPPINGS` so the HWP 5.0 7-bucket font-ID invariant stays consistent.
 4. **`surgical_update_section_count` & `surgical_update_caret`**:
    - Patches `section_count: u16` (bytes `0..2`) and `(caret_list_id, caret_para_id, caret_char_pos)` (bytes `14..26`) directly inside `HWPTAG_DOCUMENT_PROPERTIES` (`0x10`) without disturbing any other record in `DocInfo`.
 
@@ -666,7 +666,7 @@ A `BodyText/SectionK` stream is a sequence of top-level (`level == 0`) `PARA_HEA
        - Copy raw bytes `[byte_start..byte_end]` verbatim!
        - **Critical MSB Fixup**: Check only bit 31 (`0x8000_0000`) of the `char_count: u32` field (bytes `4..8` of the `PARA_HEADER` record, or `8..12` if extended header) — set it if and only if this paragraph is now the **last** paragraph in the section; clear it otherwise! This takes 4 bytes of patch without decoding a single child table, shape, or unknown record inside that paragraph!
      - If `p_idx` is mutated or newly inserted:
-       - Re-encode that paragraph cleanly via `section::encode_paragraph` with freshly computed `control_mask`, `char_count` MSB, `PARA_TEXT` omission rule, and invalidated/recomputed `PARA_LINE_SEG` (NEVER reuse stale `PARA_LINE_SEG` offsets on an edited paragraph, because Hancom Office crashes or clips text when `PARA_LINE_SEG.text_start_pos` exceeds the new `PARA_TEXT` length!).
+       - Re-encode that paragraph cleanly via `section::encode_paragraph` with freshly computed `control_mask`, `char_count` MSB, `PARA_TEXT` omission rule, and invalidated/recomputed `PARA_LINE_SEG` (NEVER reuse stale `PARA_LINE_SEG` offsets on an edited paragraph, because reference viewers crash or clip text when `PARA_LINE_SEG.text_start_pos` exceeds the new `PARA_TEXT` length).
    - Preserve untouched trailing `MasterPage` / `Memo` tail lists verbatim (patching only `master_page_count` if master pages were added/removed).
 
 #### D. Password-Encrypted HWP 5.0 Write Path (`EncryptVersion = 4`)
@@ -695,7 +695,7 @@ Audit of every `model::` type in `src/model/` against all four native serializer
 | **`ForbiddenChar` & `MemoShape`** | Emit `0x5C` (`MEMO_SHAPE`) and `0x5E` (`FORBIDDEN_CHAR`) in `DocInfo` + `ID_MAPPINGS[15]`. | **MUST ADD**: Emit `<hh:memoProperties>` and `<hh:forbiddenWordList>` in `header.xml`. | Emit `<FORBIDDENWORDLIST>` in `<HEAD>`. | Log loss in `ContentLossReport`. |
 | **`DrawingGeometry`: `ConnectLineShape`, `TextArtShape`, `ContainerShape` (nested groups)** | Emit `$col` (`ConnectLine` with `link_type`, subject IDs/indices, control points), `$tat` (`0x5A` full TextArt geometry/outline/shadow), recursive `$con` (`0x56`) child `SHAPE_COMPONENT` trees at `level + 1` with `group_level` incremented. | **MUST COMPLETE**: Emit `<hp:connectLine>` (`<hp:startPt>`, `<hp:endPt>`, `<hp:controlPoints>`), `<hp:textart>` (`<hp:textartPr>`, `<hp:outline>`), and recursive `<hp:container>` with `<hp:renderingInfo>` affine matrices. | **MUST ADD**: Emit `<LINE>`, `<RECTANGLE>`, `<ELLIPSE>`, `<ARC>`, `<POLYGON>`, `<CURVE>`, `<CONNECTLINE>`, `<CONTAINER>`, `<TEXTART>` inside `<BODY>` `<P><TEXT>`. | Record shapes in `ContentLossReport` (or emit Drawing Box special code `11` for basic pictures/rectangles). |
 | **`PictureEffects` (Shadow, Glow, SoftEdge, Reflection) & `CropInfo`** | Emit full `SHAPE_COMPONENT_PICTURE` (`0x55`) trailing effects block (flags + shadow/glow/soft-edge/reflection records) alongside `CropInfo` and `border_opacity`. | **MUST COMPLETE**: Emit `<hp:effects>` (`<hp:shadow>`, `<hp:glow>`, `<hp:softEdge>`, `<hp:reflection>`) and `<hp:imgClip>`/`<hp:imgRect>`/`<hp:imgDim>` inside `<hp:pic>`. | Emit `<PICTURE>` with `<IMGCLIP>`, `<IMGEFFECT>`, `<IMAGE>` attributes. | **MUST ADD**: Emit HWP 3.x Picture special code `11` + picture header + EOF binary data block for embedded images! |
-| **`OleObject` (Nested CFB + 16-byte Root CLSID)** | **MUST PRESERVE**: Write `SHAPE_COMPONENT_OLE` (`0x54`) + write nested CFB in `/BinData/BINxxxx.ole` preserving the exact 16-byte Root Entry CLSID at directory offset `+80` so Hancom recognizes embedded Equation/Excel/Chart OLE objects! | **MUST ADD**: Emit `<hp:ole>` with `objectType`, `binaryItemIDRef`, `hasMoniker`, `drawAspect`, `eqBaseLine`, `extent`, and `<hp:lineShape>`. | Emit `<OLE>` referencing `<BINDATA>`. | Emit OLE/Picture block or record in `ContentLossReport`. |
+| **`OleObject` (Nested CFB + 16-byte Root CLSID)** | **MUST PRESERVE**: Write `SHAPE_COMPONENT_OLE` (`0x54`) + write nested CFB in `/BinData/BINxxxx.ole` preserving the exact 16-byte Root Entry CLSID at directory offset `+80` so reference viewers recognize embedded Equation/Spreadsheet/Chart OLE objects. | **MUST ADD**: Emit `<hp:ole>` with `objectType`, `binaryItemIDRef`, `hasMoniker`, `drawAspect`, `eqBaseLine`, `extent`, and `<hp:lineShape>`. | Emit `<OLE>` referencing `<BINDATA>`. | Emit OLE/Picture block or record in `ContentLossReport`. |
 | **`Chart` (`RichChartObject` / OOXML Chart)** | Emit `$ole` / `CHART_DATA` (`0x5F`) linked to BinData/OLE payload + fallback EMF/PNG preview if present. | Emit `<hp:chart chartIDRef="Chart/chartN.xml"/>` + register in `content.hpf` + write/surgically-patch `Chart/chartN.xml`. | **MUST ADD**: Emit `<CHART>` or fallback preview `<PICTURE>` + log loss if chart XML unsupported in HML 2.x. | Record in `ContentLossReport` (or emit rendered preview image). |
 | **`FormObject` & `VideoObject`** | Emit `CTRL_HEADER("form")` + `FORM_OBJECT` (`0x5B`) with full properties/XML; `CTRL_HEADER("vid ")` + `VIDEO_DATA` (`0x62`). | Emit `<hp:btn>`, `<hp:checkBtn>`, `<hp:radioBtn>`, `<hp:comboBox>`, `<hp:edit>`, `<hp:scrollBar>`, and `<hp:video>` with full attributes. | **MUST ADD**: Emit `<FORMOBJECT>` (button/checkbox/radio/combo/edit) in `<BODY>`. | Log loss in `ContentLossReport`. |
 | **Rich `HeaderFooter`, `MasterPage`, `LineNumberShape`, `ColumnDef`, `PageNumPos`, `PageNumCtrl`, `PageHiding`, `AutoNum`, `NewNum`, `Memo`** | Emit all section/page controls (`head`/`foot`, tail `MasterPage` with `master_page_count` & `OptionalPage`/`LastPage`, `0x59` `LINE_NUMBER_SHAPE`, `cold` with proportional weights summing to `32768`, `pgnp`/`pgct`/`pghd`/`atno`/`nwno`, `%%me` + `MEMO_LIST` `0x5D` tail). | Emit `<hp:header>`/`<hp:footer>`, `Contents/masterpage*.xml` with `applyPageType`/`pageDuplicate`/`pageFront`/`replaceBase`, `<hp:lineNumberShape>`, `<hp:colPr>`, `<hp:pageNum>`, `<hp:pageNumCtrl>`, `<hp:pageHiding>`, `<hp:autoNum>`, `<hp:newNum>`, `<hp:fieldBegin type="MEMO">` + `<hp:memo>`. | **MUST ADD**: Emit `<HEADER>`/`<FOOTER>`, `<MASTERPAGE>`, `<COLDEF>`, `<AUTONUM>`, `<NEWNUM>`, `<PAGENUMCTRL>`, `<PAGEHIDING>`, `<MEMO>`, `<LINENUMBERSHAPE>`, and `<TAIL><SCRIPTCODE>`! | **MUST ADD**: Emit HWP 3.x special codes `15` (`ColumnDef`), `16` (`HeaderFooter`), `18` (`AutoNum`), `19` (`NewNum`), `20` (`PageNumPos`), `21` (`PageHiding`), `22` (`MailMerge`/Field), `23` (`Bookmark`), `24` (`Dutmal`/Ruby), `25` (`CharOverlap`), `28` (`Equation` box with native script) — plus full KSSM/Johab Hangul + Hanja (`0x4000..0x7FFF`) `unicode_to_hnchar` encoding! |
@@ -740,7 +740,7 @@ Implementers of Waves 12+ MUST validate every Campaign 2 subsystem against the f
    - Template Engine: split-run `{{var}}` across 3 `Run`s preserves first-run `CharShape`; nested `{{#if}}` + `{{#each}}` dynamic table row cloning expands 1 prototype row into 50 styled rows, shifts below-table formulas, recalculates `=SUM(ABOVE)` accurately, replaces `{{image:logo}}` with `Contain` aspect ratio, and reports missing variables with `HWP2X-E401` + `did_you_mean`.
    - Diagnostics: bilingual `EN`/`KO` rendering, `NO_COLOR` ANSI stripping, valid JSON schema, and Damerau-Levenshtein suggestions across typoed fields/actions/functions/filters.
 4. **Surgical Patcher & Full Encoder Parity Tests**:
-   - **HWPX Surgical Bit-Identity Gate**: Patch 1 paragraph inside a real Hancom `.hwpx` containing `ho:*` extensions, unknown namespaces, `Chart/chart1.xml`, `BinData/*`, and 3 sections → verify untouched sections, `header.xml`, `BinData/*`, and `Chart/chart1.xml` are **bit-for-bit identical** (identical SHA-256 and raw ZIP compressed stream), `PackageCheckReport` has 0 errors, and re-parsing yields the exact edited text!
-   - **HWP 5.0 Surgical Bit-Identity Gate**: Patch 1 paragraph inside a multi-section `.hwp` with `DocOptions/_LinkDoc`, `Scripts/*`, OLE `BinData` (with Root CLSID), and `DocInfo`/`Section` seals → verify untouched sections, `DocInfo` (when styles unchanged), OLE CLSIDs, and auxiliary CFB streams are preserved verbatim, `surgical_insert_record` updates `ID_MAPPINGS` accurately, and Hancom-compatible re-parse passes with zero anomalies!
+   - **HWPX Surgical Bit-Identity Gate**: Patch 1 paragraph inside an `.hwpx` package containing `ho:*` extensions, unknown namespaces, `Chart/chart1.xml`, `BinData/*`, and 3 sections → verify untouched sections, `header.xml`, `BinData/*`, and `Chart/chart1.xml` are **bit-for-bit identical** (identical SHA-256 and raw ZIP compressed stream), `PackageCheckReport` has 0 errors, and re-parsing yields the exact edited text.
+   - **HWP 5.0 Surgical Bit-Identity Gate**: Patch 1 paragraph inside a multi-section `.hwp` with `DocOptions/_LinkDoc`, `Scripts/*`, OLE `BinData` (with Root CLSID), and `DocInfo`/`Section` seals → verify untouched sections, `DocInfo` (when styles unchanged), OLE CLSIDs, and auxiliary CFB streams are preserved verbatim, `surgical_insert_record` updates `ID_MAPPINGS` accurately, and HWP 5.0 re-parse passes with zero anomalies.
    - **Encryption & Multi-Format Parity Gate**: Round-trip password-encrypted HWP 5.0 (`EncryptVersion=4`) and HWPX (ODF 1.2) save → reopen with correct password succeeds & wrong password returns `HWP2X-E006`; verify every newly completed encoder across HWP5, HWPX, HML 2.x, and HWP 3.x (including HWP 3.x multi-run `CharShape`, pictures, special codes `15..28`, and Hanja).
-   - **Zero Regression Gate**: All existing 441+ unit/integration tests, 20/20 Hancom PDF oracle pages, 40/40 HWP5↔HWPX pairs, and 209/209 unencrypted corpus files remain 100% green.
+   - **Zero Regression Gate**: All unit/integration tests, tracked sample corpus manifest verification (`fixtures/samples/MANIFEST.sha256.tsv`), tracked HWP5↔HWPX visual parity pairs (`<= 2.0%`), PDF round-trip parity (`<= 2.0%`), and fail-closed malformed fixtures remain 100% green.

@@ -26,7 +26,7 @@ Every parser entry point accepts raw bytes plus an optional `LoadOptions` contex
 To guarantee non-destructive editing and format round-trips:
 - **Untouched-Stream Sealing**: Both `DocInfo` and each `Section` retain optional raw byte streams plus cryptographic digests (`model_digest`, `raw_digest`) and per-table record seals. If a document or section has not been semantically mutated, serializers may emit sealed unmodified records/streams verbatim while re-encoding only mutated records.
 - **Unknown-Payload Retention**: Every major IR container (`Document`, `DocInfo`, `Section`, `SectionDef`, `Paragraph`, `Table`, `Cell`, `ShapeObject`, `Field`, `Control`) carries explicit extension slots for unrecognized records, trailing bytes, extra CFB streams, extra HWPX ZIP entries, and unrecognized XML elements/attributes.
-- **Provenance Tracking (`SourceProvenance`)**: Records original format (`Hwp5`, `Hwpx`, `Hwp3`, `Hml`, `Pdf`), container lineage (e.g., HWP3 converted to HWP5, or HWP5 converted to HWPX), originating Hancom major version, and layout compatibility flags so downstream layout/serializers preserve format-specific quirks without polluting canonical IR fields.
+- **Provenance Tracking (`SourceProvenance`)**: Records original format (`Hwp5`, `Hwpx`, `Hwp3`, `Hml`, `Pdf`), container lineage (e.g., HWP3 converted to HWP5, or HWP5 converted to HWPX), originating HWP major version, and layout compatibility flags so downstream layout/serializers preserve format-specific quirks without polluting canonical IR fields.
 
 ---
 
@@ -113,7 +113,7 @@ HWP 5.0 uses Microsoft Compound File Binary (CFB v3, 512-byte sectors, 64-byte m
 | `PrvText` | Uncompressed UTF-16LE | Plain-text preview (~1024 chars). |
 | `PrvImage` | Uncompressed binary | Thumbnail preview; detect magic bytes (`PNG`, `BMP`, `GIF`). |
 | `\x05HwpSummaryInformation` | OLE PropertySet stream | Title, subject, author, keywords, comments, timestamps. |
-| `DocOptions/_LinkDoc` | Uncompressed binary | Hancom link metadata contract stream (emit default valid stub when converting from HWPX/HML). |
+| `DocOptions/_LinkDoc` | Uncompressed binary | HWP link metadata contract stream (emit default valid stub when converting from HWPX/HML). |
 | `Scripts/DefaultJScript`, `Scripts/JScriptVersion` | UTF-16LE / version header | Non-executable script contract streams; preserve verbatim on round-trip, emit clean stub on HWPX→HWP5 export. |
 | Other streams | Raw bytes | Preserved verbatim in `Document.extra_streams`. |
 
@@ -239,7 +239,7 @@ On the HWP5 wire, `CtrlID` bytes are stored in little-endian `u32` order (ASCII 
 3. Recompute `PARA_HEADER.control_mask` as the bitwise OR of `1 << code` for every control code emitted in `PARA_TEXT` (including `TAB` bit 9, `LINE_BREAK` bit 10, `FIELD_END` bit 4).
 4. Write `CommonObjAttr` size basis `(4 << 15) | (2 << 18)` for absolute dimensions, emit the 4-byte `prevent_page_break` after `instance_id`, and map wrap modes via `0=Square, 1=TopAndBottom, 2=BehindText, 3=InFrontOfText`.
 5. Emit the undocumented 2-byte `0x0000` after `EQEDIT.baseline`, 28-byte `FOOTNOTE_SHAPE`, per-fill alpha bytes in `BORDER_FILL`/`SHAPE_COMPONENT`, 16-byte `shadow_info`, 4-byte `memo_index` on field headers, and single trailing space on ClickHere `wstring` tokens.
-6. Emit valid `HwpSummaryInformation`, `DocOptions/_LinkDoc`, and `Scripts/*` contract streams when converting from HWPX/HML/PDF so Hancom Office opens outputs without warnings.
+6. Emit valid `HwpSummaryInformation`, `DocOptions/_LinkDoc`, and `Scripts/*` contract streams when converting from HWPX/HML/PDF so reference viewers open outputs without warnings.
 
 ---
 
@@ -257,9 +257,9 @@ HWPX is an OCF/ZIP container (`mimetype` must be the **first** ZIP entry, stored
 - `settings.xml`: Caret position & application settings (`ha:HWPApplicationSetting`).
 - `BinData/*`, `Chart/chart*.xml`, `Preview/PrvText.txt`, `Preview/PrvImage.png|bmp|gif`, `Scripts/*`.
 
-Standard namespaces: `hh` (head), `hs` (section), `hp` (paragraph), `hc` (core), `ha` (app), `hv` (version), `opf` (OPF), `ocf` (OCF), `c` (OOXML DrawingML chart). Parsers must match by local name (tolerant of prefix variations) while serializers emit canonical Hancom prefixes.
+Standard namespaces: `hh` (head), `hs` (section), `hp` (paragraph), `hc` (core), `ha` (app), `hv` (version), `opf` (OPF), `ocf` (OCF), `c` (OOXML DrawingML chart). Parsers must match by local name (tolerant of prefix variations) while serializers emit canonical OWPML prefixes.
 
-### 4.2 ODF 1.2 + Hancom AES-CBC Encryption (`META-INF/manifest.xml`)
+### 4.2 ODF 1.2 + HWPX AES-CBC Encryption (`META-INF/manifest.xml`)
 - For each encrypted `<file-entry full-path="..." size="...">`: parse `<encryption-data checksum-type="..." checksum="...">`, `<algorithm algorithm-name="..." initialisation-vector="...">` (AES-128-CBC or AES-256-CBC), `<key-derivation key-derivation-name="PBKDF2" key-size="..." iteration-count="..." salt="..." key-derivation-digest="...">` (SHA-1 or SHA-256), and `<start-key-generation start-key-generation-name="..." key-size="...">`.
 - Derive start key = `Hash(password_utf8)` (per `start-key-generation`), then `PBKDF2(start_key, salt, iterations, key_size)`.
 - Decrypt entry bytes with AES-CBC (PKCS#7 or zero padding per algorithm URI), raw-deflate decompress, and verify SHA-1/SHA-256 checksum over the first 1024 bytes (or full stream per checksum URI).
@@ -278,7 +278,7 @@ Standard namespaces: `hh` (head), `hs` (section), `hp` (paragraph), `hc` (core),
 - **Omitted Defaults**: `<hh:ratio>` and `<hh:relSz>` default to `100`; `<hh:hatchStyle>` omitted = `-1` (None); `<hp:equation>` defaults to `version="Equation Version 60"`, `baseLine="85"`, `font="HYhwpEQ"`.
 - **Line/Strikeout/Number Literals**: Accept both `SLIM_THICK`/`THIN_THICK`, `DOUBLEWAVE`/`DOUBLE_WAVE`, `CIRCLE_DIGIT`/`CIRCLED_DIGIT`; treat `strikeout shape="3D"` or `"NONE"` as inactive.
 - **Fields**: Correlate `<hp:fieldBegin id>` with `<hp:fieldEnd beginIDRef>` (never `fieldid`); support both `Clickhere:set:...` and plain `;`-delimited ClickHere strings; honor `dirty="0"` placeholder suppression in print profile.
-- **Switch/Fallback Preservation**: Within `<hp:switch>`, parse `<hp:case>` (modern Hancom 2018+ features such as `HWPUNIT` margins or OOXML charts) while preserving `<hp:default>` fallback metadata if needed.
+- **Switch/Fallback Preservation**: Within `<hp:switch>`, parse `<hp:case>` (modern HWPX features such as `HWPUNIT` margins or OOXML charts) while preserving `<hp:default>` fallback metadata if needed.
 - **Lossless Round-Trip**: Retain unknown XML attributes/elements, `hwpx_aux_entries`, `Chart/*.xml`, `settings.xml`, and `Preview/*`; validate OPF manifest/spine consistency before closing the ZIP archive.
 
 ---
@@ -300,7 +300,7 @@ Standard namespaces: `hh` (head), `hs` (section), `hp` (paragraph), `hc` (core),
   - `0x0000..0x001F`: Special control codes (see below).
   - `0x0020..0x007E`: ASCII.
   - `0x8000..0xFFFF`: 15-bit Johab Hangul `(cho: 5b, jung: 5b, jong: 5b)` — decode modern syllables into Unicode `U+AC00..U+D7A3`, and Old Hangul / Araea combinations into Unicode Jamo sequences (`U+1100..U+11FF`, `U+A960..U+A97F`, `U+D7B0..U+D7FF`).
-  - `0x2000..0x3FFF`: HWP3 extended symbols, box drawing, circled chars, Greek/Cyrillic, and Hancom PUA mappings.
+  - `0x2000..0x3FFF`: HWP3 extended symbols, box drawing, circled chars, Greek/Cyrillic, and legacy HWP PUA mappings.
   - `0x4000..0x7FFF`: KSC 5601 Hanja and special symbols.
 - **HWP 3.x Special Control Codes (`0..31`)**:
   - `5`: Field code (date, formula, click-here, mail-merge, summary).
@@ -360,7 +360,7 @@ Filters may be chained as a single name or an ordered array with matching `/Deco
 - Support `Type0` (composite `/DescendantFonts` `CIDFontType0`/`CIDFontType2`), `TrueType`, `Type1`, `MMType1`, and `Type3` fonts.
 - Decoding precedence:
   1. `/ToUnicode` CMap stream: parse `begincodespacerange`, `beginbfchar`, `beginbfrange` (both scalar increment and array forms), UTF-16BE decoding with surrogate pairs and multi-char ligature expansions.
-  2. Built-in / explicit `/Encoding`: `WinAnsiEncoding`, `MacRomanEncoding`, `StandardEncoding`, `PDFDocEncoding`, `Identity-H` / `Identity-V` (2-byte big-endian CID/GID), plus `/Differences` array overrides using Adobe Glyph List (AGL) name resolution.
+  2. Built-in / explicit `/Encoding`: `WinAnsiEncoding`, `MacRomanEncoding`, `StandardEncoding`, `PDFDocEncoding`, `Identity-H` / `Identity-V` (2-byte big-endian CID/GID), plus `/Differences` array overrides using standard PostScript Glyph List (AGL) name resolution.
   3. TrueType `cmap` fallback when embedded `/FontFile2` is present without `/ToUnicode`.
 - Compute accurate glyph widths from `/Widths` / `/W` arrays + `/MissingWidth`, applying `Tz` (horizontal scale), `Tc` (char spacing), `Tw` (word spacing), `Ts` (rise), and `TJ` kerning adjustments transformed by `Tm × CTM`.
 
@@ -386,4 +386,4 @@ Filters may be chained as a single name or an ordered array with matching `/Deco
 | **P0** | **HWPX Conformance & Round-Trip (`parser/hwpx`, `serializer/hwpx`)** | Parses core `header.xml`, `section*.xml`, `manifest.xml` ODF crypto; writes minimal ZIP (`mimetype`, `version.xml`, `container.xml`, `content.hpf`, `header.xml`, `section*.xml`, `BinData/*`). | Fix inverted `landscape` (`WIDELY`=Portrait, `NARROWLY`=Landscape) & inverted `breakNonLatinWord`; default omitted `ratio`/`relSz` to `100` & `hatchStyle` to `-1`; add `masterpage*.xml`, `settings.xml`, `Chart/*`, `Preview/*`, `TrackChange`, `Memo`, `FormObject`, `Container`/`ConnectLine`/`TextArt`/`OLE`/`Video`, `fieldBegin id` matching, plain `;` ClickHere, `HwpUnitChar` preservation, encrypted HWPX writer, and unknown-element/aux-entry passthrough. |
 | **P1** | **HWP 3.x & HML 2.x Parity (`parser/hwp3`, `parser/hml`, `serializer/hml`)** | HWP 3.x parses Johab/KSSM text, basic styles, boxes/tables; HML parses core `<HEAD>`/`<BODY>` and writes minimal subset. | Add HWP 3.x password decryption, full KSC 5601 / Old Hangul / PUA mapping, drawing objects, nested OLE CLSID extraction, footnote/header/footer/equation/field controls, and HWP 3.x serializer; expand HML parser & serializer to full `<HEAD>`/`<BODY>`/`<TAIL>` (all shapes, pictures, `BINDATASTORAGE`, footnotes, fields, headers/footers, styles, borders, preflight loss gate, raw-fragment preservation). |
 | **P1** | **PDF 1.4–1.7 Importer (`src/pdf_import/`)** | Supports Flate (+predictors), ASCII85, ASCIIHex, DCT, `/ObjStm`, `/XRef`, ToUnicode CMap, WinAnsi/MacRoman/Identity-H/V, basic grid/Editable/Fidelity modes. | Add `LZWDecode` (+`EarlyChange` & predictors), `RunLengthDecode`, `StandardEncoding`, Standard Security R2–R6 password decryption, `CCITTFax`/`JBIG2`/`JPX`/ICC codecs, rotated text & non-rectangular clip paths, nested/compound table inference, multi-column Editable reflow, header/footer band detection, and cross-page paragraph rejoining. |
-| **P2** | **Untouched-Stream Sealing & OLE Contract Streams** | Serializers regenerate all records from IR. | Add `DocInfoSeal`/`SectionSeal` digest-based untouched-record passthrough and emit Hancom-compatible `DocOptions/_LinkDoc` & `Scripts/*` contract streams on HWPX/HML/PDF → HWP5 conversion. |
+| **P2** | **Untouched-Stream Sealing & OLE Contract Streams** | Serializers regenerate all records from IR. | Add `DocInfoSeal`/`SectionSeal` digest-based untouched-record passthrough and emit HWP 5.0-compatible `DocOptions/_LinkDoc` & `Scripts/*` contract streams on HWPX/HML/PDF → HWP5 conversion. |

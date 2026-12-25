@@ -68,7 +68,7 @@ A cell formula starts with `=` (whitespace ignored outside string literals; func
   - Single cell: optional `$` column lock + base-26 column letters (`A..Z`, `AA..ZZ`, 0-based `A=0`) + optional `$` row lock + 1-based row index (`1..N`), e.g., `A1`, `$B$2`, `AA10`.
   - Cell range: `ref1 : ref2` (normalized so `r_min..=r_max`, `c_min..=c_max`; reversed ranges like `C5:A1` are accepted and normalized).
   - Directional relative keywords (resolved relative to the evaluating cell `(row, col)`):
-    - `ABOVE`: all contiguous/preceding cells `(0..row, col)` in the same column above the current cell (stopping at header/non-numeric boundary only when Hancom contiguous-block compatibility flag is set, or spanning `0..row` in standard mode — default spans all numeric cells in `0..row` above).
+    - `ABOVE`: all contiguous/preceding cells `(0..row, col)` in the same column above the current cell (stopping at header/non-numeric boundary only when the HWP contiguous-block compatibility flag is set, or spanning `0..row` in standard mode — default spans all numeric cells in `0..row` above).
     - `BELOW`: cells `(row+1..row_count, col)`.
     - `LEFT`: cells `(row, 0..col)`.
     - `RIGHT`: cells `(row, col+1..col_count)`.
@@ -106,8 +106,8 @@ A cell formula starts with `=` (whitespace ignored outside string literals; func
 
 ## 3. `hwpctl` Action API & `doclang` Declarative DSL
 
-### 3.1 `hwpctl` (Hancom Web Editor / OCX-Compatible) Action API
-Provides deterministic programmatic control matching Hancom's `HAction` / `HParameterSet` contract across Rust, WASM, and TypeScript:
+### 3.1 `hwpctl` (HWP Web Editor / OCX-Compatible) Action API
+Provides deterministic programmatic control matching the standard HWP `HAction` / `HParameterSet` contract across Rust, WASM, and TypeScript:
 - **Core Methods**: `CreateSet(setId) -> ParameterSet`, `HAction.Run(actionId) -> bool`, `HAction.Execute(actionId, pset) -> bool`, `GetFieldList(option?) -> Vec<String>`, `GetFieldText(name) -> String`, `PutFieldText(name, text)`, `MoveToField(name, text?, start?, select?) -> bool`, `GetPos() -> (list, para, pos)`, `SetPos(list, para, pos) -> bool`, `SelectText(s_para, s_pos, e_para, e_pos) -> bool`.
 - **Typed `ParameterSet`**: Supports `String`, `Int` (`i64`), `Bool`, `Float`, `UInt`, and nested `ParameterSet` items.
 - **Categorized Action Catalog (60+ Actions)**:
@@ -134,7 +134,7 @@ A clean, human- and LLM-writable plain-text markup language compiling directly i
 4. **Lists**: Unordered (`-`, `*`), ordered (`1.`, `가.`, `(1)`), checkbox (`- [ ]`, `- [x]`), nested via 2-space indentation, compiling to `NumberingDef`/`BulletDef` with proper `ParaShape.heading_level`.
 5. **Rich Tables**:
    - Pipe syntax extended with column widths (`| 30% | 50% | 20% |`), alignment markers (`:---`, `:---:`, `---:`), horizontal span (`||` or `colspan=N`), vertical span (`^^` or `rowspan=N`), cell styling (`{bg=#EEF align=right valign=center header=true}`), and live cell formulas (`=SUM(ABOVE)`, `=AVG(B2:B10)`).
-6. **Equations**: Inline `$...$` and display `$$...$$`, supporting both native Hancom equation script (`{a} over {b}`) and LaTeX subset (`\frac{a}{b}`, `\sqrt{x}`, `\sum_{i=1}^{n}`, `\alpha`, `\begin{cases}...\end{cases}`) automatically translated via an `eqedit` compiler.
+6. **Equations**: Inline `$...$` and display `$$...$$`, supporting both native HWP equation script (`{a} over {b}`) and LaTeX subset (`\frac{a}{b}`, `\sqrt{x}`, `\sum_{i=1}^{n}`, `\alpha`, `\begin{cases}...\end{cases}`) automatically translated via an `eqedit` compiler.
 7. **Charts**: Fenced ```` ```chart ```` block declaring `type: column|bar|line|pie|scatter|area|radar`, `title`, `width`, `height`, `legend`, `categories`, and `series` data rows.
 8. **Images**: `![alt text](path/or/data-uri){width=80mm align=center wrap=top_and_bottom caption="Fig 1"}`.
 9. **Callouts / TextBoxes**: Fenced `::: callout {title="주의" border=#2B579A bg=#F4F8FC}` compiling to bordered `TextBox` or shaded `Table` box.

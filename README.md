@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/AquilaXk/hwp2x/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AquilaXk/hwp2x/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/AquilaXk/hwp2x/actions/workflows/regression.yml"><img alt="Regression" src="https://github.com/AquilaXk/hwp2x/actions/workflows/regression.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/AquilaXk/hwp2x/actions/workflows/security.yml"><img alt="Security" src="https://github.com/AquilaXk/hwp2x/actions/workflows/security.yml/badge.svg?branch=main"></a>
   <a href="Cargo.toml"><img alt="MSRV" src="https://img.shields.io/badge/MSRV-Rust%201.88%2B-orange?style=flat-square&logo=rust"></a>
   <a href="src/lib.rs"><img alt="Zero Unsafe" src="https://img.shields.io/badge/unsafe-0%20in%20core-brightgreen?style=flat-square"></a>
@@ -32,11 +33,11 @@
 
 ---
 
-`hwp2x` parses, converts, edits, validates, queries, merges, audits, and renders Korean Hangul documents (**HWP 5.0**, **HWP 3.x**, **HWPX / KS X 6101**, **HML**) and **PDF** in a single pure-Rust (Edition 2024) and WebAssembly engine with zero C/C++ dependencies and zero `unsafe` in core.
+`hwp2x` parses, converts, edits, validates, queries, merges, audits, and renders Korean Hangul documents (**HWP 5.0**, **HWP 3.x**, **HWPX / KS X 6101**, **HML**) and **PDF** in a single pure-Rust (Edition 2024) and WebAssembly engine with zero C/C++ dependencies, `#![forbid(unsafe_code)]`, and zero production `unwrap()`/`expect()`/`panic!`.
 
 ## Highlights
 
-- **Pure Rust & WebAssembly, zero `unsafe` in core.** Built from public format specifications (HWP 5.0 / 3.00, KS X 6101 / OWPML HWPX, HWPML 2.91, ISO 32000-1/2 PDF, PDF/A-2b/3b, PDF/UA-1, PDF/X-4, OASIS ODF 1.2 encryption, MS-WMF/EMF/EMF+, ECMA-376 OOXML DrawingML, OpenType GSUB/GPOS/USE/MATH, UAX #9/#14/#24/#29/#50/#51, W3C EPUB 3.3, WCAG 2.1). Compiles natively and to `wasm32-unknown-unknown` with a deterministic WASM-safe MS-CFB v3 writer (`CleanCfbWriter`) and fail-closed resource bounds across untrusted binary, archive, XML, and PDF inputs.
+- **Pure Rust & WebAssembly with strict safety bounds.** Built from public format specifications (HWP 5.0 / 3.00, KS X 6101 / OWPML HWPX, HWPML 2.91, ISO 32000-1/2 PDF, PDF/A-2b/3b, PDF/UA-1, PDF/X-4, OASIS ODF 1.2 encryption, MS-WMF/EMF/EMF+, ECMA-376 OOXML DrawingML, OpenType GSUB/GPOS/USE/MATH, UAX #9/#14/#24/#29/#50/#51, W3C EPUB 3.3, WCAG 2.1). Compiles natively and to `wasm32-unknown-unknown` with a deterministic MS-CFB v3 writer (`CleanCfbWriter`), a focused **285-item** public crate facade, and fail-closed resource bounds across untrusted binary, archive, XML, and PDF inputs.
 - **Lossless format, crypto, forensics, and interop support.** Full read/write for HWP 5.0 (`DocInfoSeal` / `UnknownPreservation`, `ViewText` AES-128-ECB, PBKDF2 + AES-128/256-CBC, surgical patchers, CFB slack/polyglot forensics & defrag), HWPX (OASIS ODF 1.2 AES-128/256-CBC, `masterpage*.xml`, `Chart/*.xml`, reproducible ZIP), HML (XXE/DTD/control-char preflight + `<BINDATASTORAGE>`), and legacy HWP 3.x (128B DocInfo, KSSM Johab Hangul & KSC 5601 Hanja, 32 controls). Includes pure-Rust PDF 1.4–1.7 import (`Editable` & `Fidelity` modes) and **DOCX / ODT / RTF / XeLaTeX / EPUB 3.3** export.
 - **Korean typesetting, OpenType shaping, and 9 rendering/export backends.** Pure-Rust OpenType GSUB/GPOS/USE/Indic/Arabic/Old Hangul/MATH shaper, variable fonts (`gvar`/`COLR`/`sbix`/WOFF/WOFF2), Knuth-Plass & DP pagination, Active-Set QP table solver, STR R-Tree 2D float placement, micro-typography (`aki`/`yakumono`, optical protrusion, Kinsoku, `tategaki` + `tate-chu-yoko`, Ruby/Dutmal, UAX #9 BiDi), HWP Equation Script v6.0 ↔ LaTeX / MathML / OMML / Typst / AsciiMath / SymPy, 80+ preset shapes, MS-WMF/EMF/EMF+, and 18+ OOXML/OLE chart families. Drives **9 backends** over a 12-plane Paint IR v2: SVG 2.0, tile-parallel PNG / WebP-VP8L, deterministic PDF/A-UA-X4, HTML5 / EPUB 3.3, `H2GPU1` WebGPU/WebGL2 wire stream, Markdown, JSON, PlainText, and office interop.
 - **Indexed query engine & federated corpus search.** Zero-copy `RecordCursor`, SWAR UTF-16LE scanning, revision-keyed O(1) `LayoutCache`, **Query Optimizer v4** (Roaring BitSet, RadixTrie/Choseong Hangul index, W-TinyLFU cache, declarative **HQL**, Myers/BK-tree fuzzy search, bounded ReDoS-safe regex, BM25, `EXPLAIN`), and **Sharded BM25F Block-Max WAND** corpus search.
@@ -172,28 +173,28 @@ Key CLI subcommands (**42 total**):
 
 ## Benchmarks & Visual Parity
 
-Measured in `--release` mode against a 96 DPI visual oracle with a hard `<= 2.0%` pixel mismatch gate (full tables in [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md)):
+All metrics below are reproduced directly from the repository-tracked corpus under `fixtures/samples/` (`20` deterministic `Apache-2.0` fixtures, `167,090 B` total, SHA-256 pinned in `fixtures/samples/MANIFEST.sha256.tsv`). Full tables are in [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md).
 
 | Verification Suite | Result |
 | :--- | :--- |
-| **Automated Rust Test Suite** | 2,000+ unit, integration, and doc tests passing; 0 Clippy warnings on native and `wasm32` |
-| **WASM & Studio E2E (`./scripts/build_all.sh`)** | **20 / 20 Node WASM E2E PASS**; `pkg/hwp2x_bg.wasm` (`3.01 MB` gz) & `hwp2x-studio` build PASS |
-| **Real-World Corpus (`corpus-test --render-svg`)** | **209 / 209** unencrypted files parsed, paginated, and SVG-rendered in **2.51 s** (2 encrypted skipped, **0 failures/panics**) |
-| **Reference Viewer PDF Oracle (20 pages @ 96 DPI)** | **20 / 20 PASS** (`0.142% – 0.845%`, avg **`0.271%`**, avg SSIM **`0.9890`**, exact page counts) |
-| **Real HWP5 ↔ HWPX Pairs (40 pairs)** | **40 / 40 PASS** (avg **`0.052%`** mismatch, avg SSIM **`0.9988`**) |
-| **Self Round-Trip & PDF Round-Trip** | Self HWP5↔HWPX **`0.000%`** (SSIM **`1.0000`**); HWP5→PDF→HWPX **`1.817%`** (SSIM **`0.9374`**) |
+| **Automated Rust Test Suite** | **1,656 / 1,656** unit, integration, tracked-corpus, and doc tests passing (`1` doc ignored); **0** Clippy warnings on native and `wasm32` |
+| **Hygiene & Public API Guard** | `#![forbid(unsafe_code)]`, **0** prod `unwrap()`/`expect()`/`panic!`, **285** public API items (`docs/api/public-api.snapshot.txt`), **20 / 20** manifest hashes verified |
+| **WASM & Node E2E** | **20 / 20** Node WASM E2E test groups PASS; `pkg/hwp2x_bg.wasm` **`2.77 MiB`** (`gzip -9`, `8.66 MiB` raw) |
+| **Tracked Corpus Batch (`corpus-test --render-svg`)** | **11 / 11** unencrypted tracked fixtures parsed, paginated, and SVG-rendered in **`9.02 ms`** (`2` encrypted skipped, **0 failures/panics**) |
+| **Tracked HWP5 ↔ HWPX Visual Parity (96 DPI)** | **3 / 3 PASS** (`<= 2.0%` gate): `multipage_report` **`0.364%`** (SSIM `0.9996`), `typography_math` **`0.523%`** (SSIM `0.9812`), `sample_demo` **`1.112%`** (SSIM `0.9650`) |
+| **PDF Round-Trip, Determinism & Fail-Closed** | PDF round-trip **`0.694%`** (`distribution_viewtext.hwp`) & **`1.578%`** (`legacy_johab.hwp`); byte-identical PDF (`24,140 B`, `cmp -s`); **6 / 6** malformed inputs fail-closed (`exit 4`, `0` panics) |
 
-Steady-state micro-benchmarks (`hwp2x bench --iterations 100 biz_plan.hwp`, 33,792 B 6-page HWP 5.0):
+Steady-state release micro-benchmarks (`hwp2x bench fixtures/samples/valid/multipage_report.hwp --iterations 20`, 5-page `9,728 B` tracked HWP 5.0 report):
 
 | Stage | Release Timing | Notes |
 | :--- | ---: | :--- |
-| HWP 5.0 Parse | **`6.15 ms`** | Full lossless DocInfo/SecPr/raw-record capture |
-| Cold Pagination & Layout | **`3.50 ms`** | Full OpenType shaping, 2D float/table layout & Paint IR v2 |
-| Cached Layout (`LayoutCache` O(1) hit) | **`0.00007 ms`** | **49,900×** speedup vs cold layout |
-| Query (Linear Scan → Indexed + Cache) | `296.16 µs` → **`1.75 µs`** | **168.8×** speedup (`Query Optimizer v4`) |
-| SVG Export (Page 0) | **`0.005 ms`** | Deduplicated Paint IR v2 SVG (1,949 B) |
-| Pure-Rust PNG Export (96 DPI) | **`13.87 ms`** | Anti-aliased `tiny-skia` rasterization (56,038 B) |
-| Deterministic PDF Export (6 pages) | **`5.71 ms`** | Byte-identical SHA-256 verified (988,154 B) |
+| HWP 5.0 Parse | **`0.856 ms`** | Full lossless DocInfo/SecPr/raw-record capture |
+| Cold Pagination & Layout | **`0.886 ms`** | OpenType shaping, table/float layout & Paint IR v2 |
+| Cached Layout (`LayoutCache` O(1) hit) | **`0.31 µs`** | **`2,815.65×`** speedup vs cold layout |
+| Query (Linear Scan → Indexed) | `85.23 µs` → **`3.06 µs`** | **`27.89×`** speedup (`Query Optimizer v4`, index build `638.96 µs`) |
+| SVG Export (Page 0) | **`0.016 ms`** | Deduplicated Paint IR v2 SVG (`14,813 B`) |
+| Pure-Rust PNG Export (96 DPI, Page 0) | **`6.143 ms`** | Anti-aliased `tiny-skia` rasterization (`300,368 B`) |
+| Deterministic PDF Export (5 pages) | **`0.566 ms`** | Byte-reproducible PDF output (`400,205 B`) |
 
 ## Architecture
 
@@ -244,12 +245,13 @@ This repository uses **GitHub Issues strictly for reproducible bug reports** and
 **How reported bugs are resolved:**
 1. **Reproduce & Triage:** Confirmed reports receive `confirmed` and subsystem labels (`area: hwp5`, `area: renderer`, `visual-parity`, etc.).
 2. **Regression Test First:** A minimal failing test capturing the exact defect is added before changing implementation code.
-3. **Fix & Verify:** Fixes must pass formatting, Clippy (`native` + `wasm32`), full test suites, visual parity (`<= 2.0%`), byte-deterministic PDF checks, and Trivy/Semgrep security scans.
+3. **Fix & Verify:** Fixes must pass hygiene checks, formatting, Clippy (`native` + `wasm32`), full test suites, Public API / SemVer guards, tracked-corpus visual parity (`<= 2.0%`), byte-deterministic PDF checks, and Trivy/Semgrep security scans.
 4. **Ship & Document:** The fix lands on `main`, and the issue is closed with the commit reference and verification summary.
 
 ## Documentation
 
-- [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — Visual pixel-diff oracle tables, 211-file corpus & release benchmarks
+- [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — Tracked-corpus visual pixel-diff tables, fail-closed checks & release benchmarks
+- [PROVENANCE.md](PROVENANCE.md) — Specification boundary & tracked sample corpus provenance
 - [CHANGELOG.md](CHANGELOG.md) — Release history and milestone summaries
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Contribution policy and local CI verification checklist
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant 2.1 community standards

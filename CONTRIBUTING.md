@@ -21,7 +21,7 @@ All participants are expected to follow our [Code of Conduct](CODE_OF_CONDUCT.md
   - HWPML 2.91 XML Specification
   - ISO 32000-1 (PDF 1.4–1.7), OASIS ODF 1.2 Manifest Encryption, MS-EMF / MS-WMF, and ECMA-376 OOXML DrawingML
 - **Never** copy, translate, or adapt source code from proprietary, copyleft (GPL/AGPL/LGPL), or unlicensed implementations.
-- Do not commit copyrighted or confidential `.hwp` / `.hwpx` / `.pdf` sample documents; use synthetic fixtures generated in code or `hwp2x init-sample`.
+- Do not commit copyrighted or confidential `.hwp` / `.hwpx` / `.pdf` sample documents; use self-authored deterministic fixtures registered in `fixtures/samples/MANIFEST.sha256.tsv` or `hwp2x init-sample`.
 
 ## Development Prerequisites
 
@@ -30,43 +30,43 @@ All participants are expected to follow our [Code of Conduct](CODE_OF_CONDUCT.md
   rustup component add rustfmt clippy
   rustup target add wasm32-unknown-unknown
   ```
+- **Python 3** (stdlib only — required for `scripts/hygiene_audit.py` and `scripts/public_api_snapshot.py`).
 - **`wasm-bindgen-cli`** matching the `wasm-bindgen` crate version resolved in Cargo:
   ```bash
   WB_VER=$(cargo metadata --format-version 1 --features wasm | jq -r '.packages[] | select(.name == "wasm-bindgen") | .version' | head -n 1)
   cargo install --locked wasm-bindgen-cli --version "$WB_VER"
   ```
 - **Node.js 22+** (for WASM Node E2E tests and `hwp2x-studio`).
-- **Public API & SemVer guard tools** (optional locally; enforced in CI):
+- **`cargo-semver-checks`** (optional locally; enforced in CI):
   ```bash
-  rustup toolchain install nightly-2026-12-01 --profile minimal
-  cargo install --locked cargo-public-api --version 0.53.0
   cargo install --locked cargo-semver-checks --version 0.52.0
   ```
 
 ## Local Verification Checklist
 
-Every pull request must pass the same quality gates enforced by `.github/workflows/ci.yml`:
+Every pull request must pass the same quality gates enforced by `.github/workflows/ci.yml` and `.github/workflows/regression.yml`:
 
-### 1. Rust Formatting, Linting, Docs & Packaging
+### 1. Hygiene Audit, Rust Formatting, Linting, Tests, Docs & API/SemVer Guards
 
 ```bash
+python3 scripts/hygiene_audit.py
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo check --no-default-features
-cargo check --all-features
-cargo test --all-targets
-cargo test --doc
+RUSTFLAGS="-D warnings" cargo clippy --all-targets --all-features -- -D warnings
+RUSTFLAGS="-D warnings" cargo check --no-default-features
+RUSTFLAGS="-D warnings" cargo check --all-features
+HWP2X_REQUIRE_CORPUS=1 RUSTFLAGS="-D warnings" cargo test --all-targets
+RUSTFLAGS="-D warnings" cargo test --doc
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+python3 scripts/public_api_snapshot.py --check
+bash scripts/run_semver_checks.sh
 cargo package --no-verify
-./scripts/check_public_api.sh
-./scripts/check_semver.sh
 ```
 
 If an intentional, SemVer-compatible change alters the core library public API, refresh the committed snapshot and review the diff before committing:
 
 ```bash
-./scripts/check_public_api.sh --update
-git diff api/public-api.txt
+python3 scripts/public_api_snapshot.py --update
+git diff docs/api/public-api.snapshot.txt
 ```
 
 ### 2. WebAssembly & Studio Playground
@@ -84,29 +84,32 @@ Build the local Studio web playground:
 (cd hwp2x-studio && npm ci && npm run build)
 ```
 
-### 3. Visual Parity (<= 2%) & Byte-Reproducible PDF Gate
+### 3. Tracked Corpus Visual Parity (<= 2%) & Byte-Reproducible PDF Gate
 
 ```bash
 cargo build --release --bin hwp2x
+python3 scripts/hygiene_audit.py --verify-corpus
+bash scripts/visual_diff_corpus.sh
+
+# Additional 120 DPI sample round-trip, deterministic PDF, and public-official validation
 ./target/release/hwp2x init-sample -o /tmp/sample.hwp
 ./target/release/hwp2x convert /tmp/sample.hwp -o /tmp/sample.hwpx
 ./target/release/hwp2x export-png /tmp/sample.hwp -o /tmp/png_hwp --dpi 120
 ./target/release/hwp2x export-png /tmp/sample.hwpx -o /tmp/png_hwpx --dpi 120
 ./target/release/hwp2x render-diff /tmp/png_hwp/page_001.png /tmp/png_hwpx/page_001.png --threshold 2.0
 
-# Byte-reproducible PDF verification
 ./target/release/hwp2x export-pdf /tmp/sample.hwp -o /tmp/out1.pdf --text-as-paths
 ./target/release/hwp2x export-pdf /tmp/sample.hwp -o /tmp/out2.pdf --text-as-paths
 cmp -s /tmp/out1.pdf /tmp/out2.pdf
 
-# Public-official profile validation
 ./target/release/hwp2x validate /tmp/sample.hwp --profile public-official
+./target/release/hwp2x validate /tmp/sample.hwpx --profile public-official
 ```
 
 ### 4. Performance Benchmarks
 
 ```bash
-./target/release/hwp2x bench /tmp/sample.hwp --iterations 10
+./target/release/hwp2x bench fixtures/samples/valid/multipage_report.hwp --iterations 10
 ```
 
 ## Pull Request Guidelines

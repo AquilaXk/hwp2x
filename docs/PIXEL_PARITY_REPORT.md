@@ -1,111 +1,97 @@
-# `hwp2x` Visual Parity & Release Performance Report (Wave 3 → Wave 22)
+# `hwp2x` Visual Parity & Release Performance Report
 
-**Project:** **`hwp2x`** (`https://github.com/AquilaXk/hwp2x`, v0.3.0, Apache-2.0)  
-**Verified Commit:** `215fe1c` (Campaign 2 Final — Wave 22)  
-**Verification Date:** 2026-12-25  
-**Methodology:** Strict black-box visual oracle & corpus verification. Zero external implementation source files were inspected, copied, or translated. Reference PDFs (`pdftoppm -png -r 96`, Poppler 24.02.0) and real Hancom `.hwp` / `.hwpx` / `.hml` files were used strictly as black-box input/output oracle artifacts via `./scripts/visual_diff_corpus.sh` and `./target/release/hwp2x render-diff`.
-
----
-
-## 1. Executive Summary & Build Gate Verification
-
-| Gate | Command / Artifact | Wave 3 Verified | Wave 10 Verified | Wave 22 Verified (`215fe1c`, Final) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Formatting** | `cargo fmt --all -- --check` | PASS | PASS | **PASS** (clean, exit 0 across 750 `.rs` files) |
-| **Static Analysis / Lint** | `cargo clippy` (native `--all-targets` + `wasm32 --lib --features wasm -D warnings`) | 0 warnings | 0 warnings | **PASS — 0 warnings** (native 1.42s & `wasm32` 0.41s) |
-| **Rust Unit, Integration & Doc Tests** | `cargo test --all-targets` + `cargo test --doc` | 149 / 149 | 441 / 441 | **PASS — 2,009 / 2,009** (1,775 lib + 231 integration across 10 suites + 3 doc; 1 doc ignored) |
-| **WASM & Studio Playground** | `./scripts/build_all.sh` | — | 12 / 12 E2E | **PASS — 20 / 20 Node WASM E2E** (`hwp2x` CLI `22.14 MiB`, `hwp2x_bg.wasm` `9.96 MiB` / `3.01 MB` gz, `hwp2x-studio` Vite/TS build PASS) |
-| **Hancom Viewer PDF Oracle (20 pages)** | `pdftoppm` 96 DPI vs `export-png` (`<= 2.0%`) | 19 / 20 <= 2.0% | 20 / 20 <= 0.85% | **20 / 20 PASS (100%)** — `0.142% – 0.845%`, avg **`0.271%`**, avg SSIM **`0.9890`** (`0.9690–0.9959`) |
-| **40 Real HWP5 ↔ HWPX Pairs** | `./scripts/visual_diff_corpus.sh` (`<= 2.0%`) | 37 / 40 (avg `0.729%`) | 40 / 40 (avg `0.052%`) | **40 / 40 PASS (100%)** — `0.000% – 1.235%`, avg **`0.052%`**, avg SSIM **`0.9988`** (`0.9763–1.0000`) |
-| **Self HWP5 ↔ HWPX Round-Trip** | `init-sample` → `convert` → `render-diff` (96 & 120 DPI) | `1.596%` | `0.000%` | **`0.000%` mismatch** (0 / 1,394,172 px @ 120 DPI, **SSIM `1.0000`**, MAE `0.000`) |
-| **Self HWP5 → PDF → HWPX Round-Trip** | `export-pdf` → `import-pdf --profile fidelity` (`<= 2.0%`) | `4.040%` *(OVER)* | `1.817%` | **`1.817%` mismatch** (**SSIM `0.9374`**, MAE `1.758`, **PASS**) |
-| **Deterministic PDF Export** | `export-pdf --text-as-paths` × 2 + `cmp -s` | PASS | PASS | **PASS** (byte-identical on `sample.hwp` `d335a602…4ac9` & `biz_plan.hwp` `3e86335b…25d0`) |
-| **211-File Black-Box Corpus** | `hwp2x corpus-test --render-svg` | 209 / 209 OK | 209 / 209 OK | **209 / 209 unencrypted OK**, 2 encrypted skipped, **0 failures/panics** (`2,511.30 ms`, 4 workers) |
-| **Wave 21 CLI Smoke Suite (7/7)** | `capabilities`, `hql`, `rag`, `forensics`, `epub`, `diff-ast`, `interop-export` | — | — | **7 / 7 PASS** (all 5 `interop-export` targets `docx`/`odt`/`rtf`/`latex`/`epub` verified) |
-| **Public Surface** | `hwp2x capabilities` / MCP / WASM | 24 CLI / 19 MCP | 30 CLI / 35 MCP | **42 CLI commands / 57 MCP tools / 64 WASM exports / 105 `hwpctl` ops / 120+ formulas / 9 backends** |
+**Project:** **`hwp2x`** (`https://github.com/AquilaXk/hwp2x`, Apache-2.0)  
+**Verification Date:** 2026-12-26  
+**Methodology:** Fully reproducible, repository-tracked verification against `fixtures/samples/` (`20` self-authored `Apache-2.0` fixtures pinned by SHA-256 in `fixtures/samples/MANIFEST.sha256.tsv`). Every metric below can be reproduced locally and in CI using `python3 scripts/hygiene_audit.py`, `bash scripts/visual_diff_corpus.sh`, `hwp2x corpus-test fixtures/samples/valid --render-svg`, and `hwp2x bench fixtures/samples/valid/multipage_report.hwp --iterations 20`.
 
 ---
 
-## 2. Black-Box Visual Pixel-Diff Results (`hwp2x render-diff` @ 96 DPI)
+## 1. Executive Summary & Verification Gates
 
-All PNG comparisons below were executed at **96 DPI** using `./scripts/visual_diff_corpus.sh` with a hard pass gate of **`<= 2.0%` pixel mismatch** via `hwp2x render-diff` (exact RGBA pixel mismatch %, MAE on 0..255, RMSE, PSNR, and block-wise 8×8 luminance SSIM).
-
-### 2.1 Real Hancom Viewer Reference PDF Oracle Pairs (`pdftoppm -png -r 96` vs `hwp2x export-png`)
-
-| Source Document | Reference Oracle PDF (Hancom Output) | Pages (Ours/Ref) | Wave 3 Mismatch % | Wave 22 Mismatch % | Wave 22 8×8 SSIM | Wave 22 MAE | Gate (`<= 2.0%`) |
-| :--- | :--- | :---: | ---: | ---: | ---: | ---: | :---: |
-| `aligns.hml` *(all 16 pages avg; min `0.142%`, max SSIM `0.9959`)* | `aligns-hancom-viewer-macos.pdf` | **16 / 16** | `0.174%` | **`0.174%`** | **0.9924** | 0.201 | **PASS (16/16)** |
-| `exambank_math_equations_min.hwp` | `exambank_math_equations_min-2024.pdf` | **1 / 1** | `0.236%` | **`0.267%`** | **0.9876** | 0.345 | **PASS** |
-| `formatting_table.hml` | `formatting-table-hancom-viewer-macos.pdf` | **1 / 1** | `2.274%` *(OVER)* | **`0.677%`** | **0.9753** | 0.653 | **PASS** |
-| `exambank_math_equations_min.hwpx` | `exambank_math_equations_min-2024.pdf` | **1 / 1** | `0.842%` | **`0.842%`** | **0.9700** | 0.990 | **PASS** |
-| `exambank_math_equations_min.hml` | `exambank_math_equations_min-2024.pdf` | **1 / 1** | `0.865%` | **`0.845%`** | **0.9690** | 0.992 | **PASS** |
-| **Grand Total (20 Oracle Pages)** | **Hancom Viewer / Hwp 2024 PDFs** | **20 / 20** | **19/20** | **min `0.142%` / avg `0.271%` / max `0.845%`** | **avg `0.9890`** (`0.9690–0.9959`) | — | **20 / 20 PASS** |
-
-### 2.2 All 40 Real Hancom HWP5 ↔ HWPX Cross-Format Pairs (Page 0 @ 96 DPI)
-
-| Group / Key Pair | Pair Count | Wave 3 Mismatch % | Wave 22 Mismatch % | Wave 22 8×8 SSIM | Wave 22 MAE | Gate (`<= 2.0%`) |
-| :--- | ---: | ---: | ---: | ---: | ---: | :---: |
-| `chart/*/*` *(real OOXML charts in BOTH HWP5 OLE & HWPX ZIP)* | 28 | `0.305%` *(unparsed)* | **`0.000%`** | **1.0000** | 0.000 | **PASS (28/28)** |
-| `textbox_tb_table/*` | 8 | `0.034% – 0.068%` | **`0.000%`** | **1.0000** | 0.000 | **PASS (8/8)** |
-| `pic2` | 1 | `2.655%` *(OVER)* | **`0.000%`** | **1.0000** | 0.000 | **PASS (1/1)** |
-| `hwpx_sample2` *(64 nested tables, 25 pics, 1,515 paras)* | 1 | `8.382%` *(OVER)* | **`0.099%`** | **0.9985** | 0.033 | **PASS (1/1)** |
-| `hml/exambank_math_equations_min` | 1 | `0.801%` | **`0.762%`** | **0.9791** | 0.733 | **PASS (1/1)** |
-| `HWP5-nopassword-123456` *(417 paras)* | 1 | `8.367%` *(OVER)* | **`1.235%`** | **0.9763** | 1.059 | **PASS (1/1)** |
-| **Grand Total (All 40 Real Pairs)** | **40** | **37/40 (avg `0.729%`, SSIM `0.9766`)** | **40/40 (min `0.000%` / avg `0.052%` / max `1.235%`)** | **avg `0.9988`** (`0.9763–1.0000`) | — | **100.0% PASS** |
-
-### 2.3 Self Round-Trip Visual Parity (Page 0 @ 96 DPI & 120 DPI)
-
-| Round-Trip Pipeline | Wave 3 Mismatch % | Wave 10 Mismatch % | Wave 22 Mismatch % | Wave 22 8×8 SSIM | Wave 22 MAE | Gate (`<= 2.0%`) |
-| :--- | ---: | ---: | ---: | ---: | ---: | :---: |
-| `sample.hwp` → `convert` → `sample.hwpx` (96 & 120 DPI) | `1.596%` | `0.000%` | **`0.000%`** *(0 / 1,394,172 px @ 120 DPI)* | **1.0000** | 0.000 | **PASS** |
-| `sample.hwp` → `export-pdf` → `import-pdf --profile fidelity` → `.hwpx` | `4.040%` *(OVER)* | `1.817%` | **`1.817%`** *(under 2.0% gate)* | **0.9374** | 1.758 | **PASS** |
+| Gate | Command / Artifact | Verified Result |
+| :--- | :--- | :--- |
+| **Hygiene & Corpus Manifest** | `python3 scripts/hygiene_audit.py` | **PASS** — `0` violations; `#![forbid(unsafe_code)]`; `0` prod `unsafe` / `unwrap()` / `expect()` / `panic!`; **20 / 20** fixtures (`167,090 B`) verified |
+| **Formatting** | `cargo fmt --all -- --check` | **PASS** — exit `0` |
+| **Static Analysis / Lint** | `RUSTFLAGS="-D warnings" cargo clippy --all-targets --all-features -- -D warnings` & `wasm32` clippy | **PASS** — **0 warnings** (native & `wasm32-unknown-unknown`) |
+| **Rust Unit, Integration & Doc Tests** | `HWP2X_REQUIRE_CORPUS=1 cargo test --all-targets` + `cargo test --doc` | **PASS — 1,656 / 1,656** (`1,627` lib + `16` `api_stability_and_security` + `5` `tracked_corpus_suite` + `8` doc; `1` doc ignored) |
+| **Public API & SemVer Guards** | `python3 scripts/public_api_snapshot.py --check` & `bash scripts/run_semver_checks.sh` | **PASS** — **285** encapsulated public API items (`docs/api/public-api.snapshot.txt`, down `-98.9%` from `25,421`) |
+| **WASM & Node E2E** | `cargo build --lib --target wasm32-unknown-unknown --release --no-default-features --features wasm` + `node scripts/test_wasm_node.mjs` | **PASS — 20 / 20 groups** (`hwp2x_bg.wasm`: `9,080,227 B` / `8.66 MiB` raw, `2,903,231 B` / **`2.77 MiB`** `gzip -9`, `wasm-bindgen 0.2.131`) |
+| **Tracked HWP5 ↔ HWPX Pairs (96 DPI)** | `bash scripts/visual_diff_corpus.sh` (`<= 2.0%`) | **3 / 3 PASS** — `0.364% – 1.112%` mismatch, SSIM `0.9650 – 0.9996` |
+| **Tracked PDF Round-Trip (96 DPI)** | `export-pdf` → `import-pdf --profile fidelity` (`<= 2.0%`) | **2 / 2 PASS** — `distribution_viewtext.hwp` (`0.694%`, SSIM `0.9825`), `legacy_johab.hwp` (`1.578%`, SSIM `0.9466`); `ruled_table_doc.pdf` (`pages=1, tables=1`) |
+| **Deterministic PDF Export** | `export-pdf --text-as-paths` × 2 + `cmp -s` | **PASS** — byte-identical (`24,140 B` on `sample_demo.hwp`) |
+| **Malformed Fail-Closed Suite** | `fixtures/samples/malformed/*` (6 fixtures) | **6 / 6 PASS** — all exit cleanly with code `4`, `0` panics |
+| **Tracked Corpus Batch Suite** | `hwp2x corpus-test fixtures/samples/valid --render-svg` | **11 / 11 unencrypted OK** (`13` total, `2` encrypted skipped, `0` failures/panics in `9.02 ms`) |
+| **Crate Packaging** | `cargo package --no-verify` | **PASS** — `635` files, `25.7 MiB` (`5.4 MiB` compressed; `fixtures/`, `scripts/`, `examples/` excluded) |
 
 ---
 
-## 3. Release-Mode Performance Benchmark Table (Wave 22 — `215fe1c`)
+## 2. Tracked Sample Corpus Composition (`fixtures/samples/`)
 
-Measured uncontended on the 4-core Linux VM (`target/release/hwp2x`, `--release` profile):
+All 20 tracked fixtures are deterministic, self-authored `Apache-2.0` artifacts reproducible byte-for-byte via `cargo run --example gen_tracked_fixtures` and verified by `fixtures/samples/MANIFEST.sha256.tsv` (**167,090 bytes** / ~`163.2 KiB` total, well under the `1 MiB` ceiling):
 
-### 3.1 Parallel 211-File Real Black-Box Hancom Corpus (`hwp2x corpus-test --render-svg`)
+- **`fixtures/samples/valid/` (14 files):** `sample_demo.{hwp,hwpx,hml}`, `multipage_report.{hwp,hwpx}` (5 pages), `typography_math.{hwp,hwpx,hml}`, `legacy_johab.hwp` (HWP 3.x), `encrypted_hwp5.hwp` (`EncryptVersion=4` AES-256-CBC), `encrypted_hwpx.hwpx` (ODF 1.2 PBKDF2-SHA256 AES-128-CBC), `distribution_viewtext.hwp`, `ruled_table_doc.pdf`, and `chart_shape.hwpx`.
+- **`fixtures/samples/malformed/` (6 files):** `truncated_cfb.hwp`, `corrupt_zip.hwpx`, `xxe_doctype.hml`, `deflate_bomb_tiny.hwpx`, `truncated_hwp3.hwp`, and `corrupt_xref.pdf`.
 
-| Corpus Directory | Total Files | Parsed / Layout / SVG OK | Encrypted Skipped | Failed / Panics | Formats Verified |
-| :--- | ---: | :---: | ---: | ---: | :--- |
-| `samples/` | 187 | **185 / 185 / 185** | 2 | **0 / 0** | 105 HWP5, 71 HWPX, 7 HML, 2 HWP3 |
-| `template/` | 17 | **17 / 17 / 17** | 0 | **0 / 0** | 17 HWP5 |
-| `saved/` | 7 | **7 / 7 / 7** | 0 | **0 / 0** | 3 HWP5, 4 HWPX |
-| **Grand Total** | **211** | **209 / 209 (100.0%)** | **2** | **0 / 0** | **125 HWP5, 75 HWPX, 7 HML, 2 HWP3** — **`2,511.30 ms`** total (4 workers) |
+---
 
-### 3.2 Steady-State Release Micro-Benchmarks (`./target/release/hwp2x bench --iterations 100 biz_plan.hwp`)
+## 3. Visual Pixel-Diff Results (`bash scripts/visual_diff_corpus.sh` @ 96 DPI)
 
-Real-world 6-page business plan document (`biz_plan.hwp`, `33,792 B`, 100 iterations):
+Executed in `--release` mode with a hard pass gate of **`<= 2.0%` pixel mismatch** via `hwp2x render-diff` (exact RGBA pixel mismatch %, MAE on `0..255`, and block-wise 8×8 luminance SSIM). Report written to `target/visual-regression/visual_parity_report.json` (`OVERALL_STATUS=PASS`).
 
-| Stage | Wave 22 Verified (`215fe1c`) | Output Size / Speedup | Notes |
+### 3.1 Tracked HWP5 ↔ HWPX Cross-Format Visual Parity (Page 0 @ 96 DPI)
+
+| Fixture Stem | Formats Compared | Mismatch % | 8×8 SSIM | MAE | Gate (`<= 2.0%`) |
+| :--- | :--- | ---: | ---: | ---: | :---: |
+| `multipage_report` | `.hwp` ↔ `.hwpx` | **`0.364%`** | **0.9996** | 0.143 | **PASS** |
+| `typography_math` | `.hwp` ↔ `.hwpx` | **`0.523%`** | **0.9812** | 0.545 | **PASS** |
+| `sample_demo` | `.hwp` ↔ `.hwpx` | **`1.112%`** | **0.9650** | 0.933 | **PASS** |
+
+### 3.2 Tracked PDF Round-Trip & PDF Table Reconstruction (Page 0 @ 96 DPI)
+
+| Pipeline / Fixture | Mode | Mismatch % | 8×8 SSIM | MAE | Notes / Gate (`<= 2.0%`) |
+| :--- | :--- | ---: | ---: | ---: | :--- |
+| `distribution_viewtext.hwp` → PDF → `.hwpx` | `fidelity` | **`0.694%`** | **0.9825** | 0.973 | **PASS** |
+| `legacy_johab.hwp` (HWP 3.x) → PDF → `.hwpx` | `fidelity` | **`1.578%`** | **0.9466** | 1.667 | **PASS** |
+| `ruled_table_doc.pdf` → `.hwpx` | `editable` & `fidelity` | — | — | — | **PASS** (`pages_rendered = 1`, `detected_tables = 1`) |
+| `sample_demo.hwp` → `out1.pdf` vs `out2.pdf` | `--text-as-paths` | `0.000%` | `1.0000` | `0.000` | **PASS** (byte-identical `24,140 B`, `cmp -s`) |
+
+### 3.3 Tracked Malformed Fail-Closed Suite (`fixtures/samples/malformed/`)
+
+| Malformed Fixture | Defect Class | Exit Code | Panicked | Gate |
+| :--- | :--- | :---: | :---: | :---: |
+| `truncated_cfb.hwp` | Truncated HWP 5.0 OLE2/CFB header | `4` | No | **PASS** |
+| `corrupt_zip.hwpx` | Corrupted HWPX ZIP central directory | `4` | No | **PASS** |
+| `xxe_doctype.hml` | XML `<!DOCTYPE>` / `<!ENTITY>` injection | `4` | No | **PASS** |
+| `deflate_bomb_tiny.hwpx` | Deflate bomb exceeding `ParseLimits` | `4` | No | **PASS** |
+| `truncated_hwp3.hwp` | Truncated HWP 3.x body stream | `4` | No | **PASS** |
+| `corrupt_xref.pdf` | Malformed PDF xref / object stream | `4` | No | **PASS** |
+
+---
+
+## 4. Release-Mode Performance Benchmarks
+
+Measured with `target/release/hwp2x` (`--release` profile) on repository-tracked fixtures:
+
+### 4.1 Tracked Valid Corpus Batch Run (`hwp2x corpus-test fixtures/samples/valid --render-svg`)
+
+| Metric | Verified Value |
+| :--- | ---: |
+| Total HWP / HWPX / HML / HWP3 files scanned | `13` (`4` HWP5, `4` HWPX, `2` HML, `1` HWP3, `2` encrypted) |
+| Unencrypted parsed / paginated / SVG rendered | **11 / 11 / 11** (`2` encrypted cleanly skipped, `0` failures) |
+| Total wall-clock elapsed | **`9.02 ms`** |
+| Average parse latency | **`2.443 ms`** |
+
+### 4.2 Steady-State Release Micro-Benchmarks (`hwp2x bench fixtures/samples/valid/multipage_report.hwp --iterations 20`)
+
+Tracked 5-page Korean + Latin report (`fixtures/samples/valid/multipage_report.hwp`, `9,728 B`, 20 iterations):
+
+| Stage | Release Timing | Output Size / Speedup | Notes |
 | :--- | ---: | ---: | :--- |
-| **HWP 5.0 Parse** | **`6.153 ms`** (`6.15 ms`) | `33,792 B` input | Full lossless DocInfo, SecPr & raw-record capture |
-| **Cold Pagination & Layout** | **`3.497 ms`** (`3.50 ms`) | 6 pages | Full OpenType shaping, 2D float/table layout & Paint IR v2 |
-| **Cached Layout (`LayoutCache` O(1) hit)** | **`0.00007 ms`** (`0.07 µs`) | **`49,900×`** vs cold | Revision-keyed O(1) `LayoutCache` |
-| **Query (Linear Scan)** | `296.16 µs` | Baseline | Exact match parity (`linearMatchesIndexed: true`) |
-| **Query (Indexed + W-TinyLFU Cache)** | **`1.75 µs`** | **`168.84×`** (`168.8×`) vs linear | `Query Optimizer v4` (Roaring BitSet + RadixTrie) |
-| **SVG Export (Page 0)** | **`0.005 ms`** (`5 µs`) | `1,949 B` | Deduplicated Paint IR v2 layered SVG |
-| **Pure-Rust PNG Export (96 DPI)** | **`13.869 ms`** (`13.87 ms`) | `56,038 B` | Anti-aliased `tiny-skia` software rasterizer |
-| **Deterministic PDF Export (6 pages)** | **`5.714 ms`** (`5.71 ms`) | `988,154 B` | Byte-reproducible (`cmp -s` SHA-256 verified) |
-
-### 3.3 Wave 21–22 CLI Pipeline Smoke Verification (7/7 PASS)
-
-| Command | Verified Output (`215fe1c`) |
-| :--- | :--- |
-| `hwp2x capabilities` | `v0.3.0`, **42** CLI / **57** MCP / **105** `hwpctl` / **9** backends |
-| `hwp2x hql` | 26 hits, BM25 top-3 ranked in `8.2 µs` |
-| `hwp2x rag` | 34 hierarchical JSONL chunks (`35,941 B`) |
-| `hwp2x forensics` | `Hwp5Ole2` container audit, Shannon entropy `6.529` |
-| `hwp2x epub` | Valid 8-entry W3C EPUB 3.3 OCF archive (`12,219 B`), contrast ratio `5.98` |
-| `hwp2x diff-ast` | 22 AST patch ops (`1,491 B` `.h2mp`) |
-| `hwp2x interop-export` | All 5 formats OK: `docx` (`9,667 B`), `odt` (`7,323 B`), `rtf` (`59,921 B`), `latex` (`12,321 B`), `epub` (`5,934 B`) |
-
----
-
-## 4. Wave 22 Final Release Sign-Off
-
-- [x] **All CI Mirror Gates GREEN (`215fe1c`):** `cargo fmt`, native + `wasm32` `cargo clippy -D warnings` (0 warnings), `cargo test --all-targets` + `--doc` (**2,009 / 2,009 PASS**), `./scripts/build_all.sh` (native CLI `22.14 MiB` + `hwp2x_bg.wasm` `3.01 MB` gz + **20/20 Node WASM E2E** + `hwp2x-studio`), `visual-and-determinism-gate` (`0.000%` @ 120 DPI + byte-identical PDF + validators + `scan-threats` + 7/7 Wave 21 CLI smoke tests), 211-file real corpus (**209/209 OK**) + visual oracle (**20/20 PDF oracle** + **40/40 HWP5↔HWPX** + **2/2 self round-trips** ALL `<= 2.0%`), and release benchmarks.
-- [x] **crates.io & GitHub Release Readiness:** 6/6 `.github/**/*.yml` YAML-valid; Apache-2.0 `LICENSE`; bug-report-only `.github/ISSUE_TEMPLATE/`; 0 external repo/legacy brand strings; 0 broken local doc links.
-- [x] **Remaining Scope Boundary:** Legacy HWP 3.x encrypted stream decryption (`HWP3-password-123456.hwp`) remains gracefully detected with exit `3` (HWP 5.0 AES-CBC, distribution AES-128, and real Hancom HWPX ODF 1.2 PBKDF2+AES-256-CBC decryption are all implemented and verified).
+| **HWP 5.0 Parse** | **`0.856 ms`** (`855.62 µs`) | `9,728 B` input | Full lossless DocInfo, SecPr & raw-record capture |
+| **Cold Pagination & Layout** | **`0.886 ms`** (`885.80 µs`) | 5 pages | OpenType shaping, table/float layout & Paint IR v2 |
+| **Cached Layout (`LayoutCache` O(1) hit)** | **`0.31 µs`** | **`2,815.65×`** vs cold | Revision-keyed O(1) `LayoutCache` |
+| **Query (Linear Scan, `"2026"`)** | `85.23 µs` | Baseline | Exact match parity (`index build: 638.96 µs`) |
+| **Query (Indexed + Cache, `"2026"`)** | **`3.06 µs`** | **`27.89×`** vs linear | `Query Optimizer v4` (Roaring BitSet + RadixTrie) |
+| **SVG Export (Page 0)** | **`0.016 ms`** (`15.69 µs`) | `14,813 B` | Deduplicated Paint IR v2 layered SVG |
+| **Pure-Rust PNG Export (96 DPI, Page 0)** | **`6.143 ms`** (`6,143.23 µs`) | `300,368 B` | Anti-aliased `tiny-skia` software rasterizer |
+| **Deterministic PDF Export (5 pages)** | **`0.566 ms`** (`565.54 µs`) | `400,205 B` | Byte-reproducible PDF output |

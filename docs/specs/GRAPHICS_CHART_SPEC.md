@@ -1,8 +1,8 @@
 # Specification: MS-WMF, MS-EMF / EMF+, OOXML DrawingML Charts & Legacy OLE Charts
 
 **Target Repository:** `hwp2x` (`AquilaXk/hwp2x`, Apache-2.0)  
-**Scope:** 16-bit MS-WMF (`wmf`), 32-bit MS-EMF & EMF+ (`emf`), OOXML DrawingML Charts (`ooxml_chart`), and Legacy Hancom OLE Charts (`ole_chart`).  
-**Specification Scope:** Pure behavioral and functional specification written in original engineering prose, binary/XML structural schemas, playback algorithms, and security/edge-case checklists. Authoritative references are Microsoft `[MS-WMF]`, `[MS-EMF]`, `[MS-EMFPLUS]`, ECMA-376 Part 1 (DrawingML Charts), and published Hancom OLE chart container conventions. No third-party source code, comments, or literal lookup tables are included.
+**Scope:** 16-bit MS-WMF (`wmf`), 32-bit MS-EMF & EMF+ (`emf`), OOXML DrawingML Charts (`ooxml_chart`), and Legacy HWP OLE Charts (`ole_chart`).  
+**Specification Scope:** Pure behavioral and functional specification written in original engineering prose, binary/XML structural schemas, playback algorithms, and security/edge-case checklists. Authoritative references are `[MS-WMF]`, `[MS-EMF]`, `[MS-EMFPLUS]`, ECMA-376 Part 1 (DrawingML Charts), and published HWP OLE chart container conventions. No third-party source code, comments, or literal lookup tables are included.
 
 ---
 
@@ -13,7 +13,7 @@
 | **MS-WMF 16-bit (`src/emf/wmf.rs`)** | Aldus Placeable header + 18B `META_HEADER`; `SetWindowOrg`/`SetWindowExt`; lowest-free-slot table for Pen/Brush/placeholder Other; `MoveTo`/`LineTo`/`Rectangle`/`RoundRect`/`Ellipse`/`Polygon`/`Polyline`/`PolyPolygon`; basic 200k record cap. | `SaveDC`/`RestoreDC` DC stack; all 8 GDI mapping modes (`MM_TEXT`..`MM_ANISOTROPIC`) & viewport/offset/scale ops; full GDI objects (Hatched/Pattern/DIB brushes, Fonts w/ charset decoding, Palettes, Scanline Regions); `Arc`/`Chord`/`Pie`/Region drawing ops; clipping (`IntersectClipRect`/`ExcludeClipRect`/`OffsetClipRgn`/`SelectClipRegion`); `ROP2`/`bkMode`/`bkColor`/`polyFillMode`/`textAlign`; `TextOut`/`ExtTextOut` with `Dx` advances & CP949/Symbol decoding; all raster/DIB blits (`StretchDIBits`/`DibStretchBlt`/`SetDIBitsToDevice`/`BitBlt`/`PatBlt`) & ROP3; `META_ESCAPE` (embedded EMF, path/cap/join escapes). |
 | **MS-EMF 32-bit (`src/emf/mod.rs`)** | `EMR_HEADER` (`rclBounds` only), `EMR_EOF`, `CreatePen`, `CreateBrushIndirect`, `SelectObject`, `MoveToEx`, `LineTo`, `Rectangle`, `Ellipse`, `Polygon`/`Polyline` (32-bit & 16-bit). | Physical `rclFrame` viewport mapping & saturating-sub overflow defense; `SaveDC`/`RestoreDC` stack; `SetWorldTransform`/`ModifyWorldTransform` + window/viewport mapping; stock object handles (`0x8000_0000`); `ExtCreatePen` (geometric pens, custom dashes, caps/joins), `CreateDibPatternBrushPt`, `ExtCreateFontIndirectW`, `DeleteObject`; full Path Engine (`BeginPath`/`EndPath`/`CloseFigure`/`AbortPath`/`StrokePath`/`FillPath`/`StrokeAndFillPath`/`SelectClipPath`); Bezier & `PolyDraw` (`PolyBezier`/`PolyBezierTo`/`PolyLineTo`/`PolyPolygon`/`PolyPolyline` 32 & 16-bit, `RoundRect`, `Arc`/`ArcTo`/`Chord`/`Pie`); `ExtTextOutW`/`ExtTextOutA`; `StretchDIBits`/`BitBlt`/`StretchBlt`/`MaskBlt`/`AlphaBlend`/`GradientFill`; clipping (`IntersectClipRect`/`ExcludeClipRect`/`ExtSelectClipRgn` reset). |
 | **MS-EMF+ (`EMR_COMMENT`)** | Not implemented (silently skipped as unknown record). | Complete EMF+ comment stream framing on strict EMF record boundaries; `GetDC` GDI-interleaving fail-closed fallback; 64-slot EMF+ object table (`Brush`, `Pen`, `Path`, `Region`, `Image` bitmap/nested metafile, `Font`, `StringFormat`, `ImageAttributes`); world/page transforms & `Save`/`Restore`; clip rect/path/region; vector/image/text drawing ops (`FillRects`, `DrawLines`, `FillPath`, `DrawPath`, `DrawImagePoints`, `DrawString`, etc.) with strict resource & recursion budgets. |
-| **OOXML Charts (`src/ooxml_chart/mod.rs`)** | `Column`, `Bar`, `Line`, `Area`, `Scatter`, `Pie`, `Doughnut`; `Clustered`/`Stacked`/`PercentStacked`; `showVal`; basic cat/val axis titles; explicit `srgbClr`; wrapping bottom legend. | `Bar3D`/`Pie3D`/`Line3D`/`Area3D` with `view3D` camera projection; `OfPie` (pie-of-pie & bar-of-pie with `serLines`); `Bubble`, `Radar`, `Stock` (`hiLowLines`, `upDownBars` OHLC candles), `Surface`; `Combo` charts with per-series types & primary/secondary dual axes; full axis features (Date/Series axes, log scale, reversed order, cross-at, explicit min/max/major/minor units, tick mark styles, `dispUnits`, Excel `numFmt` format codes, `eaVert` vertical labels, multi-level categories); `dLbls`/`dLbl` point overrides & leader lines; `dTable` data tables; `trendline` (linear/exp/log/poly/power/movingAvg + $R^2$); `errBars`; right/left/top/overlay legend & `legend_absent`; owner-scoped `spPr`/`ln`, `schemeClr`/`sysClr` + `lumMod`/`lumOff` theme transforms & Hancom palette index; lossless XML byte-span patching (`ChartData`). |
+| **OOXML Charts (`src/ooxml_chart/mod.rs`)** | `Column`, `Bar`, `Line`, `Area`, `Scatter`, `Pie`, `Doughnut`; `Clustered`/`Stacked`/`PercentStacked`; `showVal`; basic cat/val axis titles; explicit `srgbClr`; wrapping bottom legend. | `Bar3D`/`Pie3D`/`Line3D`/`Area3D` with `view3D` camera projection; `OfPie` (pie-of-pie & bar-of-pie with `serLines`); `Bubble`, `Radar`, `Stock` (`hiLowLines`, `upDownBars` OHLC candles), `Surface`; `Combo` charts with per-series types & primary/secondary dual axes; full axis features (Date/Series axes, log scale, reversed order, cross-at, explicit min/max/major/minor units, tick mark styles, `dispUnits`, OOXML `numFmt` format codes, `eaVert` vertical labels, multi-level categories); `dLbls`/`dLbl` point overrides & leader lines; `dTable` data tables; `trendline` (linear/exp/log/poly/power/movingAvg + $R^2$); `errBars`; right/left/top/overlay legend & `legend_absent`; owner-scoped `spPr`/`ln`, `schemeClr`/`sysClr` + `lumMod`/`lumOff` theme transforms & HWP palette index; lossless XML byte-span patching (`ChartData`). |
 | **Legacy OLE Charts (`ole_chart`)** | Not implemented (relies solely on `OOXMLChartContents` XML stream if present). | Binary probing & routing across `OOXMLChartContents` vs legacy `Contents` (`ChartOBJ`/`VtChart`/`VtDataGrid`) vs `OlePres000` preview; `VtDataGrid` dimension-authoritative grid scanner & `Rows`/`Columns` series-axis orientation detection with provenance; bounded `VtChart 6` presentation archive parser (axis ranges/divisions, secondary axes, backdrops, fonts, pie start angle, legacy column/combo/percent-bar/pie renderers); renderer-neutral OLE Chart IR JSON export. |
 
 ---
@@ -26,7 +26,7 @@ A WMF stream consists of an optional 22-byte **Aldus Placeable Metafile Header**
 
 1. **Aldus Placeable Header (22 bytes, optional)**:
    - Magic key: 32-bit little-endian `0x9AC6CDD7`.
-   - Handle (2B, zero), Bounding Box (`left`, `top`, `right`, `bottom` as signed 16-bit integers in logical units), `Inch` (unsigned 16-bit logical units per inch, must be non-zero for physical sizing), Reserved (4B), Checksum (16-bit XOR of the preceding ten 16-bit words; validate softly or log diagnostic on mismatch without rejecting real-world Hancom files that omit checksum updates).
+   - Handle (2B, zero), Bounding Box (`left`, `top`, `right`, `bottom` as signed 16-bit integers in logical units), `Inch` (unsigned 16-bit logical units per inch, must be non-zero for physical sizing), Reserved (4B), Checksum (16-bit XOR of the preceding ten 16-bit words; validate softly or log diagnostic on mismatch without rejecting real-world HWP files that omit checksum updates).
    - When valid non-degenerate bounds (`right != left` and `bottom != top`) are present, initialize the logical viewport extent and mark window extent as explicitly established so auto-expansion does not distort aspect ratio.
 2. **Standard `META_HEADER` (18 bytes, required)**:
    - `mtType` (u16: `1` = MemoryMetafile, `2` = DiskMetafile).
@@ -210,7 +210,7 @@ WMF uses implicit handle assignment:
 
 ### 2.6 EMF+ (`[MS-EMFPLUS]`) Comment Stream Specification
 
-Many Office/Hancom embedded metafiles carry dual GDI + GDI+ (EMF+) graphics inside `EMR_COMMENT` records (`iType == 70`).
+Many office/HWP embedded metafiles carry dual GDI + GDI+ (EMF+) graphics inside `EMR_COMMENT` records (`iType == 70`).
 
 #### Stream Extraction & Dual-Mode Safety Contract
 1. **Strict Record-Boundary Parsing**: Extract EMF+ records ONLY by walking valid 4-byte-aligned EMF records and matching `iType == 70` whose comment payload begins with 4-byte signature `"EMF+"` (`0x2B464D45`). Never scan raw bytes with substring searches.
@@ -312,8 +312,8 @@ All `<c:plotArea>` children MUST be parsed in document order so heterogeneous co
   - `c:majorTickMark` / `c:minorTickMark` (`out`, `in`, `cross`, `none`), `c:tickLblPos` (`nextTo`, `high`, `low`, `none`), `c:tickLblSkip` (auto-skip overlapping category labels when width is tight).
   - Support label rotation (`a:bodyPr@rot`), East Asian vertical category text (`a:bodyPr@vert="eaVert"`), and multi-level category trees (`c:multiLvlStrRef` grouped bracket headers).
   - Render `c:majorGridlines` and `c:minorGridlines` behind data geometry using their dedicated `<c:spPr><a:ln>` stroke.
-- **Excel/OOXML Number Format Engine (`numFmt@formatCode`)**:
-  - Parse 1-to-4 semicolon-separated format sections (`positive;negative;zero;text`), bracketed color/locale tokens, quoted literals, `#`/`0` digit placeholders, `,` thousands grouping and trailing `,` scaling (by 1000 per comma), `%` percentage ($\times 100$), `E+00` scientific notation, currency prefixes/suffixes (`₩`, `$`, `€`, `¥`), and Excel serial date codes (`yyyy-mm-dd`, `yy.mm`, `m/d`).
+- **OOXML Number Format Engine (`numFmt@formatCode`)**:
+  - Parse 1-to-4 semicolon-separated format sections (`positive;negative;zero;text`), bracketed color/locale tokens, quoted literals, `#`/`0` digit placeholders, `,` thousands grouping and trailing `,` scaling (by 1000 per comma), `%` percentage ($\times 100$), `E+00` scientific notation, currency prefixes/suffixes (`₩`, `$`, `€`, `¥`), and spreadsheet serial date codes (`yyyy-mm-dd`, `yy.mm`, `m/d`).
 
 ### 3.3 Titles, Legends, Data Labels, Data Tables, Trendlines, Error Bars & Styling
 
@@ -340,10 +340,10 @@ All `<c:plotArea>` children MUST be parsed in document order so heterogeneous co
   - Direction `errDir` (`x` | `y`), bar type `errBarType` (`both` | `plus` | `minus`), end-cap toggle `noEndCap`, and value modes `errValType` (`fixedVal`, `percentage`, `stdDev`, `stdErr`, `cust` with `plus`/`minus` value arrays).
 - **Owner-Scoped Styling & Theme Colors**:
   - Resolve `<c:spPr>` strictly by exact XML ancestor path (`chartSpace`, `plotArea`, `ser`, `dPt`, `marker`, `dLbls`, `*Ax`, `majorGridlines`) so nested `noFill` or thin borders on markers/labels NEVER leak up to overwrite the owning series stroke or fill!
-  - Resolve DrawingML color nodes: `a:srgbClr`, `a:sysClr@lastClr`, `a:schemeClr` (`accent1..6`, `dk1`, `lt1`, `tx1`, `bg1`, `hlink`) mapped via the owning document's theme palette or Hancom `ho:hncChartStyle/@colorIndex` (default Office/Hancom multi-color series cycle when unspecified).
+  - Resolve DrawingML color nodes: `a:srgbClr`, `a:sysClr@lastClr`, `a:schemeClr` (`accent1..6`, `dk1`, `lt1`, `tx1`, `bg1`, `hlink`) mapped via the owning document's theme palette or HWP `ho:hncChartStyle/@colorIndex` (default OOXML/HWP multi-color series cycle when unspecified).
   - Apply DrawingML HSL/RGB color transforms in canonical order: `lumMod`, `lumOff`, `tint`, `shade`, `satMod`, `satOff`, `alpha`.
 - **Lossless XML Byte-Span Editing (`ChartData`)**:
-  - Provide a non-destructive XML byte-span scanner recording exact byte offsets of `<c:ser>`, `<c:pt>`, `<c:v>`, `<c:ptCount val="...">`, `<c:idx>`, `<c:order>`, and series `<c:spPr>`/`<c:symbol>`, while skipping `<c:extLst>`, `<c:dLbls>`, `<c:trendline>`, `<c:errBars>`, and `<c:dPt>` subtrees so chart edits patch minimal byte ranges without destroying Hancom extensions (`ho:hncChartStyle`) or Excel formulas (`c:f`).
+  - Provide a non-destructive XML byte-span scanner recording exact byte offsets of `<c:ser>`, `<c:pt>`, `<c:v>`, `<c:ptCount val="...">`, `<c:idx>`, `<c:order>`, and series `<c:spPr>`/`<c:symbol>`, while skipping `<c:extLst>`, `<c:dLbls>`, `<c:trendline>`, `<c:errBars>`, and `<c:dPt>` subtrees so chart edits patch minimal byte ranges without destroying vendor extensions (`ho:hncChartStyle`) or spreadsheet formulas (`c:f`).
   - Guard unsafe edits: fail closed on non-sequential/sparse `c:pt idx`, multi-level category headers (`multiLvlStrCache`) for CSV export, or head/tail series mutations on `upDownBars` OHLC charts.
 
 ### 3.4 Legacy OLE Chart Binary Stream Extraction (`ole_chart`)
@@ -352,8 +352,8 @@ HWP 5.0 documents embed charts inside OLE2 Compound File Binary (`BinData/BINxxx
 
 1. **Stream Detection & Priority Routing**:
    - Inspect CFB streams inside the OLE container in priority order:
-     1. **`OOXMLChartContents`** (modern Hancom Office OOXML `<c:chartSpace>` XML stream) → delegate directly to the OOXML chart parser & renderer.
-     2. **Legacy `Contents`** (Hancom/VisualTools `ChartOBJ` / `VtChart` / `VtDataGrid` binary archive) → parse with the legacy OLE chart engine below.
+     1. **`OOXMLChartContents`** (modern HWP OOXML `<c:chartSpace>` XML stream) → delegate directly to the OOXML chart parser & renderer.
+     2. **Legacy `Contents`** (legacy OLE `ChartOBJ` / `VtChart` / `VtDataGrid` binary archive) → parse with the legacy OLE chart engine below.
      3. **Cached Preview Fallback (`OlePres000`, `CONTENTS` WMF/EMF/DIB/PNG)** → render via WMF/EMF/image decoder if the chart archive version is unsupported.
 2. **Probing & Diagnostics (`OleChartContentsProbe`)**:
    - Inspect stream length, leading signature words, CFB nesting, and marker presence (`ChartOBJ`, `VtChart`, `VtDataGrid`, `VtChartTitle`) to emit deterministic, structured errors (`EMPTY_CONTENTS`, `CONTENTS_TOO_SHORT`, `UNSUPPORTED_CONTENTS_LAYOUT`) rather than panicking.

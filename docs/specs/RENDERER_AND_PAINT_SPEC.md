@@ -13,7 +13,7 @@
 The target `hwp2x` rendering pipeline cleanly separates five deterministic stages:
 
 1. **Style & Metric Resolution (`style_resolver`, `font_env`, `font_metrics`)**: Resolves 7-script font faces, fallback chains, character/paragraph/border-fill/tab styles, OpenType glyph metrics, kerning, and PUA/Old-Hangul composition rules under an explicit `RenderProfile` (`Screen` vs `Print`).
-2. **Inline Composition & Typesetting (`typeset`)**: Breaks paragraphs into visual lines honoring Hancom Kinsoku prohibition classes, script-aware word/char wrapping, BiDi ordering, vertical writing (`tategaki`), ruby/dutmal (`덧말`), emphasis marks (`SymMark`), tab stops with leaders, justification/distribution, and `LINE_SEG` reconciliation.
+2. **Inline Composition & Typesetting (`typeset`)**: Breaks paragraphs into visual lines honoring HWP Kinsoku prohibition classes, script-aware word/char wrapping, BiDi ordering, vertical writing (`tategaki`), ruby/dutmal (`덧말`), emphasis marks (`SymMark`), tab stops with leaders, justification/distribution, and `LINE_SEG` reconciliation.
 3. **Block, Float & Table Layout (`float_placement`, `table_layout`, `equation`, `shape`)**: Positions inline and floating objects (pictures, tables, shapes, textboxes, equations, charts, form controls) with exclusion-zone algebra, caption attachment, 2D spanned table grids, nested tables, and multi-page row/cell splitting.
 4. **Pagination & Page Furniture (`pagination`)**: Flows columns (`Newspaper`, `BalancedNewspaper`, `Parallel`), footnotes/endnotes with dynamic height convergence, headers/footers, master pages, page border-fills, watermarks, line numbering, auto-numbers, memos, and track-change annotations into ordered pages.
 5. **Paint IR & Multi-Backend Replay (`paint`, `svg`, `png`, `pdf`, `html5`)**: Lowers positioned pages into a backend-agnostic `PageLayerTree` (4 replay planes, hierarchical transforms/clips, deduplicated `ResourceArena`, `TextSourceTable`, and optional glyph outlines) consumed uniformly by SVG, pure-Rust `tiny-skia` PNG, deterministic PDF 1.4–1.7, Canvas2D, and semantic HTML5.
@@ -22,11 +22,11 @@ The target `hwp2x` rendering pipeline cleanly separates five deterministic stage
 
 | Subsystem | Current `hwp2x` Baseline | Key Gaps to Full Parity |
 | :--- | :--- | :--- |
-| **Typesetting (`typeset`)** | Basic UTF-8 wrapping, simple Kinsoku checks, basic Left/Right/Center/Justify/Distribute, ratio/spacing hints, basic Left/Right/Center/Decimal tabs, simple vertical CJK/Latin split, OpenType `ttf-parser` metrics & ASCII kerning. | Full 7-script per-character font resolution & fallback; `rel_size`/`offset`/`condense`/`auto_space`; `BreakLatinWord`/`BreakNonLatinWord` hyphenation/keep-word rules; `Distribute` vs `Divide` last-line semantics; Old Hangul conjoining Jamo & Hancom PUA shaping; BiDi RTL visual runs; Ruby/Dutmal (`덧말`); Emphasis marks (`SymMark`); full text effects (6-style outline, drop/continuous shadow, emboss/engrave, char overlap); full leader dot/circle geometry; complete vertical writing (tate-chu-yoko, vertical punctuation). |
+| **Typesetting (`typeset`)** | Basic UTF-8 wrapping, simple Kinsoku checks, basic Left/Right/Center/Justify/Distribute, ratio/spacing hints, basic Left/Right/Center/Decimal tabs, simple vertical CJK/Latin split, OpenType `ttf-parser` metrics & ASCII kerning. | Full 7-script per-character font resolution & fallback; `rel_size`/`offset`/`condense`/`auto_space`; `BreakLatinWord`/`BreakNonLatinWord` hyphenation/keep-word rules; `Distribute` vs `Divide` last-line semantics; Old Hangul conjoining Jamo & legacy HWP PUA shaping; BiDi RTL visual runs; Ruby/Dutmal (`덧말`); Emphasis marks (`SymMark`); full text effects (6-style outline, drop/continuous shadow, emboss/engrave, char overlap); full leader dot/circle geometry; complete vertical writing (tate-chu-yoko, vertical punctuation). |
 | **Float Placement (`float_placement`)** | Basic `ReservedZone` list for `Square` & `TopAndBottom` wraps, replay-plane mapping for `BehindText`/`InFrontOfText`, `treat_as_char` inline flow. | Full `HorzRelTo`/`VertRelTo` anchor origins (`Paper`, `Page`, `Column`, `Para`, `Line`, `Char`) & `Inside`/`Outside` mirror alignments; `Tight`/`Through` contour wrapping; `TextFlow` side rules (`BothSides`, `LeftOnly`, `RightOnly`, `LargestOnly`); multi-float horizontal lane splitting & vertical push-down; `allow_overlap` resolution; floating/inline captions with atomic host movement. |
 | **Table Layout (`table_layout`)** | 2D `col_span`/`row_span` occupancy grid, explicit column widths, nested tables, row-level & basic cell-level splits, `repeat_header`, 12 `BorderLineKind` variants, solid/linear gradient/6 hatch cell fills. | Auto vs fixed column width solver & cell-spacing outer/inner geometry; cell-level `CellBreak` with straddling `row_span` fragments & continuation border edges; `90°`/`270°` rotated cells; diagonal/anti-diagonal cell lines (single/double/triple/crooked); missing border styles (`Wave`, `DoubleWave`, `Thick3D`, `Slim3D`, 3D bevels, shared-edge precedence); radial/conical/square gradients & all 15 image-fill tiling/alignment modes. |
 | **Pagination & Page Furniture** | Equal-width multi-column flow + solid separator line, simple footnotes at page bottom, `Both`/`Even`/`Odd` headers/footers & master pages, `LINE_SEG` vpos sync. | `BalancedNewspaper` & `Parallel` columns, unequal column widths, mid-page column switches; full footnote/endnote auto-flow convergence, custom separators, multi-page footnote continuation, numbering formats & restart scopes; `PageHiding` flags; `master_front` z-plane; page border-fills (`Paper`/`Page`/`Border`) & watermarks; line numbering; full auto-numbers (`NewNum`, `PageNumPos`); hidden comments, margin memos & track-change visual rendering. |
-| **Equations & Drawing Shapes** | ~55 equation symbols, 15 decorations, fractions/roots/matrices/cases/pile/longdiv/limits; basic `Rectangle`/`Ellipse`/`Line`/`Polygon`/`Arc`/`Curve` with solid fill/stroke. | Complete ~85+ Hancom Equation Script v6.0 dispatch catalog (`LSUB`/`LSUP`, `EQALIGN`, `REL`/`BUILDREL`, `COL`/`LCOL`/`RCOL`, `CHOOSE`/`BINOM`, `LADDER`/`SLADDER`, `BENZENE`, `COLOR`, `PHANTOM`, LaTeX compat aliases, `FontStyleKind` blackboard/calligraphy/fraktur/sans/mono, math-axis stretchable delimiters); rounded rectangles, `ConnectLine`, `Container` group transforms/flips/rotations, 10 arrowhead/tail-cap shapes × 9 sizes, `TextArt`/WordArt, and all 7 `FormObject` classic controls. |
+| **Equations & Drawing Shapes** | ~55 equation symbols, 15 decorations, fractions/roots/matrices/cases/pile/longdiv/limits; basic `Rectangle`/`Ellipse`/`Line`/`Polygon`/`Arc`/`Curve` with solid fill/stroke. | Complete ~85+ HWP Equation Script v6.0 dispatch catalog (`LSUB`/`LSUP`, `EQALIGN`, `REL`/`BUILDREL`, `COL`/`LCOL`/`RCOL`, `CHOOSE`/`BINOM`, `LADDER`/`SLADDER`, `BENZENE`, `COLOR`, `PHANTOM`, LaTeX compat aliases, `FontStyleKind` blackboard/calligraphy/fraktur/sans/mono, math-axis stretchable delimiters); rounded rectangles, `ConnectLine`, `Container` group transforms/flips/rotations, 10 arrowhead/tail-cap shapes × 9 sizes, `TextArt`/WordArt, and all 7 `FormObject` classic controls. |
 | **Paint IR & Output Backends** | `PageLayerTree` v1 (4 flat plane op lists, 14 `PaintOp`s, `ClipRectPush`/`ClipPop`, `GlyphOutlineRun` sidecar); SVG, `tiny-skia` PNG, PDF 1.4 (paths, PNG XObjects, linear gradient strips). | Hierarchical `LayerNode` tree (affine transforms, `ClipPath`, opacity, blend modes); `ResourceArena` & `TextSourceTable`; full `PaintOp` set (radial/conical/square gradients, image crop/alpha/mask/watermark effects, dash arrays/caps/joins, hyperlink/bookmark ops); PDF `/Outlines` bookmark tree, URI/GoTo link annotations, `/ExtGState` alpha & `/SMask`, native `/Shading` gradients, embedded TrueType subsetting + `/ToUnicode` CMap; SVG webfont subsetting & `<a href>`; full semantic + fixed-layout HTML5 export. |
 
 ---
@@ -35,9 +35,9 @@ The target `hwp2x` rendering pipeline cleanly separates five deterministic stage
 
 ### 1.1 Multi-Script Font Selection & Metric Resolution
 
-Every `CharShape` defines seven independent script slots indexed in canonical Hancom order:
+Every `CharShape` defines seven independent script slots indexed in canonical HWP 5.0 order:
 
-1. **Hangul** — Modern Hangul syllables (`U+AC00..U+D7A3`), Hangul Compatibility Jamo, Conjoining Jamo (`U+1100..U+11FF`), Extended-A/B Jamo, and Hancom Old-Hangul PUA codepoints.
+1. **Hangul** — Modern Hangul syllables (`U+AC00..U+D7A3`), Hangul Compatibility Jamo, Conjoining Jamo (`U+1100..U+11FF`), Extended-A/B Jamo, and legacy HWP Old-Hangul PUA codepoints.
 2. **Latin** — Basic Latin, Latin-1 Supplement, Latin Extended-A/B/Additional, ASCII digits, and basic ASCII punctuation (unless classified as Symbol or inherited from surrounding script context).
 3. **Hanja** — CJK Unified Ideographs (BMP and Extension blocks), CJK Compatibility Ideographs, CJK Radicals/Strokes.
 4. **Japanese** — Hiragana, Katakana, Katakana Phonetic Extensions, Halfwidth Katakana.
@@ -47,8 +47,8 @@ Every `CharShape` defines seven independent script slots indexed in canonical Ha
 
 #### Functional Requirements
 - **Per-Character Slot Dispatch**: Each grapheme cluster MUST resolve its primary font face, horizontal ratio (`ratio[slot]`), character spacing (`spacing[slot]`), relative size (`rel_size[slot]`), and vertical baseline offset (`offset[slot]`) from its classified script slot.
-- **Ambiguous Punctuation & Whitespace Inheritance**: Space (`U+0020`) and script-neutral punctuation inherit metrics according to Hancom's declared script rule (under `use_font_space = false`, inter-word space defaults to a half-em width scaled by the active Hangul/Latin slot ratio; under `use_font_space = true`, the actual `U+0020` glyph advance from the resolved font face is used).
-- **Fallback Chain**: When the primary document font lacks a glyph for a codepoint, resolution MUST walk in deterministic order: (a) document-declared `SubstFont`, (b) Hancom standard alias table (e.g., Batang/Myeongjo → Noto Serif KR, Dotum/Gulim/Malgun → Noto Sans KR, Gungsuh → serif display), (c) script-matched system fallback font, (d) symbol/math fallback font, (e) deterministic missing-glyph box with fallback width.
+- **Ambiguous Punctuation & Whitespace Inheritance**: Space (`U+0020`) and script-neutral punctuation inherit metrics according to the HWP declared script rule (under `use_font_space = false`, inter-word space defaults to a half-em width scaled by the active Hangul/Latin slot ratio; under `use_font_space = true`, the actual `U+0020` glyph advance from the resolved font face is used).
+- **Fallback Chain**: When the primary document font lacks a glyph for a codepoint, resolution MUST walk in deterministic order: (a) document-declared `SubstFont`, (b) standard Korean font alias table (e.g., Batang/Myeongjo → Noto Serif KR, Dotum/Gulim/Malgun → Noto Sans KR, Gungsuh → serif display), (c) script-matched system fallback font, (d) symbol/math fallback font, (e) deterministic missing-glyph box with fallback width.
 - **Synthetic Bold & Italic**: When a requested bold or italic style has no native font face variant, the renderer MUST emit deterministic synthetic bold (stroke dilation or multi-pass offset proportional to font size) and synthetic italic (horizontal shear transform around the glyph baseline, typically ~12–14 degrees) without altering logical character identity.
 
 ### 1.2 Character Metrics, Scaling, Spacing & Kerning
@@ -56,7 +56,7 @@ Every `CharShape` defines seven independent script slots indexed in canonical Ha
 For each character cluster $i$ with base font size $S$ (converted from `HWPUNIT` at `1 pt = 100 HWPUNIT`):
 - **Effective Font Size**: $S_{\text{eff}} = S \times (\text{rel\_size} / 100.0)$, further multiplied by a superscript/subscript scale factor (typically ~0.58–0.60) when `superscript` or `subscript` is enabled.
 - **Horizontal Scaling (`ratio`)**: Glyph advance and glyph outline X-coordinates scale by $R = \text{ratio} / 100.0$ (clamped to `[0.50, 2.00]`).
-- **Character Spacing (`spacing`)**: Additional inter-character tracking $\Delta x = S_{\text{eff}} \times (\text{spacing} / 100.0)$ is added after each character (except optionally suppressed on the trailing edge of the last visible character of a line per Hancom justification rules).
+- **Character Spacing (`spacing`)**: Additional inter-character tracking $\Delta x = S_{\text{eff}} \times (\text{spacing} / 100.0)$ is added after each character (except optionally suppressed on the trailing edge of the last visible character of a line per HWP justification rules).
 - **Vertical Offset (`offset`)**: Baseline shifts vertically by $\Delta y = -S_{\text{eff}} \times (\text{offset} / 100.0)$ (positive offset raises the glyph; negative lowers it). Superscript shifts upward by ~0.35–0.42 em; subscript shifts downward by ~0.15–0.20 em.
 - **Kerning**: When `use_kerning` is enabled, pairwise horizontal kerning from OpenType `kern` or `GPOS` tables between adjacent glyphs from the same resolved font face MUST be applied, scaled by $S_{\text{eff}} \times R / \text{UPEM}$.
 - **Auto-Spacing (`auto_space_ea_eng`, `auto_space_ea_num`)**: When enabled on `ParaShape`, insert an extra thin gap (~1/8 to 1/6 em) at transitions between East Asian (Hangul/Hanja/Kana) characters and Latin letters or ASCII digits respectively, without creating an artificial break opportunity.
@@ -77,7 +77,7 @@ Line breaking transforms a paragraph's sequence of runs and inline boxes into vi
 - **Explicit Controls**: Hard line breaks (`LineBreak` / `U+000A`), non-breaking spaces (`U+00A0`), non-breaking hyphens (`U+2011`), and zero-width joiners MUST be respected strictly.
 
 #### Kinsoku Character Classes (Prose Specification)
-When line-break prohibition is enabled (default in Hancom documents, optionally augmented by document-level `ForbiddenChar` overrides):
+When line-break prohibition is enabled (default in HWP documents, optionally augmented by document-level `ForbiddenChar` overrides):
 1. **Line-Start Prohibited Characters (`행두 금칙 문자`)**: Characters that MUST NOT begin a new wrapped line:
    - Closing brackets, parentheses, braces, angle brackets, and corner quotes (ASCII, CJK, Fullwidth, and typographic curly closing quotes).
    - Sentence-ending and clause-separating punctuation (periods, commas, ideographic full stops/commas, semicolons, colons, exclamation/question marks, middle dots, ellipses).
@@ -103,7 +103,7 @@ Given a visual line with content width $W_{\text{used}}$ and available line widt
   - Distribute $\Delta > 0$ preferentially across inter-word spaces; when a line has no inter-word spaces (or CJK/Hangul text with minimal spaces), distribute across inter-character boundaries (excluding inside Latin words under `KeepWord` unless no other gaps exist) weighted so Hangul/CJK clusters expand smoothly without distorting Latin kerning pairs.
 - **`Distribute` (`배분 정렬`)**:
   - Applies to ALL lines including the last line and short lines.
-  - Distributes $\Delta$ evenly across every inter-character gap (`N - 1` gaps for `N` visible grapheme clusters; if `N == 1`, center or left-align per Hancom single-char rule).
+  - Distributes $\Delta$ evenly across every inter-character gap (`N - 1` gaps for `N` visible grapheme clusters; if `N == 1`, center or left-align per HWP single-char rule).
 - **`Divide` / `DistributeSpace` (`나눔 정렬`)**:
   - Applies to ALL lines including the last line.
   - Distributes $\Delta$ strictly across inter-word space gaps only (keeping characters inside each word at natural spacing). If a line has zero spaces, falls back to left alignment.
@@ -122,14 +122,14 @@ Each paragraph references a `TabDef` containing optional automatic tabs (`auto_t
   - `Solid` / `Thick`: Horizontal rule aligned near the baseline (offset ~0.05–0.15 em above/below baseline depending on style).
   - `Dash` / `LongDash`: Dashed horizontal stroke pattern.
   - `Dot`: Repeated small circular dots scaled proportionally to font size (pitch proportional to em, dot diameter matching middle-dot proportions) positioned along a consistent global grid so vertically adjacent TOC rows align their dots.
-  - `CircleDot`: Fixed-pitch circular dot sequence (independent of font size, round-capped zero-length dashes at canonical 1.2 pt diameter / 3.0 pt pitch) matching Hancom's TOC circle leader style.
+  - `CircleDot`: Fixed-pitch circular dot sequence (independent of font size, round-capped zero-length dashes at canonical 1.2 pt diameter / 3.0 pt pitch) matching the HWP TOC circle leader style.
 
 ### 1.6 Combining Marks, Old Hangul (`옛한글`) & BiDi
 
 - **Grapheme Clustering**: Segment text into Unicode Extended Grapheme Clusters (UAX #29) so combining diacritics, variation selectors, and Hangul Jamo sequences never split across line wraps or justification gaps.
 - **Combining Marks**: Position non-spacing marks (`Mn`) relative to their base glyph using OpenType `GPOS` mark-to-base anchors when available, or bounding-box centering fallback when the font lacks `GPOS`.
 - **Old Hangul (`옛한글`)**:
-  - Detect Hangul Conjoining Jamo sequences (`L+ V+ T*` covering `U+1100..U+11FF`, `U+A960..U+A97F`, `U+D7B0..U+D7FF`) and Hancom legacy PUA Old-Hangul codepoints (`U+E0BC..U+F8FF`).
+  - Detect Hangul Conjoining Jamo sequences (`L+ V+ T*` covering `U+1100..U+11FF`, `U+A960..U+A97F`, `U+D7B0..U+D7FF`) and legacy HWP PUA Old-Hangul codepoints (`U+E0BC..U+F8FF`).
   - Compose modern syllables to NFC where lossless, and retain archaic sequences as single zero-split syllable clusters shaped via OpenType `ljmo`/`vjmo`/`tjmo` features (or synthesized geometric Jamo placement when no Old-Hangul font is installed).
 - **Bidirectional Text (UAX #9)**: Detect RTL scripts (Arabic, Hebrew, Syriac, Thaana) within paragraphs, resolve embedding levels, reorder visual runs left-to-right for painting while preserving logical character order in `TextSourceTable`, and apply Arabic contextual joining (initial/medial/final/isolated forms).
 
@@ -159,7 +159,7 @@ When a section (`Section.vertical_mode`) or table cell specifies vertical writin
   - `Strikeout` supports single, double, dashed, and dotted styles at ~0.32–0.38 em above the baseline with explicit `strikeout_color`.
   - Trailing justification spaces at soft-wrap line ends MUST NOT carry stray underline extensions beyond the trimmed line ink width.
 - **Character Effects**:
-  - `Outline` (6 Hancom outline styles: solid, dotted, thick solid, dashed, dash-dot, dash-dot-dot): Stroke glyph outlines with transparent fill using a 1/600-inch print pen quantum (1 quantum normal, 2 quanta thick) with round line-caps and round line-joins.
+  - `Outline` (6 HWP outline styles: solid, dotted, thick solid, dashed, dash-dot, dash-dot-dot): Stroke glyph outlines with transparent fill using a 1/600-inch print pen quantum (1 quantum normal, 2 quanta thick) with round line-caps and round line-joins.
   - `Shadow`: `Drop` shadow (single offset copy at `(dx%, dy%)` of font size in `shadow_color`) and `Continuous` shadow (extruded offset trail connecting glyph to drop point).
   - `Emboss` / `Engrave`: Dual highlight/shadow offset passes (light top-left + dark bottom-right for emboss; reversed for engrave) with neutral/body face fill.
   - `ShadeColor`: Background highlight rectangle spanning the run's ascent-to-descent box painted immediately behind the text run.
@@ -168,7 +168,7 @@ When a section (`Section.vertical_mode`) or table cell specifies vertical writin
 ### 1.9 `LINE_SEG` Reconciliation vs. Fresh Reflow
 
 HWP 5.0 and HWPX files often include precomputed `LINE_SEG` records (`text_start_pos`, `vpos`, `line_height`, `text_height`, `baseline_distance`, `line_spacing`, `column_start_x`, `segment_width`, `flags`).
-- When a document has not been edited since parsing and `LINE_SEG` metadata is valid and monotonic, the layout engine MAY use `vpos`, `line_height`, `baseline_distance`, and `segment_width` as authoritative vertical/horizontal anchors for pixel-faithful Hancom Viewer parity, while still re-measuring glyph runs accurately.
+- When a document has not been edited since parsing and `LINE_SEG` metadata is valid and monotonic, the layout engine MAY use `vpos`, `line_height`, `baseline_distance`, and `segment_width` as authoritative vertical/horizontal anchors for pixel-faithful reference viewer parity, while still re-measuring glyph runs accurately.
 - Whenever a paragraph is modified, lacks `LINE_SEG`, or exhibits inconsistent/corrupt `LINE_SEG` bounds (e.g., negative widths, out-of-range offsets, stale post-edit cache), the engine MUST seamlessly switch to fresh reflow calculation without panicking.
 
 ---
@@ -215,7 +215,7 @@ Every floating object (`Table`, `Picture`, `Shape`, `TextBox`, `Equation`, `Char
    - For each intersecting `Square`/`Tight`/`Through` zone: compute the zone's horizontal exclusion span $[E_0, E_1]$ across $[y, y + h]$ (applying `LeftOnly`/`RightOnly`/`LargestOnly` expansion to $C_0$ or $C_1$ as appropriate) and subtract $[E_0, E_1]$ from the interval list.
    - Discard any surviving lane narrower than the minimum viable glyph width (or smaller than the next unbreakable word/cluster when no smaller break exists).
    - If no viable lane survives at $y$, step $y$ downward to the smallest `zone.bottom` among blocking zones and retry; if $y + h$ exceeds `content_bottom`, trigger a column/page break.
-3. Deferred floats: When a float anchored in a paragraph overflows the remaining page height (`flow_with_text = true`), defer the float to the top of the next column/page while allowing subsequent inline text (or pushing the host line per Hancom paragraph-anchor semantics) to resolve without overlap.
+3. Deferred floats: When a float anchored in a paragraph overflows the remaining page height (`flow_with_text = true`), defer the float to the top of the next column/page while allowing subsequent inline text (or pushing the host line per HWP paragraph-anchor semantics) to resolve without overlap.
 
 ### 2.4 Inline & Floating Captions
 
@@ -236,7 +236,7 @@ Any object (`Table`, `Picture`, `Shape`, `Equation`, `Chart`) may carry an attac
 2. **Column Width Solver**:
    - **Fixed Mode (default in HWP/HWPX)**: Collect exact column boundary coordinates from cell `width` values across rows (prioritizing `col_span == 1` cells, then solving linear constraints for multi-column spans so spanned cell width equals the sum of spanned columns plus enclosed `cell_spacing`).
    - **Auto-Sizing Fallback**: When explicit widths are absent or zero, measure each column's intrinsic minimum (longest unbreakable word/inline object) and maximum (unwrapped single-line width) content widths and distribute available container width proportionally.
-   - **Container Clamping**: If `table.width` exceeds the available column width and `treat_as_char` or auto-fit applies, preserve explicit column coordinates when matching saved Hancom geometry (`LINE_SEG` / print parity) or proportionally scale when reflowing into a narrower column.
+   - **Container Clamping**: If `table.width` exceeds the available column width and `treat_as_char` or auto-fit applies, preserve explicit column coordinates when matching saved HWP geometry (`LINE_SEG` / print parity) or proportionally scale when reflowing into a narrower column.
 3. **Cell Spacing & Outer Margins**:
    - When `cell_spacing > 0`, inset every cell by `cell_spacing` on all four sides (resulting in a `2 * cell_spacing` gutter between adjacent cells and `cell_spacing` inside the table's outer border-fill box).
    - Apply `table.outer_margin` (`left`, `right`, `top`, `bottom`) outside the table border box for surrounding paragraph spacing and float exclusion.
@@ -251,7 +251,7 @@ Any object (`Table`, `Picture`, `Shape`, `Equation`, `Chart`) may carry an attac
 ### 3.3 Cell Text Rotation & Nested Tables
 
 - **Cell Rotation (`0°`, `90°`, `270°`)**: When a cell specifies rotated text direction (e.g., 90° clockwise or 270° counter-clockwise), swap the layout measure axis: wrap paragraphs against the cell's inner **height** (`cell_h - pad_top - pad_bottom`), measure stacked line extent against the inner **width**, apply horizontal/vertical alignment in the rotated frame, and emit a `LayerNode` affine rotation transform around the cell's origin.
-- **Nested Tables**: A `TableCell` may contain arbitrary nested `Table` controls (observed up to 64+ nested tables in real Hancom documents). Layout MUST recurse with the enclosing cell's inner content rect as the child table's container, maintaining independent `ClipRect` boundaries, border-fill contexts, and cell-level split coordination when an outer table splits across pages.
+- **Nested Tables**: A `TableCell` may contain arbitrary nested `Table` controls (observed up to 64+ nested tables in real HWP documents). Layout MUST recurse with the enclosing cell's inner content rect as the child table's container, maintaining independent `ClipRect` boundaries, border-fill contexts, and cell-level split coordination when an outer table splits across pages.
 
 ### 3.4 Multi-Page Table Splitting & Header Repetition
 
@@ -273,8 +273,8 @@ Controlled by `TablePageBreak`:
 
 ### 3.5 Complete Border Styles, Diagonals & Cell Fills
 
-#### 15+ Hancom Border Line Styles
-All borders (table outer borders, cell edges, paragraph borders, page borders, shape strokes) MUST support the complete Hancom border style catalog:
+#### 15+ HWP Border Line Styles
+All borders (table outer borders, cell edges, paragraph borders, page borders, shape strokes) MUST support the complete HWP border style catalog:
 1. `None` — No stroke drawn.
 2. `Solid` — Continuous single line.
 3. `Dash` — Evenly spaced medium dashes (HWP proportional dash/gap ratio scaled by stroke width).
@@ -306,11 +306,11 @@ Each `BorderFill` supports independent `slash` (top-right to bottom-left or top-
    - `Radial`: Centered at `(center_x%, center_y%)`, expanding elliptically/circularly to the farthest bounding corner.
    - `Conical` (`원뿔형`): Angular sweep around `(center_x%, center_y%)` starting from `angle_deg`.
    - `Square` (`사각형`): Chebyshev ($L_\infty$ diamond/box) distance gradient from `(center_x%, center_y%)` to the bounding box edges.
-4. **Image Fill (All 15 Hancom Fill Modes)**:
+4. **Image Fill (All 15 HWP Fill Modes)**:
    - Tiling: `TileAll` (full 2D tile), `TileHorzTop`, `TileHorzBottom`, `TileVertLeft`, `TileVertRight`.
    - Scaling: `Total` (stretch to fill exact box), `Zoom` (aspect-preserving cover/contain centered).
    - Anchored 9-point placement (natural size clipped to box): `Center`, `CenterTop`, `CenterBottom`, `LeftCenter`, `LeftTop`, `LeftBottom`, `RightCenter`, `RightTop`, `RightBottom`.
-   - Image Effects: `RealPic` (original), `GrayScale`, `BlackWhite`, `Pattern8x8`, plus `brightness` (`-100..100`), `contrast` (`-100..100`), `alpha` (`0..255`), and Hancom watermark preset detection (`RealPic` + display brightness `+70` + display contrast `-50`).
+   - Image Effects: `RealPic` (original), `GrayScale`, `BlackWhite`, `Pattern8x8`, plus `brightness` (`-100..100`), `contrast` (`-100..100`), `alpha` (`0..255`), and HWP watermark preset detection (`RealPic` + display brightness `+70` + display contrast `-50`).
 
 ---
 
@@ -338,7 +338,7 @@ Each section (or mid-section `ColDef` control) defines column layout:
    - `MergedColumn`: Footnotes span the full page content width across all columns at the bottom of the page.
    - `RightMostColumn`: Footnotes collect into the rightmost column bottom.
 5. **Separator Rules**: Configurable line length (fixed HWPUNIT, percentage of column width, or full width), line style, thickness, color, `above_line_spacing`, `below_line_spacing`, and `between_notes_spacing`.
-6. **Numbering & Restart**: Support all Hancom numbering formats (Arabic `1, 2, 3`, Circled `①②③`, Roman `I/i`, Latin `A/a`, Hangul Ganada `가나다`, Hangul Jamo `ㄱㄴㄷ`, Ideographs `一二三`, custom symbol cycle), prefix/suffix strings (e.g., `1)`), superscript toggle, and restart rules (`Continuous`, `RestartEachSection`, `RestartEachPage`).
+6. **Numbering & Restart**: Support all HWP numbering formats (Arabic `1, 2, 3`, Circled `①②③`, Roman `I/i`, Latin `A/a`, Hangul Ganada `가나다`, Hangul Jamo `ㄱㄴㄷ`, Ideographs `一二三`, custom symbol cycle), prefix/suffix strings (e.g., `1)`), superscript toggle, and restart rules (`Continuous`, `RestartEachSection`, `RestartEachPage`).
 
 #### Endnotes (`is_endnote: true`)
 - Collect endnotes in document order and flush them either at the end of each section (`EndOfSection`) or after the final section (`EndOfDocument`), separated by the `EndnoteShape` separator line and formatted using full paragraph/table layout (not plain text concatenation).
@@ -361,7 +361,7 @@ Each section (or mid-section `ColDef` control) defines column layout:
   - `text_border` (`Paper` vs `Content` reference box), `header_inside`, `footer_inside`, four edge offsets (`left`, `right`, `top`, `bottom`), and `fill_area` (`Paper`, `Page`, `Border`).
   - Painted in `ReplayPlane::Background` above the white sheet base and below master pages and body content.
 - **Watermarks**:
-  - Image watermarks: Render in `ReplayPlane::Background` (or `BehindText` per document flag) with Hancom washout tone curve (lifted brightness, reduced contrast/saturation, alpha compositing) so body text remains legible.
+  - Image watermarks: Render in `ReplayPlane::Background` (or `BehindText` per document flag) with HWP washout tone curve (lifted brightness, reduced contrast/saturation, alpha compositing) so body text remains legible.
   - Text watermarks: Rotated semi-transparent text centered across the page.
 - **Line Numbering (`LineNumberShape`)**:
   - When enabled (`restart_type != None`), number body text lines sequentially (`Continuous`, `RestartPage`, or `RestartSection`), printing a right-aligned line number every `count_by` lines at `distance` to the left of the column margin, starting from `start_number`.
@@ -371,7 +371,7 @@ Each section (or mid-section `ColDef` control) defines column layout:
 - **Auto-Numbering (`AutoNum`, `NewNum`, `PageNumPos`)**:
   - Maintain independent counters for `Page`, `TotalPage` (resolved in a 2-pass pagination finalize sweep), `Footnote`, `Endnote`, `Picture`, `Table`, `Equation`.
   - Honor `NewNum` controls to reset any counter mid-document (including odd/even page-number parity adjustments).
-  - Render `PageNumPos` at any of the 10 Hancom positions (`None`, `TopLeft`, `TopCenter`, `TopRight`, `BottomLeft`, `BottomCenter`, `BottomRight`, `OutsideTop`, `OutsideBottom`, `InsideTop`, `InsideBottom`) with optional `side_char` decorators (e.g., `- 1 -`) and formatted numeral style, suppressed when `PageHiding.hide_page_num` is active.
+  - Render `PageNumPos` at any of the 10 HWP positions (`None`, `TopLeft`, `TopCenter`, `TopRight`, `BottomLeft`, `BottomCenter`, `BottomRight`, `OutsideTop`, `OutsideBottom`, `InsideTop`, `InsideBottom`) with optional `side_char` decorators (e.g., `- 1 -`) and formatted numeral style, suppressed when `PageHiding.hide_page_num` is active.
 - **Dynamic Fields (`FieldControl`)**:
   - `ClickHere`: Under `RenderProfile::Screen`, display guide prompt text in muted/italic hint style when unmodified; under `RenderProfile::Print`, suppress unmodified guide prompts cleanly so blank templates print clean.
   - `Hyperlink` & `Bookmark`: Emit interactive link regions / named destinations into Paint IR for SVG/PDF/HTML5 backends.
@@ -387,11 +387,11 @@ Each section (or mid-section `ColDef` control) defines column layout:
 
 ## 5. Equations & Drawing Shapes (`equation`, `shape`)
 
-### 5.1 Complete Hancom Equation Script (v6.0) Specification
+### 5.1 Complete HWP Equation Script (v6.0) Specification
 
 #### Pipeline & Dispatch Precedence
 An equation script string MUST pass through:
-1. **Tokenizer**: Recognizes braced groups `{ ... }`, quoted literal strings `"..."`, script operators (`^`, `_`), row/column separators (`#`, `&`), spaces (`~` normal, `` ` `` thin), LaTeX backslash-prefixed commands (`\frac`, `\alpha`), bare Hancom keywords (case-insensitive except where case distinguishes glyphs, e.g., `Gamma` vs `gamma`, `Lim` vs `lim`), numbers, single-letter variables, and operators. Enforces a recursion/nesting depth guard (e.g., max depth 64) to prevent stack overflow on malicious input.
+1. **Tokenizer**: Recognizes braced groups `{ ... }`, quoted literal strings `"..."`, script operators (`^`, `_`), row/column separators (`#`, `&`), spaces (`~` normal, `` ` `` thin), LaTeX backslash-prefixed commands (`\frac`, `\alpha`), bare equation keywords (case-insensitive except where case distinguishes glyphs, e.g., `Gamma` vs `gamma`, `Lim` vs `lim`), numbers, single-letter variables, and operators. Enforces a recursion/nesting depth guard (e.g., max depth 64) to prevent stack overflow on malicious input.
 2. **Command Classification Precedence (Authoritative Order)**:
    1. Infix structural keywords (`OVER`, `ATOP`) — bound by expression precedence, discarded if orphaned.
    2. LaTeX compatibility fractions & text/spacing (`FRAC`, `DFRAC`, `TFRAC`, `TEXT`, `OPERATORNAME`, `PHANTOM`, `HPHANTOM`, `VPHANTOM`, `QUAD`, `QQUAD`, `THINSPACE`, `MEDSPACE`, `THICKSPACE`, `NEGSPACE`, `ENSPACE`, `OVERSET`, `STACKREL`, `UNDERSET`, `BEGIN`/`END` environments).
@@ -438,7 +438,7 @@ An equation script string MUST pass through:
   - Arrows (`->`/`rightarrow`, `<-`/`leftarrow`, `<->`/`leftrightarrow`, `=>`/`Rightarrow`, `<=`/`Leftarrow`, `<=>`/`Leftrightarrow`, `uparrow`, `downarrow`, `updownarrow`, `mapsto`, `nearrow`, `searrow`, `swarrow`, `nwarrow`, `hookleftarrow`, `hookrightarrow`).
   - Calculus, geometry & misc (`inf`/`infty`, `partial`, `nabla`, `aleph`, `hbar`, `ell`, `wp`, `Re`, `Im`, `angle`, `measuredangle`, `triangle`, `square`, `diamond`, `degree`/`deg`, `prime`, `cdots`, `ldots`, `vdots`, `ddots`, `cdots`).
   - Roman standard functions (`sin`, `cos`, `tan`, `cot`, `sec`, `csc`, `arcsin`, `arccos`, `arctan`, `sinh`, `cosh`, `tanh`, `coth`, `log`, `ln`, `lg`, `exp`, `det`, `dim`, `gcd`, `hom`, `ker`, `arg`, `deg`, `max`, `min`, `sup`, `inf`, `Pr`, `mod`).
-  - Hancom Equation PUA mapping (e.g., private-use vertical bar & legacy math glyphs mapped cleanly to standard Unicode equivalents).
+  - Legacy HWP Equation PUA mapping (e.g., private-use vertical bar & legacy math glyphs mapped cleanly to standard Unicode equivalents).
 - **Layout Box Metrics**: Every `EqNode` lays out to `{ width, height, baseline, ops }` with exact math-axis centering (`axis_y = baseline - 0.30 * font_size`), script size cascade (`level 0: 100%`, `level 1: 70%`, `level 2+: 55%`), and inline baseline alignment with surrounding text runs.
 
 ### 5.2 Complete Drawing Shapes Catalog
@@ -466,7 +466,7 @@ All drawing objects share common shape properties: bounding/current size, local-
 
 ### 5.3 Form Objects (`FormObject`)
 
-Support classic Hancom interactive form controls with uniform backend-agnostic appearance geometry (`FormAppearance` + vector `FormPrimitive`s + `FormLabel`):
+Support classic HWP interactive form controls with uniform backend-agnostic appearance geometry (`FormAppearance` + vector `FormPrimitive`s + `FormLabel`):
 1. **`PushButton`**: 2-pixel 3D raised bevel frame (light top-left, dark bottom-right), neutral face fill, centered caption text.
 2. **`CheckBox`**: 13×13 (scaled by `dpi / 96`) sunken 3D bevel box with white interior (independent of outer `opaque_background`), checkmark polyline when checked (or gray filled square when indeterminate), label positioned to the right with vertical baseline centering.
 3. **`RadioButton`**: Circular 3D sunken ring with white interior, centered filled circular dot when selected, label to the right.

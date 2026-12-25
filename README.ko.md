@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/AquilaXk/hwp2x/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AquilaXk/hwp2x/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/AquilaXk/hwp2x/actions/workflows/regression.yml"><img alt="Regression" src="https://github.com/AquilaXk/hwp2x/actions/workflows/regression.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/AquilaXk/hwp2x/actions/workflows/security.yml"><img alt="Security" src="https://github.com/AquilaXk/hwp2x/actions/workflows/security.yml/badge.svg?branch=main"></a>
   <a href="Cargo.toml"><img alt="MSRV" src="https://img.shields.io/badge/MSRV-Rust%201.88%2B-orange?style=flat-square&logo=rust"></a>
   <a href="src/lib.rs"><img alt="Zero Unsafe" src="https://img.shields.io/badge/unsafe-0%20in%20core-brightgreen?style=flat-square"></a>
@@ -32,11 +33,11 @@
 
 ---
 
-`hwp2x`는 C/C++ 외부 의존성과 코어 `unsafe` 코드 없는 순수 Rust(Edition 2024) 및 WebAssembly 단일 엔진입니다. **HWP 5.0**, **HWP 3.x**, **HWPX (KS X 6101)**, **HML**, **PDF** 문서의 파싱, 변환, 편집, 검증, 병합, 포렌식, 고속 검색, 렌더링을 일괄 처리합니다.
+`hwp2x`는 C/C++ 외부 의존성 없이 `#![forbid(unsafe_code)]`와 프로덕션 `unwrap()`/`expect()`/`panic!` 0건을 지키는 순수 Rust(Edition 2024) 및 WebAssembly 단일 엔진입니다. **HWP 5.0**, **HWP 3.x**, **HWPX (KS X 6101)**, **HML**, **PDF** 문서의 파싱, 변환, 편집, 검증, 병합, 포렌식, 고속 검색, 렌더링을 일괄 처리합니다.
 
 ## 주요 특징
 
-- **순수 Rust & WebAssembly, 코어 `unsafe` 0건.** 공개 포맷 명세(HWP 5.0 / 3.00, KS X 6101 / OWPML HWPX, HWPML 2.91, ISO 32000-1/2 PDF, PDF/A-2b/3b, PDF/UA-1, PDF/X-4, OASIS ODF 1.2 암호화, MS-WMF/EMF/EMF+, ECMA-376 OOXML DrawingML, OpenType GSUB/GPOS/USE/MATH, UAX #9/#14/#24/#29/#50/#51, W3C EPUB 3.3, WCAG 2.1)만 근거로 구현했습니다. 네이티브와 `wasm32-unknown-unknown`을 모두 지원하며, 결정론적 WASM 안전 MS-CFB v3 작성기(`CleanCfbWriter`)와 비신뢰 입력 Fail-Closed 상한을 내장합니다.
+- **순수 Rust & WebAssembly, 엄격한 안전 경계.** 공개 포맷 명세(HWP 5.0 / 3.00, KS X 6101 / OWPML HWPX, HWPML 2.91, ISO 32000-1/2 PDF, PDF/A-2b/3b, PDF/UA-1, PDF/X-4, OASIS ODF 1.2 암호화, MS-WMF/EMF/EMF+, ECMA-376 OOXML DrawingML, OpenType GSUB/GPOS/USE/MATH, UAX #9/#14/#24/#29/#50/#51, W3C EPUB 3.3, WCAG 2.1)만 근거로 구현했습니다. 네이티브와 `wasm32-unknown-unknown`을 모두 지원하며, 결정론적 MS-CFB v3 작성기(`CleanCfbWriter`), **285개 항목**으로 압축된 공개 API 파사드, 비신뢰 입력 Fail-Closed 상한을 내장합니다.
 - **무손실 포맷·암호화·포렌식·상호운용성.** HWP 5.0(`DocInfoSeal`/`UnknownPreservation`, `ViewText` AES-128-ECB, PBKDF2 + AES-128/256-CBC, 정밀 패처, CFB 슬랙/폴리글랏 포렌식 및 디프래그), HWPX(OASIS ODF 1.2 AES-128/256-CBC, `masterpage*.xml`, `Chart/*.xml`, 재현 가능 ZIP), HML(XXE/DTD/제어문자 손실 방지 사전 검사 및 `<BINDATASTORAGE>`), 레거시 HWP 3.x(128B DocInfo, KSSM 조합형 한글/KSC 5601 한자, 32종 제어문자)의 읽기·쓰기를 지원합니다. 순수 Rust PDF 1.4–1.7 임포트(`Editable`/`Fidelity`)와 **DOCX / ODT / RTF / XeLaTeX / EPUB 3.3** 내보내기도 함께 제공합니다.
 - **한글 조판, OpenType 셰이핑, 9개 렌더링·내보내기 백엔드.** 순수 Rust OpenType GSUB/GPOS/USE/인도계/아랍어/옛한글/MATH 셰이퍼, 가변 폰트(`gvar`/`COLR`/`sbix`/WOFF/WOFF2), Knuth-Plass 및 DP 페이지네이션, Active-Set QP 표 솔버, STR R-Tree 2D 부동 배치, 마이크로 타이포그래피(`aki`/`yakumono`, 광학 돌출, 금칙처리, 세로쓰기 `tategaki` + `tate-chu-yoko`, 덧말 Ruby, UAX #9 BiDi), 수식 스크립트 v6.0 ↔ LaTeX / MathML / OMML / Typst / AsciiMath / SymPy, 80+ 프리셋 도형, MS-WMF/EMF/EMF+, 18+ OOXML/OLE 차트를 지원합니다. 12-plane Paint IR v2 위에서 **9개 백엔드**(SVG 2.0, 타일 병렬 PNG / WebP-VP8L, 결정론적 PDF/A-UA-X4, HTML5 / EPUB 3.3, `H2GPU1` WebGPU/WebGL2 와이어, Markdown, JSON, PlainText, 오피스 상호운용)를 구동합니다.
 - **역색인 쿼리 엔진 및 다중 문서 코퍼스 검색.** Zero-copy `RecordCursor`, SWAR UTF-16LE 스캐닝, 리비전 키 기반 O(1) `LayoutCache`, **Query Optimizer v4**(Roaring BitSet, RadixTrie/초성 색인, W-TinyLFU 캐시, 선언형 **HQL**, Myers/BK-tree 퍼지 검색, ReDoS 안전 정규식, BM25, `EXPLAIN`), **Sharded BM25F Block-Max WAND** 코퍼스 검색을 제공합니다.
@@ -172,28 +173,28 @@ assert_eq!(hits.hits.len(), 1);
 
 ## 벤치마크 및 시각 정합성
 
-`--release` 빌드, 96 DPI 시각 오라클(`<= 2.0%` 픽셀 불일치 임계치) 기준 실측 결과입니다. 상세 표는 [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md)에서 확인할 수 있습니다.
+아래 수치는 모두 저장소에 추적된 샘플 코퍼스(`fixtures/samples/`, 결정론적 `Apache-2.0` 픽스처 **20개**, 총 `167,090 B`, `fixtures/samples/MANIFEST.sha256.tsv` SHA-256 고정)에서 `--release` 빌드로 직접 재현한 실측 결과입니다. 상세 표는 [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md)에서 확인할 수 있습니다.
 
 | 검증 스위트 | 결과 |
 | :--- | :--- |
-| **자동 Rust 테스트** | 2,000+ 단위·통합·문서 테스트 통과, 네이티브 및 `wasm32` Clippy 경고 0건 |
-| **WASM 및 Studio E2E (`./scripts/build_all.sh`)** | **20 / 20 Node WASM E2E PASS**; `pkg/hwp2x_bg.wasm`(`3.01 MB` gz) 및 `hwp2x-studio` 빌드 통과 |
-| **실제 문서 코퍼스 (`corpus-test --render-svg`)** | 비암호화 문서 **209 / 209**건 파싱·레이아웃·SVG 렌더링 성공(**2.51초**, 암호화 2건 안전 스킵, **실패/패닉 0건**) |
-| **참조 뷰어 PDF 오라클 (20페이지 @ 96 DPI)** | **20 / 20 PASS** (`0.142% – 0.845%`, 평균 **`0.271%`**, 평균 SSIM **`0.9890`**, 페이지 수 일치) |
-| **실제 HWP5 ↔ HWPX 교차 쌍 (40쌍)** | **40 / 40 PASS** (평균 불일치율 **`0.052%`**, 평균 SSIM **`0.9988`**) |
-| **자체 라운드트립 및 PDF 라운드트립** | 자체 HWP5↔HWPX **`0.000%`** (SSIM **`1.0000`**); HWP5→PDF→HWPX **`1.817%`** (SSIM **`0.9374`**) |
+| **자동 Rust 테스트** | **1,656 / 1,656** 단위·통합·코퍼스·문서 테스트 통과(`1`건 ignored), 네이티브 및 `wasm32` Clippy 경고 **0건** |
+| **위생 감사 및 공개 API 가드** | `#![forbid(unsafe_code)]`, 프로덕션 `unwrap()`/`expect()`/`panic!` **0건**, 공개 API **285개 항목**(`docs/api/public-api.snapshot.txt`), 매니페스트 **20 / 20** 검증 |
+| **WASM 및 Node E2E** | **20 / 20** Node WASM E2E 그룹 통과; `pkg/hwp2x_bg.wasm` **`2.77 MiB`** (`gzip -9`, 원본 `8.66 MiB`) |
+| **추적 코퍼스 일괄 실행 (`corpus-test --render-svg`)** | 비암호화 추적 문서 **11 / 11**건 파싱·레이아웃·SVG 렌더링 성공(**`9.02 ms`**, 암호화 2건 안전 스킵, **실패/패닉 0건**) |
+| **추적 HWP5 ↔ HWPX 시각 정합성 (96 DPI)** | **3 / 3 PASS** (`<= 2.0%` 기준): `multipage_report` **`0.364%`** (SSIM `0.9996`), `typography_math` **`0.523%`** (SSIM `0.9812`), `sample_demo` **`1.112%`** (SSIM `0.9650`) |
+| **PDF 라운드트립·결정론·Fail-Closed** | PDF 라운드트립 **`0.694%`** (`distribution_viewtext.hwp`) 및 **`1.578%`** (`legacy_johab.hwp`); 바이트 일치 PDF (`24,140 B`, `cmp -s`); 손상 입력 **6 / 6** Fail-Closed (`exit 4`, 패닉 0건) |
 
-릴리스 마이크로 벤치마크 (`hwp2x bench --iterations 100 biz_plan.hwp`, 실제 6페이지 33,792 B HWP 5.0 기준):
+릴리스 마이크로 벤치마크 (`hwp2x bench fixtures/samples/valid/multipage_report.hwp --iterations 20`, 추적 5페이지 `9,728 B` HWP 5.0 보고서 기준):
 
 | 단계 | 릴리스 실측 시간 | 비고 |
 | :--- | ---: | :--- |
-| HWP 5.0 파싱 | **`6.15 ms`** | 전체 무손실 DocInfo/SecPr/원시 레코드 캡처 포함 |
-| 콜드 페이지네이션 및 레이아웃 | **`3.50 ms`** | OpenType 셰이핑, 2D 부동/표 레이아웃 및 Paint IR v2 |
-| 캐시 레이아웃 (`LayoutCache` O(1) 히트) | **`0.00007 ms`** | 콜드 대비 **49,900×** 가속 |
-| 쿼리 (선형 스캔 → 역색인 + 캐시) | `296.16 µs` → **`1.75 µs`** | **168.8×** 가속 (`Query Optimizer v4`) |
-| SVG 내보내기 (0페이지) | **`0.005 ms`** | 중복 제거 Paint IR v2 SVG (1,949 B) |
-| 순수 Rust PNG 내보내기 (96 DPI) | **`13.87 ms`** | 안티앨리어싱 `tiny-skia` 래스터화 (56,038 B) |
-| 결정론적 PDF 내보내기 (6페이지) | **`5.71 ms`** | SHA-256 바이트 완전 일치 검증 (988,154 B) |
+| HWP 5.0 파싱 | **`0.856 ms`** | 전체 무손실 DocInfo/SecPr/원시 레코드 캡처 포함 |
+| 콜드 페이지네이션 및 레이아웃 | **`0.886 ms`** | OpenType 셰이핑, 표/부동 배치 및 Paint IR v2 |
+| 캐시 레이아웃 (`LayoutCache` O(1) 히트) | **`0.31 µs`** | 콜드 대비 **`2,815.65×`** 가속 |
+| 쿼리 (선형 스캔 → 역색인) | `85.23 µs` → **`3.06 µs`** | **`27.89×`** 가속 (`Query Optimizer v4`, 색인 생성 `638.96 µs`) |
+| SVG 내보내기 (0페이지) | **`0.016 ms`** | 중복 제거 Paint IR v2 SVG (`14,813 B`) |
+| 순수 Rust PNG 내보내기 (96 DPI, 0페이지) | **`6.143 ms`** | 안티앨리어싱 `tiny-skia` 래스터화 (`300,368 B`) |
+| 결정론적 PDF 내보내기 (5페이지) | **`0.566 ms`** | 바이트 재현 가능 PDF 출력 (`400,205 B`) |
 
 ## 아키텍처
 
@@ -244,12 +245,13 @@ flowchart LR
 **제보된 버그 처리 흐름:**
 1. **재현 및 분류:** 확인된 이슈에 `confirmed`와 영역 라벨(`area: hwp5`, `area: renderer`, `visual-parity` 등)을 붙입니다.
 2. **회귀 테스트 우선 작성:** 원인을 재현하는 실패 테스트를 먼저 추가한 뒤 코드를 고칩니다.
-3. **수정 및 전체 게이트 검증:** 포맷, Clippy(네이티브 + `wasm32`), 전체 테스트, 시각 정합성(`<= 2.0%`), 결정론적 PDF, Trivy/Semgrep 보안 스캔을 모두 통과해야 합니다.
+3. **수정 및 전체 게이트 검증:** 위생 감사, 포맷, Clippy(네이티브 + `wasm32`), 전체 테스트, 공개 API / SemVer 가드, 추적 코퍼스 시각 정합성(`<= 2.0%`), 결정론적 PDF, Trivy/Semgrep 보안 스캔을 모두 통과해야 합니다.
 4. **반영 및 공개 기록:** `main`에 수정 커밋을 반영하고 이슈에 원인과 검증 결과를 남긴 뒤 닫습니다.
 
 ## 문서
 
-- [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — 시각적 픽셀 디프 오라클 표, 211개 코퍼스 및 릴리스 벤치마크
+- [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — 추적 코퍼스 시각 픽셀 디프 표, Fail-Closed 검증 및 릴리스 벤치마크
+- [PROVENANCE.md](PROVENANCE.md) — 공개 명세 경계 및 추적 샘플 코퍼스 출처 고지
 - [CHANGELOG.md](CHANGELOG.md) — 릴리스 변경 이력
 - [CONTRIBUTING.md](CONTRIBUTING.md) — 기여 규칙 및 로컬 CI 검증 체크리스트
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant 2.1 커뮤니티 행동 강령
