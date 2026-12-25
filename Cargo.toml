@@ -24,7 +24,7 @@ wasm = ["dep:wasm-bindgen"]
 
 [dependencies]
 aes = "0.8"
-base64 = "0.22"
+base64 = "0.23"
 cfb = "0.11"
 clap = { version = "4", features = ["derive"] }
 flate2 = "1"
