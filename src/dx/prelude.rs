@@ -4,24 +4,12 @@
 //! [`HwpDiagnostic`], document construction, queries, validation, rendering, and units
 //! without polluting caller namespaces.
 
-pub use crate::document_core::{
-    ConflictPolicy, DeepSanitizeOptions, DeepSanitizeReport, DocumentBuilder, DocumentCore,
-    DocumentDiff, DocumentInfo, InspectReport, MergeResult, ParagraphStyle, PiiRedactionReport,
-    QueryBuilder, QueryExpr, QueryOptions, QueryResult, RedactionReport, SanitizeOptions,
-    SanitizeReport, ThreatReport,
-};
-pub use crate::dx::diagnostics::{
-    DiagnosticCode, DiagnosticLocale, DiagnosticSeverity, DiagnosticSpan, HwpDiagnostic,
-    RelatedSpan,
-};
+pub use crate::document_core::{DocumentBuilder, DocumentCore};
+pub use crate::dx::diagnostics::{DiagnosticCode, HwpDiagnostic};
 pub use crate::dx::facade::{
-    DocumentStats, HwpDoc, HwpDocBuilder, RenderFormat, RenderOptions, SaveFormat, SaveOptions,
-    TocEntry,
+    HwpDoc, HwpDocBuilder, RenderFormat, RenderOptions, SaveFormat, SaveOptions,
 };
-pub use crate::dx::template::{
-    ImageSlotFit, MissingVarPolicy, TemplateContext, TemplateEngine, TemplateImage,
-    TemplateOptions, TemplateReport, TemplateSchema, TemplateValue,
-};
+pub use crate::dx::template::{TemplateContext, TemplateEngine, TemplateValue};
 pub use crate::error::{DiagnosticContext, Hwp2xError, Hwp2xResultExt, Result};
 pub use crate::model::{Document, DocumentFormat, DocumentVersion};
 pub use crate::paint::RenderProfile;

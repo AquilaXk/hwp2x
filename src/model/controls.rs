@@ -766,7 +766,7 @@ impl RangeTag {
     }
 
     /// Encode to canonical 12-byte `PARA_RANGE_TAG` binary entry.
-    pub fn to_hwp5_bytes(&self) -> [u8; 12] {
+    pub fn to_hwp5_bytes(self) -> [u8; 12] {
         let mut out = [0u8; 12];
         out[0..4].copy_from_slice(&self.start.to_le_bytes());
         out[4..8].copy_from_slice(&self.end.to_le_bytes());

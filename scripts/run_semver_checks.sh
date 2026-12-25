@@ -5,17 +5,24 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
 PRINT_PLAN=0
-RELEASE_TYPE="${SEMVER_RELEASE_TYPE:-minor}"
+RELEASE_TYPE="${SEMVER_RELEASE_TYPE:-auto}"
 OVERRIDE_BASELINE_REV="${SEMVER_BASELINE_REV:-}"
 BASELINE_FILE="docs/api/semver-baseline.txt"
+CHANGELOG_FILE="CHANGELOG.md"
 CRATE_NAME="hwp2x"
 
 usage() {
   cat <<'EOF'
-Usage: scripts/run_semver_checks.sh [--print-plan] [--release-type <major|minor|patch>] [--baseline-rev <rev>]
+Usage: scripts/run_semver_checks.sh [--print-plan] [--release-type <auto|major|minor|patch>] [--baseline-rev <rev>]
 
 Runs cargo-semver-checks against the single-crate hwp2x Rust library API
-(--package hwp2x --only-explicit-features --release-type minor).
+and enforces honest SemVer + CHANGELOG.md governance:
+  - Baseline advances or breaking version bumps require a matching `## [<version>]`
+    heading with non-empty notes in CHANGELOG.md.
+  - When Cargo.toml version matches the baseline version, enforces `--release-type minor`
+    (blocking unintentional breaking changes).
+  - When Cargo.toml bumps a breaking version (e.g. 0.3.0 -> 0.4.0) with a matching
+    CHANGELOG.md section, validates using `--release-type major`.
 
 3-tier baseline auto-resolution:
   1. Published on crates.io sparse index (https://index.crates.io/hw/p2/hwp2x)
@@ -59,12 +66,79 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "${RELEASE_TYPE}" in
-  major|minor|patch) ;;
+  auto|major|minor|patch) ;;
   *)
-    echo "ERROR: unsupported --release-type '${RELEASE_TYPE}' (expected major|minor|patch)" >&2
+    echo "ERROR: unsupported --release-type '${RELEASE_TYPE}' (expected auto|major|minor|patch)" >&2
     exit 2
     ;;
 esac
+
+read_cargo_version() {
+  python3 - "$1" <<'PY'
+import re, sys
+text = sys.argv[1]
+in_pkg = False
+for line in text.splitlines():
+    s = line.strip()
+    if s.startswith("["):
+        in_pkg = (s == "[package]")
+        continue
+    if in_pkg:
+        m = re.match(r'^version\s*=\s*"([^"]+)"', s)
+        if m:
+            print(m.group(1))
+            sys.exit(0)
+sys.exit(1)
+PY
+}
+
+require_changelog_entry() {
+  local version="$1"
+  local reason="$2"
+  if [[ ! -f "${CHANGELOG_FILE}" ]]; then
+    echo "ERROR: ${CHANGELOG_FILE} is missing (${reason})" >&2
+    exit 1
+  fi
+  if ! python3 - "${CHANGELOG_FILE}" "${version}" <<'PY'
+import pathlib, re, sys
+changelog = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+ver = re.escape(sys.argv[2])
+pattern = re.compile(rf"^##\s+\[{ver}\](?:\s+-.*)?$", re.MULTILINE)
+m = pattern.search(changelog)
+if not m:
+    sys.exit(1)
+rest = changelog[m.end():]
+next_h = re.search(r"^##\s+", rest, re.MULTILINE)
+body = rest[:next_h.start()] if next_h else rest
+non_empty = [ln.strip() for ln in body.splitlines() if ln.strip() and not ln.strip().startswith("#")]
+if len(non_empty) == 0:
+    sys.exit(2)
+sys.exit(0)
+PY
+  then
+    echo "ERROR: ${reason} requires a non-empty '## [${version}]' section in ${CHANGELOG_FILE}." >&2
+    exit 1
+  fi
+}
+
+is_breaking_version_bump() {
+  python3 - "$1" "$2" <<'PY'
+import sys
+def parse(v):
+    core = v.split("-", 1)[0].split("+", 1)[0]
+    parts = [int(x) for x in core.split(".")[:3]]
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts)
+b = parse(sys.argv[1])
+c = parse(sys.argv[2])
+# Pre-1.0: minor bump (0.x -> 0.y, y > x) or major bump (0 -> 1+) is breaking.
+# Post-1.0: major bump (x -> y, y > x) is breaking.
+if c[0] > b[0] or (b[0] == 0 and c[0] == 0 and c[1] > b[1]):
+    sys.exit(0)
+sys.exit(1)
+PY
+}
 
 sparse_index_url() {
   local lower
@@ -198,19 +272,50 @@ resolve_git_baseline() {
   return 1
 }
 
+CURRENT_VERSION="$(read_cargo_version "$(cat Cargo.toml)")"
+
 if is_published_on_crates_io "${CRATE_NAME}"; then
   MODE="crates-io"
   GIT_BASELINE_REF=""
   GIT_BASELINE_SOURCE="crates.io sparse index ($(sparse_index_url "${CRATE_NAME}"))"
-  CMD=(cargo semver-checks check-release --package "${CRATE_NAME}" --only-explicit-features --release-type "${RELEASE_TYPE}")
+  EFFECTIVE_RELEASE_TYPE="${RELEASE_TYPE}"
+  if [[ "${EFFECTIVE_RELEASE_TYPE}" == "auto" ]]; then
+    EFFECTIVE_RELEASE_TYPE="minor"
+  fi
+  CMD=(cargo semver-checks check-release --package "${CRATE_NAME}" --only-explicit-features --release-type "${EFFECTIVE_RELEASE_TYPE}")
 else
   MODE="git-baseline"
   IFS=$'\t' read -r GIT_BASELINE_REF GIT_BASELINE_SOURCE < <(resolve_git_baseline)
-  CMD=(cargo semver-checks check-release --package "${CRATE_NAME}" --only-explicit-features --release-type "${RELEASE_TYPE}" --baseline-rev "${GIT_BASELINE_REF}")
+  BASELINE_CARGO="$(git show "${GIT_BASELINE_REF}:Cargo.toml" 2>/dev/null || true)"
+  BASELINE_VERSION=""
+  if [[ -n "${BASELINE_CARGO}" ]]; then
+    BASELINE_VERSION="$(read_cargo_version "${BASELINE_CARGO}" || true)"
+  fi
+
+  # Enforce CHANGELOG.md governance whenever baseline file changed relative to baseline rev
+  # or whenever Cargo.toml version differs from baseline version.
+  if [[ -n "${BASELINE_VERSION}" && "${CURRENT_VERSION}" != "${BASELINE_VERSION}" ]]; then
+    require_changelog_entry "${CURRENT_VERSION}" "version change ${BASELINE_VERSION} -> ${CURRENT_VERSION}"
+  fi
+  if [[ -f "${BASELINE_FILE}" ]] && git rev-parse --verify --quiet "${GIT_BASELINE_REF}^{commit}" >/dev/null; then
+    if ! git diff --quiet "${GIT_BASELINE_REF}" -- "${BASELINE_FILE}" 2>/dev/null; then
+      require_changelog_entry "${CURRENT_VERSION}" "semver baseline advance in ${BASELINE_FILE}"
+    fi
+  fi
+
+  EFFECTIVE_RELEASE_TYPE="${RELEASE_TYPE}"
+  if [[ "${EFFECTIVE_RELEASE_TYPE}" == "auto" ]]; then
+    if [[ -n "${BASELINE_VERSION}" ]] && is_breaking_version_bump "${BASELINE_VERSION}" "${CURRENT_VERSION}"; then
+      EFFECTIVE_RELEASE_TYPE="major"
+    else
+      EFFECTIVE_RELEASE_TYPE="minor"
+    fi
+  fi
+  CMD=(cargo semver-checks check-release --package "${CRATE_NAME}" --only-explicit-features --release-type "${EFFECTIVE_RELEASE_TYPE}" --baseline-rev "${GIT_BASELINE_REF}")
 fi
 
 if [[ "${PRINT_PLAN}" -eq 1 ]]; then
-  echo "SEMVER_PLAN package=${CRATE_NAME} mode=${MODE} release_type=${RELEASE_TYPE} baseline=${GIT_BASELINE_SOURCE}"
+  echo "SEMVER_PLAN package=${CRATE_NAME} version=${CURRENT_VERSION} mode=${MODE} release_type=${EFFECTIVE_RELEASE_TYPE} baseline=${GIT_BASELINE_SOURCE}"
   printf '  cmd=%s\n' "${CMD[*]}"
   exit 0
 fi
@@ -220,6 +325,7 @@ if ! cargo semver-checks --version >/dev/null 2>&1; then
   exit 1
 fi
 
-echo ">>> [${MODE}] ${CMD[*]}"
+echo ">>> [${MODE}] version=${CURRENT_VERSION} (baseline=${BASELINE_VERSION:-crates.io}) release_type=${EFFECTIVE_RELEASE_TYPE}"
+echo ">>> ${CMD[*]}"
 "${CMD[@]}"
-echo "SEMVER_CHECKS=PASS package=${CRATE_NAME} mode=${MODE} release_type=${RELEASE_TYPE}"
+echo "SEMVER_CHECKS=PASS package=${CRATE_NAME} version=${CURRENT_VERSION} mode=${MODE} release_type=${EFFECTIVE_RELEASE_TYPE}"

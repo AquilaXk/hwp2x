@@ -1,0 +1,13 @@
+%PDF-1.4
+% malformed xref and truncated catalog object
+1 0 obj
+<< /Type /Catalog /Pages
+xref
+0 999999
+0000000000 65535 f 
+CORRUPT_XREF_ENTRY
+trailer
+<< /Size 999999 /Root 99 0 R >>
+startxref
+999999999
+%%EOF

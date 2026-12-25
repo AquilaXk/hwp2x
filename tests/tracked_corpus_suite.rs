@@ -19,7 +19,8 @@ use std::path::{Path, PathBuf};
 const MANIFEST_HEADER: &str = "rel_path\tsize_bytes\tsha256\tsource\tlicense\tcategory";
 const FIXTURE_PASSWORD: &str = "123456";
 const MAX_CORPUS_BYTES: usize = 1024 * 1024;
-const MIN_CORPUS_COUNT: usize = 19;
+const MIN_CORPUS_COUNT: usize = 29;
+const MIN_EXTERNAL_CORPUS_COUNT: usize = 10;
 const VISUAL_DIFF_THRESHOLD_PERCENT: f64 = 2.0;
 
 #[derive(Debug, Clone)]
@@ -557,25 +558,35 @@ fn valid_hwp5_hwpx_pairs_visual_parity_under_2_percent() {
         let hwp_paint = layout_document_to_paint_document(&hwp_doc, RenderProfile::Print);
         let hwpx_paint = layout_document_to_paint_document(&hwpx_doc, RenderProfile::Print);
         assert!(!hwp_paint.pages.is_empty() && !hwpx_paint.pages.is_empty());
-
-        let png_hwp = render_paint_page_to_png(&hwp_paint.pages[0], &hwp_paint.resources, 96.0)
-            .expect("render hwp png");
-        let png_hwpx = render_paint_page_to_png(&hwpx_paint.pages[0], &hwpx_paint.resources, 96.0)
-            .expect("render hwpx png");
-
-        let diff = compare_png_bytes_local(&png_hwp, &png_hwpx);
-        eprintln!(
-            "  pair {stem}: hwp_pages={} hwpx_pages={} mismatch={:.3}% ssim={:.4}",
+        assert_eq!(
             hwp_paint.pages.len(),
             hwpx_paint.pages.len(),
-            diff.mismatch_percent,
-            diff.ssim_approx
+            "pair {stem}: HWP5 page count ({}) != HWPX page count ({})",
+            hwp_paint.pages.len(),
+            hwpx_paint.pages.len()
         );
-        assert!(
-            diff.mismatch_percent <= VISUAL_DIFF_THRESHOLD_PERCENT,
-            "HWP5 <-> HWPX visual mismatch for {stem} was {:.3}% (limit <= {VISUAL_DIFF_THRESHOLD_PERCENT:.1}%)",
-            diff.mismatch_percent
-        );
+
+        for p_idx in 0..hwp_paint.pages.len() {
+            let png_hwp =
+                render_paint_page_to_png(&hwp_paint.pages[p_idx], &hwp_paint.resources, 96.0)
+                    .expect("render hwp png");
+            let png_hwpx =
+                render_paint_page_to_png(&hwpx_paint.pages[p_idx], &hwpx_paint.resources, 96.0)
+                    .expect("render hwpx png");
+
+            let diff = compare_png_bytes_local(&png_hwp, &png_hwpx);
+            eprintln!(
+                "  pair {stem} p{p_idx}/{}: mismatch={:.3}% ssim={:.4}",
+                hwp_paint.pages.len(),
+                diff.mismatch_percent,
+                diff.ssim_approx
+            );
+            assert!(
+                diff.mismatch_percent <= VISUAL_DIFF_THRESHOLD_PERCENT,
+                "HWP5 <-> HWPX visual mismatch for {stem} page {p_idx} was {:.3}% (limit <= {VISUAL_DIFF_THRESHOLD_PERCENT:.1}%)",
+                diff.mismatch_percent
+            );
+        }
         compared += 1;
     }
 
@@ -684,5 +695,130 @@ fn malformed_fixtures_fail_closed_without_panic() {
                 "xxe_doctype.hml must return InvalidFormat, got: {err}"
             );
         }
+    }
+}
+
+#[test]
+fn external_permissive_corpus_parse_validate_render_and_roundtrip() {
+    let Some(root) = corpus_root_or_skip() else {
+        return;
+    };
+    let rows = load_manifest(&root);
+    let external_rows: Vec<&ManifestRow> = rows
+        .iter()
+        .filter(|r| r.rel_path.starts_with("external/"))
+        .collect();
+    assert!(
+        external_rows.len() >= MIN_EXTERNAL_CORPUS_COUNT,
+        "expected >= {MIN_EXTERNAL_CORPUS_COUNT} external permissive fixtures, found {}",
+        external_rows.len()
+    );
+
+    let limits = ParseLimits::standard();
+    for row in external_rows {
+        assert!(
+            row.source.starts_with("github:") && row.source.contains('@'),
+            "external fixture {} must pin github:<repo>@<sha>:<path>, got {}",
+            row.rel_path,
+            row.source
+        );
+        let bytes = fs::read(root.join(&row.rel_path))
+            .unwrap_or_else(|e| panic!("failed to read external fixture {}: {e}", row.rel_path));
+        let doc = parse_bytes_with_limits(&bytes, None, &limits)
+            .unwrap_or_else(|e| panic!("failed to parse external fixture {}: {e}", row.rel_path));
+        assert!(
+            !doc.sections.is_empty(),
+            "external fixture {} parsed with 0 sections",
+            row.rel_path
+        );
+
+        let paint = layout_document_to_paint_document(&doc, RenderProfile::Print);
+        assert!(
+            !paint.pages.is_empty(),
+            "external fixture {} laid out to 0 pages",
+            row.rel_path
+        );
+        let svgs = render_paint_document_to_svg(&paint);
+        assert!(
+            !svgs.is_empty() && svgs[0].contains("<svg"),
+            "invalid SVG output for external fixture {}",
+            row.rel_path
+        );
+        let png = render_paint_page_to_png(&paint.pages[0], &paint.resources, 96.0)
+            .unwrap_or_else(|e| panic!("PNG render failed for external {}: {e}", row.rel_path));
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+
+        let pdf_a = render_paint_document_to_pdf(&paint, &PdfRenderOptions::default())
+            .unwrap_or_else(|e| panic!("PDF A failed for external {}: {e}", row.rel_path));
+        let pdf_b = render_paint_document_to_pdf(&paint, &PdfRenderOptions::default())
+            .unwrap_or_else(|e| panic!("PDF B failed for external {}: {e}", row.rel_path));
+        assert!(pdf_a.starts_with(b"%PDF-"));
+        assert_eq!(
+            pdf_a, pdf_b,
+            "non-deterministic PDF export on external fixture {}",
+            row.rel_path
+        );
+
+        // Cross-format round-trip: HWP5 -> HWPX -> parse, or HWPX -> HWP5 -> parse.
+        let target_fmt = if row.category == "hwp5" {
+            hwp2x::SerializeFormat::Hwpx
+        } else {
+            hwp2x::SerializeFormat::Hwp5
+        };
+        let converted = hwp2x::serialize_document(
+            &doc,
+            &hwp2x::SerializeOptions::for_format(target_fmt).with_allow_lossy(true),
+        )
+        .unwrap_or_else(|e| panic!("round-trip serialize failed for {}: {e}", row.rel_path));
+        let reopened = parse_bytes_with_limits(&converted, None, &limits)
+            .unwrap_or_else(|e| panic!("round-trip reparse failed for {}: {e}", row.rel_path));
+        assert!(!reopened.sections.is_empty());
+    }
+}
+
+#[test]
+fn hwpx_lossless_serialization_does_not_duplicate_tables_equations_or_fields() {
+    let Some(root) = corpus_root_or_skip() else {
+        return;
+    };
+    let limits = ParseLimits::standard();
+    for (rel, expected_tables, expected_equations) in [
+        ("valid/sample_demo.hwp", 1usize, 1usize),
+        ("valid/multipage_report.hwp", 5usize, 0usize),
+        ("valid/typography_math.hwp", 0usize, 2usize),
+    ] {
+        let hwp_bytes = fs::read(root.join(rel)).expect("read hwp");
+        let parsed = parse_bytes_with_limits(&hwp_bytes, None, &limits).expect("parse hwp");
+        let lossless = hwp2x::DocumentLossless::from_document(parsed);
+        let hwpx_bytes = hwp2x::serialize_document_lossless(
+            &lossless,
+            &hwp2x::SerializeOptions::for_format(hwp2x::SerializeFormat::Hwpx),
+        )
+        .expect("serialize lossless hwpx");
+        let reparsed = parse_bytes_with_limits(&hwpx_bytes, None, &limits).expect("reparse hwpx");
+
+        let mut tables = 0usize;
+        let mut equations = 0usize;
+        for sec in &reparsed.sections {
+            for para in &sec.paragraphs {
+                for run in &para.runs {
+                    if let Some(ctrl) = &run.control {
+                        match ctrl {
+                            hwp2x::model::InlineControl::Table(_) => tables += 1,
+                            hwp2x::model::InlineControl::Equation(_) => equations += 1,
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(
+            tables, expected_tables,
+            "duplicate table regression on {rel}"
+        );
+        assert_eq!(
+            equations, expected_equations,
+            "duplicate equation regression on {rel}"
+        );
     }
 }

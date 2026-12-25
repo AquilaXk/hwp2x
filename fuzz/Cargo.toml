@@ -1,0 +1,50 @@
+[package]
+name = "hwp2x-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.hwp2x]
+path = ".."
+default-features = false
+
+[[bin]]
+name = "fuzz_hwp5_parse"
+path = "fuzz_targets/fuzz_hwp5_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_hwpx_parse"
+path = "fuzz_targets/fuzz_hwpx_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_hml_parse"
+path = "fuzz_targets/fuzz_hml_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_pdf_import"
+path = "fuzz_targets/fuzz_pdf_import.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_layout_render"
+path = "fuzz_targets/fuzz_layout_render.rs"
+test = false
+doc = false
+bench = false

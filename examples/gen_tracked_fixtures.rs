@@ -13,8 +13,7 @@ use flate2::write::DeflateEncoder;
 use hwp2x::model::{
     Alignment, ApplyPageTarget, CharShape, ChartKind, ChartObject, ChartSeries, Document,
     DocumentLossless, EquationObject, FootnoteObject, HeaderFooter, InlineControl, ParaShape,
-    Paragraph, ParagraphExt, RichInlineControl, RubyAlign, RubyPosition, RubyText, Run, Section,
-    ShapeKind, ShapeObject, Table, VerticalTextMode,
+    Paragraph, Run, Section, ShapeKind, ShapeObject, Table, VerticalTextMode,
 };
 use hwp2x::{
     ColorRef, HwpUnit, PdfRenderOptions, RenderProfile, SerializeFormat, SerializeOptions,
@@ -470,17 +469,7 @@ fn build_typography_math() -> DocumentLossless {
     doc.sections.push(sec1);
 
     let mut lossless = DocumentLossless::from_document(doc);
-    let mut ext = ParagraphExt::default();
-    ext.rich_controls.push(RichInlineControl::Ruby(RubyText {
-        main_text: "大韓民國".to_string(),
-        ruby_text: "대한민국".to_string(),
-        pos_type: RubyPosition::Top,
-        align: RubyAlign::Center,
-        sz_ratio: 50,
-        option: 0,
-        style_id_ref: None,
-    }));
-    lossless.paragraph_exts.insert((0, 4), ext);
+    lossless.attach_ruby_annotation(0, 4, "大韓民國", "대한민국");
     lossless
 }
 
@@ -1068,32 +1057,51 @@ fn write_corpus(samples_root: &Path) -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(samples_root.join("valid"))?;
     fs::create_dir_all(samples_root.join("malformed"))?;
 
-    let mut manifest = String::from("rel_path\tsize_bytes\tsha256\tsource\tlicense\tcategory\n");
-    let mut total_bytes: usize = 0;
+    let manifest_path = samples_root.join("MANIFEST.sha256.tsv");
+    let mut rows: Vec<(String, String)> = Vec::new();
+    if let Ok(existing) = fs::read_to_string(&manifest_path) {
+        for line in existing.lines().skip(1) {
+            if line.starts_with("external/")
+                && let Some(rel) = line.split('\t').next()
+            {
+                rows.push((rel.to_string(), line.to_string()));
+            }
+        }
+    }
 
+    let mut total_bytes: usize = 0;
     for fix in &fixtures {
         let out_path = samples_root.join(fix.rel_path);
         fs::write(&out_path, &fix.bytes)?;
         let sha = sha256_hex(&fix.bytes);
         total_bytes += fix.bytes.len();
-        use std::fmt::Write as _;
-        let _ = writeln!(
-            manifest,
-            "{}\t{}\t{}\t{}\t{}\t{}",
-            fix.rel_path,
-            fix.bytes.len(),
-            sha,
-            SOURCE_TAG,
-            LICENSE_SPDX,
-            fix.category
-        );
+        rows.push((
+            fix.rel_path.to_string(),
+            format!(
+                "{}\t{}\t{}\t{}\t{}\t{}",
+                fix.rel_path,
+                fix.bytes.len(),
+                sha,
+                SOURCE_TAG,
+                LICENSE_SPDX,
+                fix.category
+            ),
+        ));
     }
 
-    fs::write(samples_root.join("MANIFEST.sha256.tsv"), manifest)?;
+    rows.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut manifest = String::from("rel_path\tsize_bytes\tsha256\tsource\tlicense\tcategory\n");
+    for (_, line) in &rows {
+        manifest.push_str(line);
+        manifest.push('\n');
+    }
+
+    fs::write(&manifest_path, manifest)?;
     println!(
-        "Generated {} deterministic fixtures ({} bytes total) under {}",
+        "Generated {} deterministic synthetic fixtures ({} bytes) + preserved {} external entries under {}",
         fixtures.len(),
         total_bytes,
+        rows.len().saturating_sub(fixtures.len()),
         samples_root.display()
     );
     Ok(())

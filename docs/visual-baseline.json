@@ -1,0 +1,832 @@
+{
+  "schema_version": 2,
+  "dpi": 96,
+  "hwp5_hwpx_pairs": {
+    "multipage_report": {
+      "hwp_pages": 5,
+      "hwpx_pages": 5,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.0,
+          "ssim": 1.0,
+          "mae": 0.0,
+          "fg_accuracy": 1.0,
+          "ink_iou": 1.0,
+          "ink_pixels_a": 78101,
+          "ink_pixels_b": 78101,
+          "page": 0
+        },
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.0,
+          "ssim": 1.0,
+          "mae": 0.0,
+          "fg_accuracy": 1.0,
+          "ink_iou": 1.0,
+          "ink_pixels_a": 84225,
+          "ink_pixels_b": 84225,
+          "page": 1
+        },
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.0,
+          "ssim": 1.0,
+          "mae": 0.0,
+          "fg_accuracy": 1.0,
+          "ink_iou": 1.0,
+          "ink_pixels_a": 73617,
+          "ink_pixels_b": 73617,
+          "page": 2
+        },
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.0,
+          "ssim": 1.0,
+          "mae": 0.0,
+          "fg_accuracy": 1.0,
+          "ink_iou": 1.0,
+          "ink_pixels_a": 75656,
+          "ink_pixels_b": 75656,
+          "page": 3
+        },
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.0,
+          "ssim": 1.0,
+          "mae": 0.0,
+          "fg_accuracy": 1.0,
+          "ink_iou": 1.0,
+          "ink_pixels_a": 25287,
+          "ink_pixels_b": 25287,
+          "page": 4
+        }
+      ]
+    },
+    "sample_demo": {
+      "hwp_pages": 1,
+      "hwpx_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.0,
+          "ssim": 1.0,
+          "mae": 0.0,
+          "fg_accuracy": 1.0,
+          "ink_iou": 1.0,
+          "ink_pixels_a": 15404,
+          "ink_pixels_b": 15404,
+          "page": 0
+        }
+      ]
+    },
+    "typography_math": {
+      "hwp_pages": 2,
+      "hwpx_pages": 2,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.0,
+          "ssim": 1.0,
+          "mae": 0.0,
+          "fg_accuracy": 1.0,
+          "ink_iou": 1.0,
+          "ink_pixels_a": 18593,
+          "ink_pixels_b": 18593,
+          "page": 0
+        },
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.0,
+          "ssim": 1.0,
+          "mae": 0.0,
+          "fg_accuracy": 1.0,
+          "ink_iou": 1.0,
+          "ink_pixels_a": 5642,
+          "ink_pixels_b": 5642,
+          "page": 1
+        }
+      ]
+    }
+  },
+  "pdf_rasterizer_cross_check": {
+    "valid/sample_demo.hwp": {
+      "direct_pages": 1,
+      "poppler_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 1.6137,
+          "ssim": 0.99196,
+          "mae": 0.7746,
+          "fg_accuracy": 0.89265,
+          "ink_iou": 0.80612,
+          "ink_pixels_a": 15404,
+          "ink_pixels_b": 15934,
+          "page": 0
+        }
+      ]
+    },
+    "valid/multipage_report.hwp": {
+      "direct_pages": 5,
+      "poppler_pages": 5,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 7.3,
+          "ssim": 0.98861,
+          "mae": 2.6978,
+          "fg_accuracy": 0.94469,
+          "ink_iou": 0.89518,
+          "ink_pixels_a": 78101,
+          "ink_pixels_b": 85237,
+          "page": 0
+        },
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 8.2961,
+          "ssim": 0.9873,
+          "mae": 3.0578,
+          "fg_accuracy": 0.92665,
+          "ink_iou": 0.86333,
+          "ink_pixels_a": 84225,
+          "ink_pixels_b": 95484,
+          "page": 1
+        },
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 7.3272,
+          "ssim": 0.98787,
+          "mae": 2.7769,
+          "fg_accuracy": 0.9185,
+          "ink_iou": 0.84929,
+          "ink_pixels_a": 73617,
+          "ink_pixels_b": 83423,
+          "page": 2
+        },
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 7.3984,
+          "ssim": 0.98707,
+          "mae": 2.8451,
+          "fg_accuracy": 0.9216,
+          "ink_iou": 0.85459,
+          "ink_pixels_a": 75656,
+          "ink_pixels_b": 85265,
+          "page": 3
+        },
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 2.6033,
+          "ssim": 0.99446,
+          "mae": 1.064,
+          "fg_accuracy": 0.91209,
+          "ink_iou": 0.83839,
+          "ink_pixels_a": 25287,
+          "ink_pixels_b": 28589,
+          "page": 4
+        }
+      ]
+    },
+    "valid/typography_math.hwp": {
+      "direct_pages": 2,
+      "poppler_pages": 2,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 1.7245,
+          "ssim": 0.99787,
+          "mae": 0.6169,
+          "fg_accuracy": 0.97105,
+          "ink_iou": 0.94373,
+          "ink_pixels_a": 18593,
+          "ink_pixels_b": 19302,
+          "page": 0
+        },
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.4802,
+          "ssim": 0.99919,
+          "mae": 0.1476,
+          "fg_accuracy": 0.95789,
+          "ink_iou": 0.91919,
+          "ink_pixels_a": 5642,
+          "ink_pixels_b": 6138,
+          "page": 1
+        }
+      ]
+    },
+    "valid/legacy_johab.hwp": {
+      "direct_pages": 1,
+      "poppler_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 1.3674,
+          "ssim": 0.98637,
+          "mae": 0.7986,
+          "fg_accuracy": 0.81882,
+          "ink_iou": 0.69322,
+          "ink_pixels_a": 12157,
+          "ink_pixels_b": 11372,
+          "page": 0
+        }
+      ]
+    },
+    "valid/distribution_viewtext.hwp": {
+      "direct_pages": 1,
+      "poppler_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.4536,
+          "ssim": 0.99782,
+          "mae": 0.1489,
+          "fg_accuracy": 0.86672,
+          "ink_iou": 0.76479,
+          "ink_pixels_a": 4214,
+          "ink_pixels_b": 5510,
+          "page": 0
+        }
+      ]
+    },
+    "valid/chart_shape.hwpx": {
+      "direct_pages": 1,
+      "poppler_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 2.3585,
+          "ssim": 0.98292,
+          "mae": 0.9661,
+          "fg_accuracy": 0.96423,
+          "ink_iou": 0.93094,
+          "ink_pixels_a": 67431,
+          "ink_pixels_b": 66016,
+          "page": 0
+        }
+      ]
+    },
+    "external/hwplib_table.hwp": {
+      "direct_pages": 1,
+      "poppler_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 1.0256,
+          "ssim": 0.98205,
+          "mae": 0.8711,
+          "fg_accuracy": 0.72274,
+          "ink_iou": 0.56585,
+          "ink_pixels_a": 9189,
+          "ink_pixels_b": 5721,
+          "page": 0
+        }
+      ]
+    },
+    "external/hwplib_equation.hwp": {
+      "direct_pages": 1,
+      "poppler_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.0899,
+          "ssim": 0.99917,
+          "mae": 0.0293,
+          "fg_accuracy": 0.88724,
+          "ink_iou": 0.79733,
+          "ink_pixels_a": 776,
+          "ink_pixels_b": 971,
+          "page": 0
+        }
+      ]
+    },
+    "external/hwplib_header_footer.hwp": {
+      "direct_pages": 2,
+      "poppler_pages": 2,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 1.1431,
+          "ssim": 0.99539,
+          "mae": 0.3548,
+          "fg_accuracy": 0.89731,
+          "ink_iou": 0.81374,
+          "ink_pixels_a": 10966,
+          "ink_pixels_b": 13476,
+          "page": 0
+        },
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.0793,
+          "ssim": 0.99937,
+          "mae": 0.0254,
+          "fg_accuracy": 0.87391,
+          "ink_iou": 0.77606,
+          "ink_pixels_a": 752,
+          "ink_pixels_b": 969,
+          "page": 1
+        }
+      ]
+    },
+    "external/hwplib_merging_cell.hwp": {
+      "direct_pages": 1,
+      "poppler_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 2.1916,
+          "ssim": 0.97887,
+          "mae": 1.6216,
+          "fg_accuracy": 0.80428,
+          "ink_iou": 0.67263,
+          "ink_pixels_a": 20622,
+          "ink_pixels_b": 14933,
+          "page": 0
+        }
+      ]
+    },
+    "external/hwplib_footnote_endnote.hwp": {
+      "direct_pages": 1,
+      "poppler_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.1009,
+          "ssim": 0.99901,
+          "mae": 0.0629,
+          "fg_accuracy": 0.79773,
+          "ink_iou": 0.66352,
+          "ink_pixels_a": 832,
+          "ink_pixels_b": 755,
+          "page": 0
+        }
+      ]
+    },
+    "external/hwpxlib_simple_table.hwpx": {
+      "direct_pages": 1,
+      "poppler_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.2873,
+          "ssim": 0.99452,
+          "mae": 0.2677,
+          "fg_accuracy": 0.76628,
+          "ink_iou": 0.62112,
+          "ink_pixels_a": 2303,
+          "ink_pixels_b": 1505,
+          "page": 0
+        }
+      ]
+    },
+    "external/hwpxlib_simple_equation.hwpx": {
+      "direct_pages": 1,
+      "poppler_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.0999,
+          "ssim": 0.99982,
+          "mae": 0.0369,
+          "fg_accuracy": 0.88427,
+          "ink_iou": 0.79254,
+          "ink_pixels_a": 946,
+          "ink_pixels_b": 929,
+          "page": 0
+        }
+      ]
+    },
+    "external/hwpxlib_header_footer.hwpx": {
+      "direct_pages": 1,
+      "poppler_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.0606,
+          "ssim": 0.99995,
+          "mae": 0.0182,
+          "fg_accuracy": 0.92784,
+          "ink_iou": 0.86538,
+          "ink_pixels_a": 540,
+          "ink_pixels_b": 624,
+          "page": 0
+        }
+      ]
+    },
+    "external/hwpxlib_pagesize_margin.hwpx": {
+      "direct_pages": 1,
+      "poppler_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 1376,
+          "height": 972,
+          "width_a": 1376,
+          "height_a": 972,
+          "width_b": 1376,
+          "height_b": 972,
+          "mismatch_percent": 0.0,
+          "ssim": 1.0,
+          "mae": 0.0,
+          "fg_accuracy": 1.0,
+          "ink_iou": 1.0,
+          "ink_pixels_a": 0,
+          "ink_pixels_b": 0,
+          "page": 0
+        }
+      ]
+    },
+    "external/hwpxlib_change_track.hwpx": {
+      "direct_pages": 1,
+      "poppler_pages": 1,
+      "page_count_match": true,
+      "pages": [
+        {
+          "width": 794,
+          "height": 1123,
+          "width_a": 794,
+          "height_a": 1123,
+          "width_b": 794,
+          "height_b": 1123,
+          "mismatch_percent": 0.0557,
+          "ssim": 0.99944,
+          "mae": 0.0194,
+          "fg_accuracy": 0.88046,
+          "ink_iou": 0.78644,
+          "ink_pixels_a": 464,
+          "ink_pixels_b": 590,
+          "page": 0
+        }
+      ]
+    }
+  },
+  "office_engine_cross_check": {
+    "valid/legacy_johab.hwp::native_hwp3": {
+      "direct_pages": 1,
+      "office_pages": 1,
+      "page_count_match": true,
+      "page0": {
+        "width": 794,
+        "height": 1123,
+        "width_a": 794,
+        "height_a": 1123,
+        "width_b": 794,
+        "height_b": 1123,
+        "mismatch_percent": 6.452,
+        "ssim": 0.9457,
+        "mae": 6.1416,
+        "fg_accuracy": 0.21526,
+        "ink_iou": 0.12061,
+        "ink_pixels_a": 12157,
+        "ink_pixels_b": 52306,
+        "page": 0
+      }
+    },
+    "valid/sample_demo.hwp::odt": {
+      "direct_pages": 1,
+      "office_pages": 1,
+      "page_count_match": true,
+      "page0": {
+        "width": 794,
+        "height": 1123,
+        "width_a": 794,
+        "height_a": 1123,
+        "width_b": 794,
+        "height_b": 1123,
+        "mismatch_percent": 2.2518,
+        "ssim": 0.91598,
+        "mae": 3.1352,
+        "fg_accuracy": 0.07156,
+        "ink_iou": 0.03711,
+        "ink_pixels_a": 15404,
+        "ink_pixels_b": 5277,
+        "page": 0
+      }
+    },
+    "valid/sample_demo.hwp::docx": {
+      "direct_pages": 1,
+      "office_pages": 1,
+      "page_count_match": true,
+      "page0": {
+        "width": 794,
+        "height": 1123,
+        "width_a": 794,
+        "height_a": 1123,
+        "width_b": 794,
+        "height_b": 1123,
+        "mismatch_percent": 2.2659,
+        "ssim": 0.91666,
+        "mae": 3.1925,
+        "fg_accuracy": 0.01781,
+        "ink_iou": 0.00898,
+        "ink_pixels_a": 15404,
+        "ink_pixels_b": 4814,
+        "page": 0
+      }
+    },
+    "external/hwplib_table.hwp::odt": {
+      "direct_pages": 1,
+      "office_pages": 1,
+      "page_count_match": true,
+      "page0": {
+        "width": 794,
+        "height": 1123,
+        "width_a": 794,
+        "height_a": 1123,
+        "width_b": 794,
+        "height_b": 1123,
+        "mismatch_percent": 1.6388,
+        "ssim": 0.93446,
+        "mae": 2.4037,
+        "fg_accuracy": 0.12701,
+        "ink_iou": 0.06781,
+        "ink_pixels_a": 9189,
+        "ink_pixels_b": 6353,
+        "page": 0
+      }
+    },
+    "external/hwpxlib_simple_table.hwpx::odt": {
+      "direct_pages": 1,
+      "office_pages": 1,
+      "page_count_match": true,
+      "page0": {
+        "width": 794,
+        "height": 1123,
+        "width_a": 794,
+        "height_a": 1123,
+        "width_b": 794,
+        "height_b": 1123,
+        "mismatch_percent": 0.6284,
+        "ssim": 0.96817,
+        "mae": 1.1085,
+        "fg_accuracy": 0.02845,
+        "ink_iou": 0.01443,
+        "ink_pixels_a": 2303,
+        "ink_pixels_b": 3110,
+        "page": 0
+      }
+    }
+  },
+  "pdf_roundtrip": {
+    "distribution_viewtext.hwp": {
+      "width": 794,
+      "height": 1123,
+      "width_a": 794,
+      "height_a": 1123,
+      "width_b": 794,
+      "height_b": 1123,
+      "mismatch_percent": 0.6919,
+      "ssim": 0.98247,
+      "mae": 1.2968,
+      "fg_accuracy": 0.0,
+      "ink_iou": 0.0,
+      "ink_pixels_a": 4214,
+      "ink_pixels_b": 1918,
+      "page": 0
+    },
+    "legacy_johab.hwp": {
+      "width": 794,
+      "height": 1123,
+      "width_a": 794,
+      "height_a": 1123,
+      "width_b": 794,
+      "height_b": 1123,
+      "mismatch_percent": 1.5778,
+      "ssim": 0.9466,
+      "mae": 2.2225,
+      "fg_accuracy": 0.00625,
+      "ink_iou": 0.00313,
+      "ink_pixels_a": 12157,
+      "ink_pixels_b": 1934,
+      "page": 0
+    }
+  },
+  "ruled_table_import": {
+    "editable": {
+      "pages_rendered": 1,
+      "detected_tables": 1,
+      "passed": true
+    },
+    "fidelity": {
+      "pages_rendered": 1,
+      "detected_tables": 1,
+      "passed": true
+    }
+  },
+  "deterministic_pdf": {
+    "source": "valid/sample_demo.hwp",
+    "bytes": 27870,
+    "byte_identical": true
+  },
+  "malformed_checks": [
+    {
+      "file": "corrupt_xref.pdf",
+      "exit_code": 4,
+      "panicked": false,
+      "passed": true
+    },
+    {
+      "file": "corrupt_zip.hwpx",
+      "exit_code": 4,
+      "panicked": false,
+      "passed": true
+    },
+    {
+      "file": "deflate_bomb_tiny.hwpx",
+      "exit_code": 4,
+      "panicked": false,
+      "passed": true
+    },
+    {
+      "file": "truncated_cfb.hwp",
+      "exit_code": 4,
+      "panicked": false,
+      "passed": true
+    },
+    {
+      "file": "truncated_hwp3.hwp",
+      "exit_code": 4,
+      "panicked": false,
+      "passed": true
+    },
+    {
+      "file": "xxe_doctype.hml",
+      "exit_code": 4,
+      "panicked": false,
+      "passed": true
+    }
+  ],
+  "ratchet_epsilons": {
+    "mismatch_percent": 0.25,
+    "ssim": 0.005,
+    "fg_accuracy": 0.015,
+    "ink_iou": 0.015
+  },
+  "floors": {
+    "hwp5_hwpx_max_mismatch_percent": 1.0,
+    "hwp5_hwpx_min_ssim": 0.98,
+    "pdf_rasterizer_max_mismatch_percent": 9.0,
+    "pdf_rasterizer_min_ssim": 0.97,
+    "pdf_roundtrip_max_mismatch_percent": 2.0,
+    "pdf_roundtrip_min_ssim": 0.94,
+    "office_engine_min_ssim": 0.65
+  }
+}

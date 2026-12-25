@@ -157,7 +157,7 @@ impl RichPageDef {
     }
 
     /// Encode to canonical 40-byte HWP 5.0 `PAGE_DEF` (`0x49`) payload.
-    pub fn to_hwp5_bytes(&self) -> [u8; 40] {
+    pub fn to_hwp5_bytes(self) -> [u8; 40] {
         let mut out = [0u8; 40];
         let mut wr = |off: usize, val: i32| {
             out[off..off + 4].copy_from_slice(&(val as u32).to_le_bytes());
@@ -383,6 +383,7 @@ impl NoteNumberingRule {
 /// Footnote horizontal placement policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[repr(u8)]
+#[allow(clippy::enum_variant_names)]
 pub enum FootnotePlacement {
     #[default]
     EachColumn = 0,
@@ -821,7 +822,7 @@ impl PageBorderFill {
     }
 
     /// Encode to canonical 14-byte HWP 5.0 `PAGE_BORDER_FILL` (`0x4B`) payload.
-    pub fn to_hwp5_bytes(&self) -> [u8; 14] {
+    pub fn to_hwp5_bytes(self) -> [u8; 14] {
         let mut attr = 0u32;
         if matches!(self.basis, PageBorderBasis::PaperBased) {
             attr |= 1 << 0;

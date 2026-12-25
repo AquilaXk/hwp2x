@@ -6,15 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Added
-- **Tracked Sample Corpus & Integrity Manifest (`fixtures/samples/`):** Added 20 self-authored, deterministic `Apache-2.0` fixtures (`167,090 B` total: 14 valid across HWP 5.0, HWP 3.x, HWPX, HML, encrypted HWP5/HWPX, distribution ViewText, charts/shapes, and PDF; 6 fail-closed malformed fixtures) pinned by SHA-256 and byte size in `fixtures/samples/MANIFEST.sha256.tsv` and regenerated cleanly via `examples/gen_tracked_fixtures.rs`.
-- **Automated Hygiene, API Snapshot, SemVer & Regression Gates:** Added `scripts/hygiene_audit.py` (lexer-aware Rust production safety audit, `#![forbid(unsafe_code)]`, 0 prod `unwrap`/`expect`/`panic!`, brand/AI-trace hygiene, strict manifest verification), `scripts/public_api_snapshot.py` (stable-toolchain `RUSTC_BOOTSTRAP=1` rustdoc JSON snapshot guard), `scripts/run_semver_checks.sh` (3-tier baseline `cargo-semver-checks`), `deny.toml`, `.semgrepignore`, `PROVENANCE.md`, and `.github/workflows/regression.yml`.
-- **CI Upgrades (`.github/workflows/ci.yml`):** Added `msrv-check` (Rust 1.88.0), `RUSTFLAGS="-D warnings"` on native lint/test/MSRV jobs, tracked-corpus enforcement (`HWP2X_REQUIRE_CORPUS=1`), tracked `visual_diff_corpus.sh` gate, `multipage_report.hwp` release benchmark summary, and graceful `SONAR_TOKEN` skip handling for unconfigured forks/PRs.
+## [0.4.0] - 2026-12-26
 
-### Changed
-- **Encapsulated Public Crate API (`src/lib.rs`):** Reduced top-level crate exports from `25,421` to **285** public items (`-98.9%`) with internal submodules scoped to `pub(crate)` and enforced via `docs/api/public-api.snapshot.txt`.
-- **Zero Production `unwrap()` / `expect()` / `panic!`:** Eliminated all production panic sites across `src/` in favor of fallible `Result`/`Option` handling and explicit bounds checks.
-- **Dead Module Pruning:** Removed unused legacy `*_pro` modules and tightened workspace Clippy/Rust lint configuration in `Cargo.toml`.
+### Changed (Breaking — Pre-1.0 Public API Encapsulation)
+- **Honest Recursive Public API Snapshot & Real Surface Narrowing (`src/lib.rs`, `src/model/mod.rs`, `src/paint/mod.rs`, `src/dx/prelude.rs`):** Upgraded `scripts/public_api_snapshot.py` (wrapped by `scripts/check_public_api.sh`) to recursively expand all `pub use` and glob re-exports (`reexport=0`) instead of counting each re-export as a single line. Replaced 9 blind glob exports in `hwp2x::model` with curated Document IR exports, encapsulated internal lossless/wire-protocol fields on `DocumentLossless` and internal Paint IR v2 scene plumbing on `PaintDocument`/`PaintPage`, trimmed niche `document_core` report types from `prelude`, and removed internal `document_core` wire helpers from root exports — cutting the true expanded public API from **5,030** to **2,370** items (**-52.9%**; structs `-56.5%`, enums `-66.7%`, fields `-58.1%`, variants `-58.7%`, consts `-68.2%`) while keeping the documented facade (`HwpDoc`, `Document`, `parse_*`, `serialize_*`, `render_*`, `validate_*`, `interop`, `paint`, `DocumentCore`, CLI, and WASM) intact.
+- **Honest SemVer Governance (`scripts/run_semver_checks.sh`, `scripts/check_semver.sh`):** Enforced that SemVer baseline advances or breaking version bumps (`0.3.0` → `0.4.0`) require a matching non-empty `## [<version>]` section in `CHANGELOG.md`, automatically selecting `--release-type major` only for documented breaking bumps and strict `--release-type minor` otherwise.
+
+### Added
+- **External Permissive Apache-2.0 Real-World Corpus (`fixtures/samples/external/`):** Added 10 pinned external Apache-2.0 HWP 5.0 and HWPX fixtures from `neolord0/hwplib` and `neolord0/hwpxlib` (bringing the tracked corpus to **30** fixtures: 14 synthetic valid + 10 external real-world + 6 malformed fail-closed) with exact commit SHAs, sizes, and SHA-256 digests enforced in `fixtures/samples/MANIFEST.sha256.tsv`, `THIRD_PARTY.md`, `scripts/hygiene_audit.py`, and `tests/tracked_corpus_suite.rs`.
+- **Independent Reference Visual Parity & Per-Page Quality Ratchet (`scripts/check_visual_ratchet.py`, `docs/visual-baseline.json`):** Added independent Poppler `pdftoppm` cross-rasterizer verification (`hwp2x export-png` vs `hwp2x export-pdf --text-as-paths` → `pdftoppm`) across synthetic and external fixtures, headless `soffice` ODT/DOCX and native HWP 3.x layout engine cross-checks, and per-document/per-page SSIM, FG accuracy, Ink IoU, and mismatch % ratchets in `regression.yml`.
+- **Tight Benchmark Ratchet, Isolated `fuzz/` Targets, Unconditional Coverage Floor, Feature Matrix & Runnable Examples:**
+  - Added unconditional `coverage-floor` job (`cargo llvm-cov --all-targets --fail-under-lines 55`, zero `SONAR_TOKEN` dependency) in `.github/workflows/ci.yml`.
+  - Added `docs/bench-baseline.json` and `scripts/check_bench_regression.py` (warm-up + median-of-5, `<= 2.0x` ceiling) wired into CI and Regression workflows.
+  - Added isolated `fuzz/` libFuzzer crate (`exclude = ["fuzz"]`) with 5 targets (`fuzz_hwp5_parse`, `fuzz_hwpx_parse`, `fuzz_hml_parse`, `fuzz_pdf_import`, `fuzz_layout_render`), minimized real seed corpus in `fuzz/corpus/`, and CI smoke + scheduled extended fuzz jobs in `.github/workflows/security.yml`.
+  - Added `scripts/corpus_feature_matrix.py` and `docs/CORPUS_FEATURE_MATRIX.md` with non-vacuous positive feature gates wired into CI.
+  - Added runnable consumer examples `examples/quickstart.rs` and `examples/convert_and_render.rs` compiled and executed in CI.
+
+### Fixed
+- **MSRV Rust 1.88.0 Compatibility (`src/renderer/equation/render_pro2/mod.rs`, `src/renderer/pdf_pro/engine/stream_opt.rs`):** Replaced 3 Rust 1.89+ `if let` match guards with Rust 1.88.0-compatible `if let` bodies so `cargo +1.88.0 check` passes with `-D warnings` across `--no-default-features` and `--all-features`.
+- **Tracked Sample Corpus & Integrity Manifest (`fixtures/samples/`):** Verified deterministic self-authored fixtures (`examples/gen_tracked_fixtures.rs`), automated hygiene/API/SemVer/regression gates, zero production `unwrap()`/`expect()`/`panic!`, and dead module pruning.
 
 ## [0.3.0] - 2026-12-25
 

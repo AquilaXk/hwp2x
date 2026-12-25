@@ -1,6 +1,6 @@
 [package]
 name = "hwp2x"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Pure-Rust HWP 5.0 / HWP 3.x / HWPX / HML / PDF document engine with layout, rendering, validation, and WebAssembly support"
@@ -68,4 +68,7 @@ unexpected_cfgs = "warn"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
+
+[workspace]
+exclude = ["fuzz"]
 

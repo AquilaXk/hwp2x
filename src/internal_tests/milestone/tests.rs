@@ -1,4 +1,4 @@
-use crate::document_core::table_calc;
+use crate::document_core::{ParameterSet, table_calc};
 use crate::emf;
 use crate::mcp::McpServer;
 use crate::model::{
@@ -11,7 +11,7 @@ use crate::paint;
 use crate::parser;
 use crate::renderer::{font_metrics, pdf, png, svg};
 use crate::serializer;
-use crate::{ColorRef, DocumentCore, HwpUnit, ParameterSet, ValidationProfile};
+use crate::{ColorRef, DocumentCore, HwpUnit, ValidationProfile};
 use serde_json::{Value, json};
 
 #[test]

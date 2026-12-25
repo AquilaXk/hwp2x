@@ -129,16 +129,11 @@ pub fn run_cli() -> ! {
 pub use dx::prelude;
 
 pub use document_core::{
-    AccessStrategy, CaretPosition, CharFormatMods, ConflictLocation, ConflictPolicy,
-    ControlCodeKind, DeepSanitizeOptions, DeepSanitizeReport, DiffKind, DirtyRegion,
-    DocumentBuilder, DocumentCore, DocumentDiff, DocumentEvent, DocumentInfo, EditCommand,
-    FieldDiff, FormulaClock, HwpCtl, InspectReport, InspectValidationSummary, MergeConflict,
-    MergeResult, MetadataChange, ParaFormatMods, ParagraphDiff, ParagraphStyle, ParameterSet,
-    ParameterValue, PiiKind, PiiMatch, PiiRedactionReport, PlanNode, QueryBuilder, QueryExpr,
-    QueryOptions, QueryPlan, QueryResult, RedactionReport, SUPPORTED_HWPCTL_ACTIONS,
-    SanitizeOptions, SanitizeReport, ScoredSearchHit, SearchHit, TableCellDiff, ThreatCategory,
-    ThreatFinding, ThreatReport, ThreatSeverity, TrackChangeOp, UndoFrameSummary,
-    query_optimizer::{ControlKindFilter, StyleFilter},
+    ConflictPolicy, DeepSanitizeOptions, DeepSanitizeReport, DocumentBuilder, DocumentCore,
+    DocumentDiff, DocumentEvent, DocumentInfo, EditCommand, InspectReport, MergeResult,
+    ParagraphStyle, PiiRedactionReport, QueryBuilder, QueryExpr, QueryOptions, QueryResult,
+    RedactionReport, SanitizeOptions, SanitizeReport, ScoredSearchHit, SearchHit, ThreatReport,
+    UndoFrameSummary,
 };
 pub use dx::{
     DiagnosticCode, DiagnosticLocale, DiagnosticSeverity, DiagnosticSpan, DocumentStats,

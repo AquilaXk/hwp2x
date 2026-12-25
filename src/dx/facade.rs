@@ -826,8 +826,8 @@ impl HwpDoc {
         self.recalculate_formulas_with_clock(FormulaClock::default())
     }
 
-    /// Recalculates all table formulas with an injected deterministic [`FormulaClock`].
-    pub fn recalculate_formulas_with_clock(&mut self, clock: FormulaClock) -> Result<usize> {
+    /// Recalculates all table formulas with an injected deterministic `FormulaClock`.
+    pub(crate) fn recalculate_formulas_with_clock(&mut self, clock: FormulaClock) -> Result<usize> {
         self.mutated = true;
         let doc = self.core.document_mut();
         let mut total = 0usize;

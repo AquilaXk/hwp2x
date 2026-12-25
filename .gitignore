@@ -1,5 +1,7 @@
 # Rust / Cargo
 /target
+/fuzz/target
+/fuzz/artifacts
 Cargo.lock
 *.profraw
 *.profdata
@@ -32,6 +34,7 @@ pnpm-debug.log*
 !hwp2x-studio/public/*.svg
 *.pdf
 !fixtures/samples/**/*.pdf
+!fuzz/corpus/**/*.pdf
 *.png
 !assets/*.png
 

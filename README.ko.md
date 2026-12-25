@@ -37,7 +37,7 @@
 
 ## 주요 특징
 
-- **순수 Rust & WebAssembly, 엄격한 안전 경계.** 공개 포맷 명세(HWP 5.0 / 3.00, KS X 6101 / OWPML HWPX, HWPML 2.91, ISO 32000-1/2 PDF, PDF/A-2b/3b, PDF/UA-1, PDF/X-4, OASIS ODF 1.2 암호화, MS-WMF/EMF/EMF+, ECMA-376 OOXML DrawingML, OpenType GSUB/GPOS/USE/MATH, UAX #9/#14/#24/#29/#50/#51, W3C EPUB 3.3, WCAG 2.1)만 근거로 구현했습니다. 네이티브와 `wasm32-unknown-unknown`을 모두 지원하며, 결정론적 MS-CFB v3 작성기(`CleanCfbWriter`), **285개 항목**으로 압축된 공개 API 파사드, 비신뢰 입력 Fail-Closed 상한을 내장합니다.
+- **순수 Rust & WebAssembly, 엄격한 안전 경계.** 공개 포맷 명세(HWP 5.0 / 3.00, KS X 6101 / OWPML HWPX, HWPML 2.91, ISO 32000-1/2 PDF, PDF/A-2b/3b, PDF/UA-1, PDF/X-4, OASIS ODF 1.2 암호화, MS-WMF/EMF/EMF+, ECMA-376 OOXML DrawingML, OpenType GSUB/GPOS/USE/MATH, UAX #9/#14/#24/#29/#50/#51, W3C EPUB 3.3, WCAG 2.1)만 근거로 구현했습니다. 네이티브와 `wasm32-unknown-unknown`을 모두 지원하며, 결정론적 MS-CFB v3 작성기(`CleanCfbWriter`), 재귀 전개 기준 **2,370개 심볼**로 축소한 공개 API(`5,030` 대비 **-52.9%**, 미전개 재수출 `0`건), 비신뢰 입력 Fail-Closed 상한을 내장합니다.
 - **무손실 포맷·암호화·포렌식·상호운용성.** HWP 5.0(`DocInfoSeal`/`UnknownPreservation`, `ViewText` AES-128-ECB, PBKDF2 + AES-128/256-CBC, 정밀 패처, CFB 슬랙/폴리글랏 포렌식 및 디프래그), HWPX(OASIS ODF 1.2 AES-128/256-CBC, `masterpage*.xml`, `Chart/*.xml`, 재현 가능 ZIP), HML(XXE/DTD/제어문자 손실 방지 사전 검사 및 `<BINDATASTORAGE>`), 레거시 HWP 3.x(128B DocInfo, KSSM 조합형 한글/KSC 5601 한자, 32종 제어문자)의 읽기·쓰기를 지원합니다. 순수 Rust PDF 1.4–1.7 임포트(`Editable`/`Fidelity`)와 **DOCX / ODT / RTF / XeLaTeX / EPUB 3.3** 내보내기도 함께 제공합니다.
 - **한글 조판, OpenType 셰이핑, 9개 렌더링·내보내기 백엔드.** 순수 Rust OpenType GSUB/GPOS/USE/인도계/아랍어/옛한글/MATH 셰이퍼, 가변 폰트(`gvar`/`COLR`/`sbix`/WOFF/WOFF2), Knuth-Plass 및 DP 페이지네이션, Active-Set QP 표 솔버, STR R-Tree 2D 부동 배치, 마이크로 타이포그래피(`aki`/`yakumono`, 광학 돌출, 금칙처리, 세로쓰기 `tategaki` + `tate-chu-yoko`, 덧말 Ruby, UAX #9 BiDi), 수식 스크립트 v6.0 ↔ LaTeX / MathML / OMML / Typst / AsciiMath / SymPy, 80+ 프리셋 도형, MS-WMF/EMF/EMF+, 18+ OOXML/OLE 차트를 지원합니다. 12-plane Paint IR v2 위에서 **9개 백엔드**(SVG 2.0, 타일 병렬 PNG / WebP-VP8L, 결정론적 PDF/A-UA-X4, HTML5 / EPUB 3.3, `H2GPU1` WebGPU/WebGL2 와이어, Markdown, JSON, PlainText, 오피스 상호운용)를 구동합니다.
 - **역색인 쿼리 엔진 및 다중 문서 코퍼스 검색.** Zero-copy `RecordCursor`, SWAR UTF-16LE 스캐닝, 리비전 키 기반 O(1) `LayoutCache`, **Query Optimizer v4**(Roaring BitSet, RadixTrie/초성 색인, W-TinyLFU 캐시, 선언형 **HQL**, Myers/BK-tree 퍼지 검색, ReDoS 안전 정규식, BM25, `EXPLAIN`), **Sharded BM25F Block-Max WAND** 코퍼스 검색을 제공합니다.
@@ -173,28 +173,25 @@ assert_eq!(hits.hits.len(), 1);
 
 ## 벤치마크 및 시각 정합성
 
-아래 수치는 모두 저장소에 추적된 샘플 코퍼스(`fixtures/samples/`, 결정론적 `Apache-2.0` 픽스처 **20개**, 총 `167,090 B`, `fixtures/samples/MANIFEST.sha256.tsv` SHA-256 고정)에서 `--release` 빌드로 직접 재현한 실측 결과입니다. 상세 표는 [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md)에서 확인할 수 있습니다.
+아래 수치는 모두 저장소에 추적된 샘플 코퍼스(`fixtures/samples/`, `Apache-2.0` 픽스처 **30개**, 총 `319,252 B`: 자체 생성 정상 14건 + `neolord0/hwplib`·`neolord0/hwpxlib` 외부 허용 라이선스 실문서 10건 + 손상 입력 6건, `fixtures/samples/MANIFEST.sha256.tsv` SHA-256 고정)에서 `--release` 빌드로 직접 재현한 실측 결과입니다. 상세 표는 [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md)와 [docs/CORPUS_FEATURE_MATRIX.md](docs/CORPUS_FEATURE_MATRIX.md)에서 확인할 수 있습니다.
 
 | 검증 스위트 | 결과 |
 | :--- | :--- |
-| **자동 Rust 테스트** | **1,656 / 1,656** 단위·통합·코퍼스·문서 테스트 통과(`1`건 ignored), 네이티브 및 `wasm32` Clippy 경고 **0건** |
-| **위생 감사 및 공개 API 가드** | `#![forbid(unsafe_code)]`, 프로덕션 `unwrap()`/`expect()`/`panic!` **0건**, 공개 API **285개 항목**(`docs/api/public-api.snapshot.txt`), 매니페스트 **20 / 20** 검증 |
-| **WASM 및 Node E2E** | **20 / 20** Node WASM E2E 그룹 통과; `pkg/hwp2x_bg.wasm` **`2.77 MiB`** (`gzip -9`, 원본 `8.66 MiB`) |
-| **추적 코퍼스 일괄 실행 (`corpus-test --render-svg`)** | 비암호화 추적 문서 **11 / 11**건 파싱·레이아웃·SVG 렌더링 성공(**`9.02 ms`**, 암호화 2건 안전 스킵, **실패/패닉 0건**) |
-| **추적 HWP5 ↔ HWPX 시각 정합성 (96 DPI)** | **3 / 3 PASS** (`<= 2.0%` 기준): `multipage_report` **`0.364%`** (SSIM `0.9996`), `typography_math` **`0.523%`** (SSIM `0.9812`), `sample_demo` **`1.112%`** (SSIM `0.9650`) |
-| **PDF 라운드트립·결정론·Fail-Closed** | PDF 라운드트립 **`0.694%`** (`distribution_viewtext.hwp`) 및 **`1.578%`** (`legacy_johab.hwp`); 바이트 일치 PDF (`24,140 B`, `cmp -s`); 손상 입력 **6 / 6** Fail-Closed (`exit 4`, 패닉 0건) |
+| **위생 감사·안전성·코퍼스 매니페스트** | `#![forbid(unsafe_code)]`, 프로덕션 `unwrap()`/`expect()`/`panic!` **0건**, 매니페스트 **30 / 30** 검증(자체 20 + 외부 허용 10); Clippy 경고 **0건**(stable, MSRV 1.88.0, `wasm32`) |
+| **재귀 공개 API & SemVer 가드** | 재귀 전개 공개 심볼 **2,370개**(`reexport=0`, `5,030` 대비 **-52.9%**) `scripts/check_public_api.sh` 검증 + `CHANGELOG.md` 연동 `scripts/check_semver.sh` (`v0.4.0`) |
+| **추적 HWP5 ↔ HWPX 전 페이지 정합성 (96 DPI)** | **8 / 8 페이지 PASS** — `multipage_report`(5p), `sample_demo`(1p), `typography_math`(2p) 전 페이지 **`0.000%`** 오차, **SSIM `1.00000`**, **FG `1.0000`**, **Ink IoU `1.0000`** |
+| **독립 Poppler `pdftoppm` 교차 검증** | 합성·외부 16개 문서 **22 / 22 페이지 PASS** — **SSIM `0.97887 – 1.00000`** (외부 Apache-2.0 10개 문서 전체 오차 `0.000% – 2.192%`) |
+| **독립 헤드리스 `soffice` 교차 검증** | **5 / 5 PASS** (네이티브 HWP 3.x + ODT/DOCX 상호운용) — 페이지 수 `1/1` 일치, **SSIM `0.91598 – 0.96817`** |
+| **커버리지·퍼징·기능 매트릭스·래칫** | 무조건 CI 라인 커버리지 하한(`>= 55%`), 시드 포함 `libFuzzer` **5개** 타깃(`fuzz/`), 기능 매트릭스 **15 / 15** 게이트 통과, 페이지별 시각 래칫(`docs/visual-baseline.json`), `<= 2.0x` 중앙값 벤치 래칫(`docs/bench-baseline.json`) |
 
-릴리스 마이크로 벤치마크 (`hwp2x bench fixtures/samples/valid/multipage_report.hwp --iterations 20`, 추적 5페이지 `9,728 B` HWP 5.0 보고서 기준):
+릴리스 중앙값 벤치마크 (`python3 scripts/check_bench_regression.py --check`, 워밍업 + 5회 중앙값 × 10반복, CI `<= 2.0x` 래칫):
 
-| 단계 | 릴리스 실측 시간 | 비고 |
-| :--- | ---: | :--- |
-| HWP 5.0 파싱 | **`0.856 ms`** | 전체 무손실 DocInfo/SecPr/원시 레코드 캡처 포함 |
-| 콜드 페이지네이션 및 레이아웃 | **`0.886 ms`** | OpenType 셰이핑, 표/부동 배치 및 Paint IR v2 |
-| 캐시 레이아웃 (`LayoutCache` O(1) 히트) | **`0.31 µs`** | 콜드 대비 **`2,815.65×`** 가속 |
-| 쿼리 (선형 스캔 → 역색인) | `85.23 µs` → **`3.06 µs`** | **`27.89×`** 가속 (`Query Optimizer v4`, 색인 생성 `638.96 µs`) |
-| SVG 내보내기 (0페이지) | **`0.016 ms`** | 중복 제거 Paint IR v2 SVG (`14,813 B`) |
-| 순수 Rust PNG 내보내기 (96 DPI, 0페이지) | **`6.143 ms`** | 안티앨리어싱 `tiny-skia` 래스터화 (`300,368 B`) |
-| 결정론적 PDF 내보내기 (5페이지) | **`0.566 ms`** | 바이트 재현 가능 PDF 출력 (`400,205 B`) |
+| 픽스처 | 파싱 | 콜드 레이아웃 | SVG (p0) | PNG 96 DPI (p0) | PDF (전체) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `valid/multipage_report.hwp` (5p) | **`1.177 ms`** | **`0.781 ms`** | **`0.015 ms`** | **`4.037 ms`** | **`0.583 ms`** |
+| `valid/sample_demo.hwpx` (1p) | **`0.804 ms`** | **`0.074 ms`** | **`0.007 ms`** | **`1.530 ms`** | **`0.038 ms`** |
+| `external/hwplib_table.hwp` (1p) | **`0.662 ms`** | **`0.042 ms`** | **`0.004 ms`** | **`1.104 ms`** | **`0.005 ms`** |
+| `external/hwpxlib_simple_table.hwpx` (1p) | **`0.604 ms`** | **`0.022 ms`** | **`0.002 ms`** | **`0.991 ms`** | **`0.003 ms`** |
 
 ## 아키텍처
 
@@ -250,7 +247,8 @@ flowchart LR
 
 ## 문서
 
-- [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — 추적 코퍼스 시각 픽셀 디프 표, Fail-Closed 검증 및 릴리스 벤치마크
+- [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — 독립 참조 시각 정합성, 페이지별 품질 래칫 및 릴리스 벤치마크
+- [docs/CORPUS_FEATURE_MATRIX.md](docs/CORPUS_FEATURE_MATRIX.md) — 추적 코퍼스 기능 × 샘플 커버리지 매트릭스 (30개 픽스처, 15개 차원)
 - [PROVENANCE.md](PROVENANCE.md) — 공개 명세 경계 및 추적 샘플 코퍼스 출처 고지
 - [CHANGELOG.md](CHANGELOG.md) — 릴리스 변경 이력
 - [CONTRIBUTING.md](CONTRIBUTING.md) — 기여 규칙 및 로컬 CI 검증 체크리스트

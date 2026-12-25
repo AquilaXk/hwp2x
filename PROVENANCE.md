@@ -21,11 +21,12 @@
 
 ## 3. Tracked Sample Corpus (`fixtures/samples/`)
 
-All tracked regression and parity fixtures under `fixtures/samples/` are 100% self-authored, deterministic, and licensed under `Apache-2.0`.
+Tracked regression, parity, and adversarial fixtures under `fixtures/samples/` are cleanly separated into two verified groups, both strictly `Apache-2.0` licensed and pinned in [`fixtures/samples/MANIFEST.sha256.tsv`](fixtures/samples/MANIFEST.sha256.tsv):
 
-- **Generator**: [`examples/gen_tracked_fixtures.rs`](examples/gen_tracked_fixtures.rs) reproduces every valid and adversarial fixture byte-for-byte.
-- **Integrity Manifest**: [`fixtures/samples/MANIFEST.sha256.tsv`](fixtures/samples/MANIFEST.sha256.tsv) pins exact byte size, SHA-256 digest, generator source, license (`Apache-2.0`), and category for every tracked file.
+- **Self-Authored Synthetic Corpus (`valid/` + `malformed/`, 20 files):** Reproducible byte-for-byte via [`examples/gen_tracked_fixtures.rs`](examples/gen_tracked_fixtures.rs) (`self-authored:...` provenance).
+- **External Permissive Real-World Corpus (`external/`, 10 files):** 5 HWP 5.0 fixtures from [`neolord0/hwplib`](https://github.com/neolord0/hwplib) (`Apache-2.0`, pinned commit `db5269ff723e88626403e3f2b7335ef77213b4f9`) and 5 HWPX fixtures from [`neolord0/hwpxlib`](https://github.com/neolord0/hwpxlib) (`Apache-2.0`, pinned commit `5c41a49b6af635cc2e9fa36f3b85f737e69ffb2b`), pinned as `github:<owner>/<repo>@<40-char-sha>:<path>`.
 - **Automated Verification**:
-  - `python3 scripts/hygiene_audit.py --verify-corpus` enforces exact manifest checksums, byte sizes, allowed permissive licenses, zero duplicate hashes, and zero untracked files.
-  - `HWP2X_REQUIRE_CORPUS=1 cargo test --test tracked_corpus_suite` validates every fixture end-to-end (parsing, rendering, cross-format visual parity `<= 2.0%`, password decryption, and fail-closed adversarial rejection).
+  - `python3 scripts/hygiene_audit.py --verify-corpus` enforces exact manifest checksums, byte sizes, allowed permissive licenses, strict synthetic vs external provenance rules, zero duplicate hashes, and zero untracked files.
+  - `HWP2X_REQUIRE_CORPUS=1 cargo test --test tracked_corpus_suite` validates every synthetic and external fixture end-to-end (parsing, rendering, all-page cross-format visual parity `<= 2.0%`, password decryption, and fail-closed adversarial rejection).
+  - `python3 scripts/check_visual_ratchet.py --check --require-pdftoppm` enforces independent Poppler `pdftoppm` cross-rasterizer parity and per-page SSIM/FG/IoU quality ratchets against `docs/visual-baseline.json`.
 - **Attribution**: See [`THIRD_PARTY.md`](THIRD_PARTY.md) for direct dependency licenses and tracked corpus attribution.
