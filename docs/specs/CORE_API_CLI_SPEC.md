@@ -1,7 +1,7 @@
 # Specification: `DocumentCore`, Formula Engine, `hwpctl` & `doclang` DSL, Query/Security/Diff & External Surfaces
 
 > **Scope & Design Principles**  
-> This document is an independent functional and behavioral specification for the `hwp2x` CQRS editing core (`DocumentCore`), Table Formula Engine, `hwpctl` action layer, `doclang` declarative DSL, Query Optimizer v3, Validator, Security/Sanitize subsystem, Structural Diff & 3-Way Merge engine, CLI (`hwp2x`), WASM API, TypeScript SDK (`@hwp2x/core` & `@hwp2x/editor`), and MCP Server. Zero source code, lookup tables, or comments from external implementations are reproduced; all contracts are specified purely as behavioral requirements, data schemas, grammars, and edge-case checklists.
+> This document is an independent functional and behavioral specification for the `hwp2x` CQRS editing core (`DocumentCore`), Table Formula Engine, `hwpctl` action layer, `doclang` declarative DSL, Query Optimizer v3, Validator, Security/Sanitize subsystem, Structural Diff & 3-Way Merge engine, CLI (`hwp2x`), WASM API, local Studio playground (`hwp2x-shared` & `hwp2x-studio`), and MCP Server. Zero source code, lookup tables, or comments from external implementations are reproduced; all contracts are specified purely as behavioral requirements, data schemas, grammars, and edge-case checklists.
 
 ---
 
@@ -199,7 +199,7 @@ Returns `ValidationReport { valid, error_count, warning_count, info_count, findi
 
 ---
 
-## 5. CLI, WASM API, TypeScript SDK & MCP Server Specifications
+## 5. CLI, WASM API, Studio Playground & MCP Server Specifications
 
 ### 5.1 CLI (`hwp2x`) Contract & Complete Subcommand Catalog
 - **Standardized Exit Codes**:
@@ -225,14 +225,11 @@ Exposed via `wasm-bindgen` for zero-backend browser & Node.js execution:
 - **Font Environment**: `setFontEnvironment(envJson)` (`substitutions`, `trueTypeFaces`, `glyphFallbacks`), `registerFontBytes(family, bytes, faceIndex?)`, `getMissingFontsJson()`.
 - **Query, Security & Validation**: `infoJson()`, `searchJson(query)`, `runQueryJson(exprJson, optionsJson?)`, `fieldListJson()`, `getFieldText(name)`, `putFieldText(name, text)`, `toPlainText()`, `toMarkdown()`, `toHtml()`, `toDocLang()`, `validateJson(profile?)`, `inspectSecurityJson()`, `redactJson(optionsJson)`, `sanitizeJson(optionsJson)`.
 
-### 5.3 TypeScript SDK (`@hwp2x/core` & `@hwp2x/editor`)
-- **`@hwp2x/core`**:
-  - Re-exports `init`, `HwpDocument`, `PdfImportSession` (Web Worker wrapper with progress/cancel events), `replayPageLayerTree(ctx, tree, options)` (Canvas2D + optional CanvasKit replayer strictly honoring the 4-plane order `Background → BehindText → Flow → InFrontOfText`), `createHwpCtl(doc, onMutate?)`, typed `EditCommand` builders, `QueryBuilder`, and complete `.d.ts` interfaces for all JSON payloads (`DocumentInfo`, `PageLayerTree`, `HitTestResult`, `CursorRect`, `SelectionRect`, `ValidationReport`, `DocumentDiff`, `InspectReport`, `RedactionReport`).
-- **`@hwp2x/editor`**:
-  - `createEditor(target: string | HTMLElement, options?: CreateEditorOptions) -> Promise<EmbeddedHwp2xEditor>`:
-    - `CreateEditorOptions`: `studioUrl`, `renderer: 'canvas2d' | 'canvaskit' | 'svg' | 'auto'`, `initialBytes`, `password`, `readOnly`, `locale: 'ko' | 'en'`, `theme: 'light' | 'dark' | 'system'`, `toolbar: 'full' | 'compact' | 'none'`, `height`, `fontUrls`.
-    - `EmbeddedHwp2xEditor` methods: `openBytes(bytes, fileName?, password?)`, `loadDocLang(src)`, `putFieldText(name, text)`, `getFieldList()`, `executeCommand(cmd)`, `runAction(actionId, pset?)`, `undo()`, `redo()`, `goToPage(page)`, `setZoom(scale)`, `requestExport(format: 'hwp' | 'hwpx' | 'hml' | 'pdf' | 'svg' | 'markdown')`, `on(event: 'ready' | 'change' | 'selection' | 'pageChange' | 'error', handler)`, `destroy()`.
-    - Versioned `postMessage` envelope `{ channel: 'hwp2x-editor-v1', reqId?, type, payload }` with explicit origin validation option (`targetOrigin`).
+### 5.3 Local Studio Playground & Shared Helpers (`hwp2x-shared` & `hwp2x-studio`)
+- **`hwp2x-shared`** (private workspace helper):
+  - Provides `replayPageLayerTree(ctx, tree, options)` (Canvas2D replayer strictly honoring the 4-plane order `Background → BehindText → Flow → InFrontOfText`), `createHwpCtl(doc, onMutate?)`, `H2GPU1` wire decoder helpers, and TypeScript interfaces for WASM JSON payloads (`DocumentInfo`, `PageLayerTree`, `HitTestResult`, `CursorRect`, `SelectionRect`, `ValidationReport`, `DocumentDiff`, `InspectReport`, `RedactionReport`).
+- **`hwp2x-studio`** (private local Vite playground):
+  - Loads generated `pkg/hwp2x.js` WebAssembly bindings directly alongside `hwp2x-shared` for interactive viewing, field editing, validation, and export inspection in a local browser session, including an iframe `postMessage` bridge.
 
 ### 5.4 MCP Server (`hwp2x mcp-serve`) Specification
 - **Transport & Manifest**: JSON-RPC 2.0 over stdio (`initialize`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `ping`). Single-source manifest invariant: `hwp2x capabilities --mcp` and `tools/list` return identical tool names, JSON Schemas, and annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`).
@@ -258,4 +255,4 @@ Exposed via `wasm-bindgen` for zero-backend browser & Node.js execution:
 | **P1** | **Query Optimizer v3 (`document_core/query_optimizer.rs`)** | Has BitSet, trigram + token + field indexes, `QueryPlanner`, `EXPLAIN`, LRU `QueryCache`, and basic scoring (`TextContains`, `ExactToken`, `FieldEquals`, `InSection`, `InTable`, `HasEquation`, `And`/`Or`/`Not`). | Add `RegexMatch` (with literal-anchor trigram acceleration), `StyleMatches` (inverted style index), `OnPage`/`SpatialIntersects` (page bounding-box index), `HasControl`, full BM25 (`k1`/`b`) scoring + snippet extraction, and `dsel` selector string parser. |
 | **P1** | **Validator, Security/Sanitize & Diff/Merge (`validator/`, `document_core/security.rs`, `queries.rs`)** | 12 structural/gov validator rules; basic literal/regex redaction & metadata/field/HF sanitize; simple paragraph/table/field `diff_documents` + PNG `render_diff`. | Add full Public-Official (`GOV-001..007`) and Accessibility (`A11Y-001..006`) profiles; add Hidden-Text, Prompt-Injection, Unicode-Deception/Homoglyph, Watermark/Stego, Korean PII (RRN/BRN/phone/card/bank), and Binary Threat scanners; enforce raw-stream seal clearing on redact/sanitize; upgrade `docdiff` to LCS/Myers `NodePath` diff + deterministic Patch & 3-Way Merge (`base`/`ours`/`theirs`) with conflict policies. |
 | **P1** | **CLI (`src/main.rs`) & MCP Server (`src/mcp/mod.rs`)** | 22 CLI commands (basic exit codes); 19 MCP tools (stateless + 7 session tools). | Standardize CLI exit codes `0/1/2/3/4` & `--json` envelope, add `--password-stdin`/`--output-password-stdin`, full `edit` subcommand tree, `table-to-csv`/`csv-to-table`, `chart-to-csv`/`csv-to-chart`, `export-doclang`/`build-doclang`, `extract-pages`, `threat-scan`, `merge`, `batch`, `capabilities --mcp`; expand MCP to 35+ tools from a single unified manifest, 3-layer error contract, `hwp://session/...` resources, and cursor pagination. |
-| **P1** | **WASM API & TypeScript SDK (`src/wasm_api.rs`, `npm/core`, `npm/editor`)** | 23 WASM methods (`new`, `import_pdf`, `render_page_svg`, `get_page_layer_tree`, `execute_command_json`, `run_hwpctl_action`, `undo`/`redo`, exports); minimal `@hwp2x/core` & iframe `@hwp2x/editor`. | Expose interactive editing, hit-test/cursor/selection geometry, tiled rasterization, deferred viewport pagination, dirty-page queries, font registration, clipboard/HTML paste, transactions, security/redact/diff in WASM; upgrade `@hwp2x/editor` with full versioned `postMessage` protocol, event subscriptions, toolbar/theme/locale/readonly options, and Web Worker `PdfImportSession`. |
+| **P1** | **WASM API & Studio Playground (`src/wasm_api.rs`, `hwp2x-shared`, `hwp2x-studio`)** | 23 WASM methods (`new`, `import_pdf`, `render_page_svg`, `get_page_layer_tree`, `execute_command_json`, `run_hwpctl_action`, `undo`/`redo`, exports); minimal local Studio playground. | Expose interactive editing, hit-test/cursor/selection geometry, tiled rasterization, deferred viewport pagination, dirty-page queries, font registration, clipboard/HTML paste, transactions, security/redact/diff in WASM; enhance `hwp2x-studio` / `hwp2x-shared` helpers and `postMessage` iframe bridge. |

@@ -20,7 +20,7 @@ Thank you for considering contributing to **`hwp2x`** — a general-purpose, pur
 
 ## Development Prerequisites
 
-- **Rust** stable toolchain (Edition 2024) with `rustfmt` and `clippy`:
+- **Rust** 1.88+ stable toolchain (Edition 2024) with `rustfmt` and `clippy`:
   ```bash
   rustup component add rustfmt clippy
   rustup target add wasm32-unknown-unknown
@@ -30,37 +30,37 @@ Thank you for considering contributing to **`hwp2x`** — a general-purpose, pur
   WB_VER=$(cargo metadata --format-version 1 --features wasm | jq -r '.packages[] | select(.name == "wasm-bindgen") | .version' | head -n 1)
   cargo install --locked wasm-bindgen-cli --version "$WB_VER"
   ```
-- **Node.js 22+** (for WASM Node E2E tests, `@hwp2x/core`, `@hwp2x/editor`, and `hwp2x-studio`).
+- **Node.js 22+** (for WASM Node E2E tests and `hwp2x-studio`).
 
 ## Local Verification Checklist
 
 Every pull request must pass the same quality gates enforced by `.github/workflows/ci.yml`:
 
-### 1. Rust Formatting, Linting & Tests
+### 1. Rust Formatting, Linting, Docs & Packaging
 
 ```bash
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
+cargo check --no-default-features
 cargo test --all-targets
 cargo test --doc
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+cargo package --no-verify
 ```
 
-### 2. WebAssembly & TypeScript SDK
+### 2. WebAssembly & Studio Playground
 
 ```bash
-cargo clippy --lib --target wasm32-unknown-unknown --features wasm -- -D warnings
-cargo build --lib --target wasm32-unknown-unknown --release --features wasm
+cargo clippy --lib --target wasm32-unknown-unknown --no-default-features --features wasm -- -D warnings
+cargo build --lib --target wasm32-unknown-unknown --release --no-default-features --features wasm
 wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/release/hwp2x.wasm
-mkdir -p npm/core/pkg && cp -r pkg/* npm/core/pkg/
 node scripts/test_wasm_node.mjs
 ```
 
-Build the Studio web playground and compile/pack the TypeScript SDK packages (`@hwp2x/core` and `@hwp2x/editor`):
+Build the local Studio web playground:
 
 ```bash
 (cd hwp2x-studio && npm ci && npm run build)
-(cd npm/core && npm run build && npm pack --dry-run)
-(cd npm/editor && npm run build && npm pack --dry-run)
 ```
 
 ### 3. Visual Parity (<= 2%) & Byte-Reproducible PDF Gate

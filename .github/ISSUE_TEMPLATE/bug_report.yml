@@ -24,7 +24,7 @@ body:
         - DocumentCore / Query / Diff / Validator / Redact-Sanitize
         - CLI (hwp2x)
         - MCP Server (mcp-serve)
-        - WASM / TypeScript SDK (@hwp2x/core, @hwp2x/editor, hwp2x-studio)
+        - WASM / Studio Playground (wasm-bindgen, hwp2x-studio)
     validations:
       required: true
 

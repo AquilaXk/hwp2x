@@ -45,14 +45,25 @@ jobs:
       - name: Run Clippy (native all-targets)
         run: cargo clippy --all-targets -- -D warnings
 
+      - name: Check library-only build (no default features)
+        run: cargo check --no-default-features
+
       - name: Run unit and integration tests
         run: cargo test --all-targets
 
       - name: Run doc tests
         run: cargo test --doc
 
-  wasm-and-sdk:
-    name: WASM, TypeScript SDK & npm Pack
+      - name: Build API docs (warnings as errors)
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --no-deps
+
+      - name: Verify crate packaging
+        run: cargo package --no-verify
+
+  wasm-and-studio:
+    name: WASM & Studio Playground
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -69,7 +80,7 @@ jobs:
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: wasm-and-sdk
+          key: wasm-and-studio
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -77,7 +88,7 @@ jobs:
           node-version: "22"
 
       - name: Run Clippy (wasm32-unknown-unknown)
-        run: cargo clippy --lib --target wasm32-unknown-unknown --features wasm -- -D warnings
+        run: cargo clippy --lib --target wasm32-unknown-unknown --no-default-features --features wasm -- -D warnings
 
       - name: Resolve wasm-bindgen-cli version
         id: wb-version
@@ -102,21 +113,20 @@ jobs:
           cargo install --locked wasm-bindgen-cli --version "${{ steps.wb-version.outputs.version }}"
 
       - name: Build WASM release library
-        run: cargo build --lib --target wasm32-unknown-unknown --release --features wasm
+        run: cargo build --lib --target wasm32-unknown-unknown --release --no-default-features --features wasm
 
       - name: Generate web pkg/ bindings
         run: |
-          rm -rf pkg npm/core/pkg
-          mkdir -p pkg npm/core/pkg
+          rm -rf pkg
+          mkdir -p pkg
           wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/release/hwp2x.wasm
           test -f pkg/hwp2x_bg.wasm
-          cp -r pkg/* npm/core/pkg/
           ls -lh pkg/
 
       - name: Run Node.js WASM E2E verification
         run: node scripts/test_wasm_node.mjs
 
-      - name: Build hwp2x-studio and compile TypeScript SDK packages
+      - name: Build hwp2x-studio
         run: |
           echo "Building studio workspace: hwp2x-studio"
           (
@@ -128,26 +138,6 @@ jobs:
             fi
             npm run build
           )
-          echo "Building @hwp2x/core (npm/core)"
-          (cd npm/core && npm run build)
-          echo "Building @hwp2x/editor (npm/editor)"
-          (cd npm/editor && npm run build)
-
-      - name: Verify npm pack dry-run & standalone ESM imports
-        run: |
-          (cd npm/core && npm pack --dry-run)
-          (cd npm/editor && npm pack --dry-run)
-          node --input-type=module -e "
-            import fs from 'node:fs/promises';
-            import * as core from './npm/core/dist/index.js';
-            import * as editor from './npm/editor/dist/index.js';
-            const wasmBytes = await fs.readFile('./npm/core/pkg/hwp2x_bg.wasm');
-            await core.init({ module_or_path: wasmBytes });
-            if (typeof core.HwpDocument !== 'function' || typeof editor.createEditor !== 'function') {
-              throw new Error('Unexpected SDK exports');
-            }
-            console.log('Verified @hwp2x/core and @hwp2x/editor standalone ESM exports');
-          "
 
   visual-and-determinism-gate:
     name: Visual Parity (<=2%) & Determinism Gate

@@ -32,7 +32,7 @@
 - **Full lossless format, crypto, forensics & interop coverage.** Lossless read/write for HWP 5.0 (`DocInfoSeal` / `UnknownPreservation`, `ViewText` AES-128-ECB, PBKDF2 + AES-128/256-CBC, surgical patchers, CFB slack/polyglot forensics & defrag), HWPX (OASIS ODF 1.2 AES-128/256-CBC, `masterpage*.xml`, `Chart/*.xml`, reproducible ZIP), HML (XXE/DTD/control-char preflight + `<BINDATASTORAGE>`), and legacy HWP 3.x (128B DocInfo, KSSM Johab Hangul & KSC 5601 Hanja, 32 controls). Pure-Rust PDF 1.4–1.7 import (`Flate`+PNG/TIFF, `LZW`, `ASCII85`, `RunLength`, `/XRef`/`/ObjStm`, `Editable` & `Fidelity` modes) plus **DOCX / ODT / RTF / XeLaTeX / EPUB 3.3** interoperability export.
 - **Deep Hancom typesetting, OpenType shaping, 9 rendering/export backends & 12-plane Paint IR v2.** Pure-Rust OpenType GSUB/GPOS/USE/Indic/Arabic/Old Hangul/MATH shaper, variable fonts (`gvar`/`COLR`/`sbix`/WOFF/WOFF2), Knuth-Plass & DP pagination, Active-Set QP table solver, STR R-Tree 2D float placement, Hancom micro-typography (`aki`/`yakumono`, optical protrusion, Kinsoku, `tategaki` + `tate-chu-yoko`, Ruby/Dutmal, UAX #9 BiDi), Hancom Equation Script v6.0 ↔ LaTeX / MathML / OMML / Typst / AsciiMath / SymPy, 80+ preset shapes, WordArt-24/3D, SmartArt/Sugiyama DAG/BPMN, MS-WMF/EMF/EMF+, and **18+ OOXML/OLE & 3D/statistical chart families**. Drives **9 rendering/export backends**: SVG 2.0 dedup, tile-parallel PNG / WebP-VP8L (`tiny-skia` + 256-level AA + 16-bit HDR compositor), deterministic PDF/A-UA-X4 (TrueType/CFF CIDFontType2 subsetting, `/Outlines`, `/OCG`, `/Annots`, imposition/tiling, preflight), HTML5 / EPUB 3.3, **`H2GPU1` WebGPU/WebGL2 wire stream**, Markdown, JSON, PlainText, and DOCX/ODT/RTF/XeLaTeX interop.
 - **Query Optimizer v4 & federated corpus search.** Zero-copy `RecordCursor`, SWAR UTF-16LE scanning, revision-keyed O(1) `LayoutCache` (**49,900×** speedup), **Query Optimizer v4** (Roaring BitSet, RadixTrie/Choseong Hangul index, W-TinyLFU cache, declarative **HQL**, Myers/BK-tree fuzzy search, ReDoS-safe bounded regex, phrase/proximity BM25, `EXPLAIN`), and **Sharded BM25F Block-Max WAND** multi-document corpus search.
-- **WYSIWYG Editor Pro, CQRS core, 120+ formulas, AI/RAG, 42 CLI / 57 MCP / 105 `hwpctl` & npm SDKs.** Transactional CQRS core with PieceTable/WAL, **WYSIWYG Editor Pro** (Korean IME composition, Hancom keymaps, Korean orthography/spacing linter, YATA/RGA CRDT + OT collaboration), Kahn-DAG table formula engine (**120+ functions**, pivot/conditional formatting), sandboxed `HwpScript` VM, layout-aware **AI/RAG JSONL chunker**, split-run-safe templates, Patience+Myers 3-way AST diff/merge (`.h2mp`), Korean Gov/WCAG 2.1 auto-fix & SARIF diagnostics, **105 `hwpctl` ops**, **42 CLI subcommands**, **57 MCP JSON-RPC 2.0 tools**, **54 WASM `HwpDocument` methods + 10 stateless WASM pipelines**, `@hwp2x/core@0.3.0`, `@hwp2x/editor@0.3.0`, and `hwp2x-studio`.
+- **WYSIWYG Editor Pro, CQRS core, 120+ formulas, AI/RAG, 42 CLI / 57 MCP / 105 `hwpctl` & WebAssembly.** Transactional CQRS core with PieceTable/WAL, **WYSIWYG Editor Pro** (Korean IME composition, Hancom keymaps, Korean orthography/spacing linter, YATA/RGA CRDT + OT collaboration), Kahn-DAG table formula engine (**120+ functions**, pivot/conditional formatting), sandboxed `HwpScript` VM, layout-aware **AI/RAG JSONL chunker**, split-run-safe templates, Patience+Myers 3-way AST diff/merge (`.h2mp`), Korean Gov/WCAG 2.1 auto-fix & SARIF diagnostics, **105 `hwpctl` ops**, **42 CLI subcommands**, **57 MCP JSON-RPC 2.0 tools**, **54 WASM `HwpDocument` methods + 10 stateless WASM pipelines**, and the local `hwp2x-studio` playground.
 
 ## Supported Formats & Outputs
 
@@ -51,7 +51,7 @@
 
 ## Quick start
 
-Requirements: Rust stable (Edition 2024). For WASM and TypeScript SDK builds, also install the `wasm32-unknown-unknown` target, `wasm-bindgen-cli`, and Node.js 22+.
+Requirements: Rust 1.88+ (Edition 2024). For WebAssembly and `hwp2x-studio` playground builds, also install the `wasm32-unknown-unknown` target, `wasm-bindgen-cli`, and Node.js 22+.
 
 ### CLI binary
 
@@ -71,58 +71,46 @@ cargo build --release --bin hwp2x
 
 ### Rust crate
 
+Add `hwp2x` from crates.io (use `default-features = false` for library-only builds without the optional `cli`/`clap` dependency):
+
 ```toml
 [dependencies]
-hwp2x = { git = "https://github.com/AquilaXk/hwp2x" }
+hwp2x = { version = "0.3", default-features = false }
+# Or with default features (`cli` included):
+# hwp2x = "0.3"
+# Or track `main` via Git:
+# hwp2x = { git = "https://github.com/AquilaXk/hwp2x", default-features = false }
 ```
 
-### WebAssembly & npm SDKs (`@hwp2x/core`, `@hwp2x/editor`)
+### WebAssembly & Studio Playground
 
-Install from npm:
+Build the native CLI, `wasm-bindgen` web bindings (`pkg/`), Node.js WASM E2E suite, and local `hwp2x-studio` playground from source:
 
 ```bash
-npm install @hwp2x/core
-# or with the 3-line embeddable web editor:
-npm install @hwp2x/editor @hwp2x/core
+./scripts/build_all.sh   # native CLI (22.14 MiB), pkg/hwp2x_bg.wasm (3.01 MB gz), 20/20 Node E2E, hwp2x-studio
 ```
 
-Or build the full native CLI, WASM bundle, Node E2E suite, Studio playground, and both npm packages from source:
+Use the generated `pkg/hwp2x.js` bindings directly in browser or Node.js environments:
 
-```bash
-./scripts/build_all.sh   # native CLI (22.14 MiB), pkg/hwp2x_bg.wasm (3.01 MB gz), 20/20 Node E2E, Studio, @hwp2x/core, @hwp2x/editor
-```
-
-```ts
-import {
-  init,
+```js
+import init, {
   HwpDocument,
-  queryHql,
-  extractRagChunks,
-  koreanLint,
-  forensicsAudit,
-  exportEpub3,
-  convertEquationSyntax,
-} from '@hwp2x/core';
+  query_hql_json,
+  extract_rag_jsonl,
+  convert_equation_syntax,
+} from './pkg/hwp2x.js';
 
 await init();
 const doc = HwpDocument.createSample();
 doc.beginTransaction('fill');
 doc.putFieldText('성명', '홍길동');
 doc.commitTransaction();
-const pdfBytes = doc.exportPdf(true);
+const pdfBytes = doc.exportPdf(false);
 
 // Stateless WASM pipelines
-const hql = queryHql(doc.exportHwpx(), 'SELECT text FROM paragraphs LIMIT 10');
-const chunks = extractRagChunks(doc.exportHwpx(), 512);
-const latex = convertEquationSyntax('a over b', 'eqedit', 'latex'); // \frac{a}{b}
-```
-
-```ts
-import { createEditor } from '@hwp2x/editor';
-
-const editor = await createEditor('#editor', { studioUrl: './hwp2x-studio/index.html' });
-editor.putFieldText('성명', '홍길동');
-const ragJsonl = await editor.requestRagJsonl(512);
+const hql = JSON.parse(query_hql_json(doc.exportHwpx(), 'text ~ "홍길동" LIMIT 10'));
+const ragJsonl = extract_rag_jsonl(doc.exportHwpx(), 512);
+const latex = convert_equation_syntax('{a+b} over {c}', 'eqedit', 'latex');
 ```
 
 ### Built-in MCP server
@@ -183,7 +171,7 @@ Verified at Wave 22 (`215fe1c`, `--release`, 96 DPI visual oracle with `<= 2.0%`
 | Verification Suite | Verified Result |
 | :--- | :--- |
 | **Automated Rust Test Suite (`cargo test --all-targets` + `--doc`)** | **2,009 / 2,009 PASS** (1,775 lib + 231 integration across 10 suites + 3 doc; **0 clippy warnings** native + `wasm32`) |
-| **WASM & npm Package E2E (`./scripts/build_all.sh`)** | **20 / 20 Node WASM E2E PASS**; `@hwp2x/core@0.3.0` (`3.0 MB` packed, 19 files) & `@hwp2x/editor@0.3.0` (`6.9 kB` packed, 5 files) Node 22 ESM PASS |
+| **WASM & Studio E2E (`./scripts/build_all.sh`)** | **20 / 20 Node WASM E2E PASS**; `pkg/hwp2x_bg.wasm` (`3.01 MB` gz) & `hwp2x-studio` Vite/TS build PASS |
 | **Real-World Corpus (`corpus-test --render-svg`)** | **209 / 209** unencrypted files parsed, paginated & SVG-rendered in **2.51 s** (2 encrypted skipped, **0 failures/panics**) |
 | **Hancom Viewer PDF Oracle (20 pages @ 96 DPI)** | **20 / 20 PASS** (`0.142% – 0.845%`, avg **`0.271%`**, avg SSIM **`0.9890`**, exact page counts) |
 | **Real Hancom HWP5 ↔ HWPX Pairs (40 pairs)** | **40 / 40 PASS** (avg **`0.052%`** mismatch, avg SSIM **`0.9988`**) |
@@ -217,14 +205,14 @@ Steady-state micro-benchmarks (`hwp2x bench --iterations 100 biz_plan.hwp` — 3
   - `editable`: reconstructs flowing paragraphs, headings, multi-column text, and ruled table grids for editing.
   - `fidelity`: preserves tighter coordinate geometry and visual placement.
   - Bounded by `PdfResourceProfile` (page, object, decompression, and memory caps).
-- **Cargo feature flags:**
-  - `default = []`: pure-Rust native library + CLI binary (`hwp2x`).
-  - `wasm`: enables `wasm-bindgen` (`HwpDocument` + stateless JS/WASM pipelines for `wasm32-unknown-unknown`).
+- **Cargo feature flags (`rust-version = "1.88"`):**
+  - `default = ["cli"]`: pure-Rust native library + CLI binary (`hwp2x`, with `required-features = ["cli"]`).
+  - `cli`: enables the optional `clap` dependency required to build the `hwp2x` CLI binary. Library-only consumers can opt out via `default-features = false`.
+  - `wasm`: enables `wasm-bindgen` (`HwpDocument` + stateless JS/WASM pipelines for `wasm32-unknown-unknown`; works with `--no-default-features --features wasm`).
 - **Verified release packaging (`v0.3.0`):**
-  - Native CLI (`target/release/hwp2x`): **22.14 MiB**
-  - WebAssembly (`pkg/hwp2x_bg.wasm`): **3.01 MB** gzip (`9.96 MiB` raw)
-  - npm `@hwp2x/core@0.3.0`: **3.0 MB** packed (`19` files)
-  - npm `@hwp2x/editor@0.3.0`: **6.9 kB** packed (`5` files)
+  - Rust crate (`hwp2x`): published via crates.io (`cargo package` / `cargo publish`)
+  - Native CLI (`target/release/hwp2x`): **22.14 MiB** (4-platform GitHub Release archives)
+  - WebAssembly (`pkg/hwp2x_bg.wasm`): **3.01 MB** gzip (`9.96 MiB` raw, standalone GitHub Release tarball)
 
 </details>
 
@@ -264,7 +252,7 @@ Steady-state micro-benchmarks (`hwp2x bench --iterations 100 biz_plan.hwp` — 3
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Contribution guidelines and local CI verification checklist
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant 2.1 community standards
 - [SECURITY.md](SECURITY.md) — Security hardening scope and private vulnerability disclosure
-- [THIRD_PARTY.md](THIRD_PARTY.md) — Third-party Rust & TypeScript dependency notices and licenses
+- [THIRD_PARTY.md](THIRD_PARTY.md) — Third-party Rust & Studio tooling dependency notices and licenses
 
 ## Bug Reports
 

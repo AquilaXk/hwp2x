@@ -32,7 +32,7 @@
 - **무손실 포맷·암호화·포렌식 및 이기종 포맷 상호운용성 전면 지원.** HWP 5.0(`DocInfoSeal`/`UnknownPreservation`, `ViewText` AES-128-ECB, PBKDF2 + AES-128/256-CBC, 정밀 패처, CFB 슬랙/폴리글랏 포렌식 및 디프래그), HWPX(OASIS ODF 1.2 AES-128/256-CBC, `masterpage*.xml`, `Chart/*.xml`, 재현 가능 ZIP), HML(XXE/DTD/제어문자 손실 방지 사전 검사 및 `<BINDATASTORAGE>`), 레거시 HWP 3.x(128B DocInfo, KSSM 조합형 한글/KSC 5601 한자, 32종 제어문자)의 읽기·쓰기를 지원합니다. 순수 Rust PDF 1.4–1.7 임포트(`Flate`+PNG/TIFF, `LZW`, `ASCII85`, `RunLength`, `/XRef`/`/ObjStm`, `Editable`/`Fidelity`) 및 **DOCX / ODT / RTF / XeLaTeX / EPUB 3.3** 상호운용 내보내기를 제공합니다.
 - **심층 한컴 조판, OpenType 셰이핑, 9개 렌더링/내보내기 백엔드 및 12-plane Paint IR v2.** 순수 Rust OpenType GSUB/GPOS/USE/인도계/아랍어/옛한글/MATH 셰이퍼, 가변 폰트(`gvar`/`COLR`/`sbix`/WOFF/WOFF2), Knuth-Plass 및 DP 페이지네이션, Active-Set QP 표 솔버, STR R-Tree 2D 부동 배치, 한컴 마이크로 타이포그래피(`aki`/`yakumono`, 광학 돌출, 금칙처리, 세로쓰기 `tategaki` + `tate-chu-yoko`, 덧말 Ruby, UAX #9 BiDi), 한컴 수식 v6.0 ↔ LaTeX / MathML / OMML / Typst / AsciiMath / SymPy, 80+ 프리셋 도형, WordArt-24/3D, SmartArt/Sugiyama DAG/BPMN, MS-WMF/EMF/EMF+, **18+ OOXML/OLE 및 3D·통계 차트 패밀리**를 구현했습니다. **9개 렌더링/내보내기 백엔드**를 구동합니다: SVG 2.0 중복제거, 타일 병렬 PNG / WebP-VP8L(`tiny-skia` + 256단계 AA + 16비트 HDR 컴포지터), 결정론적 PDF/A-UA-X4(TrueType/CFF CIDFontType2 서브세팅, `/Outlines`, `/OCG`, `/Annots`, 임포지션/타일링, 프리플라이트), HTML5 / EPUB 3.3, **`H2GPU1` WebGPU/WebGL2 바이너리 와이어**, Markdown, JSON, PlainText, DOCX/ODT/RTF/XeLaTeX 상호운용.
 - **Query Optimizer v4 및 샤딩 코퍼스 검색.** Zero-copy `RecordCursor`, SWAR UTF-16LE 스캐닝, 리비전 키 기반 O(1) `LayoutCache`(**49,900×** 가속), **Query Optimizer v4**(Roaring BitSet, RadixTrie/초성 색인, W-TinyLFU 캐시, 선언형 **HQL**, Myers/BK-tree 퍼지 검색, ReDoS 안전 정규식, 구문/근접 BM25, `EXPLAIN`), **Sharded BM25F Block-Max WAND** 다중 문서 코퍼스 검색을 제공합니다.
-- **WYSIWYG Editor Pro, CQRS 코어, 120+ 수식, AI/RAG, 42 CLI / 57 MCP / 105 `hwpctl` & npm SDK.** PieceTable/WAL 기반 트랜잭션 CQRS 코어, **WYSIWYG Editor Pro**(한글 IME 조합, 한컴 단축키, 한국어 맞춤법/띄어쓰기 린터, YATA/RGA CRDT + OT 동시편집), Kahn DAG 표 수식 엔진(**120+ 함수**, 피벗/조건부 서식), 샌드박스 `HwpScript` VM, 레이아웃 인지 **AI/RAG JSONL 청커**, 분리 런 안전 템플릿, Patience+Myers 3-way AST 디프/병합(`.h2mp`), 공문서/WCAG 2.1 자동 수정 및 SARIF 진단, **105개 `hwpctl` 액션**, **42개 CLI 서브커맨드**, **57개 MCP JSON-RPC 2.0 도구**, **54개 WASM `HwpDocument` 메서드 + 10개 무상태 WASM 파이프라인**, `@hwp2x/core@0.3.0`, `@hwp2x/editor@0.3.0`, `hwp2x-studio`를 포함합니다.
+- **WYSIWYG Editor Pro, CQRS 코어, 120+ 수식, AI/RAG, 42 CLI / 57 MCP / 105 `hwpctl` & WebAssembly.** PieceTable/WAL 기반 트랜잭션 CQRS 코어, **WYSIWYG Editor Pro**(한글 IME 조합, 한컴 단축키, 한국어 맞춤법/띄어쓰기 린터, YATA/RGA CRDT + OT 동시편집), Kahn DAG 표 수식 엔진(**120+ 함수**, 피벗/조건부 서식), 샌드박스 `HwpScript` VM, 레이아웃 인지 **AI/RAG JSONL 청커**, 분리 런 안전 템플릿, Patience+Myers 3-way AST 디프/병합(`.h2mp`), 공문서/WCAG 2.1 자동 수정 및 SARIF 진단, **105개 `hwpctl` 액션**, **42개 CLI 서브커맨드**, **57개 MCP JSON-RPC 2.0 도구**, **54개 WASM `HwpDocument` 메서드 + 10개 무상태 WASM 파이프라인**, 로컬 `hwp2x-studio` 플레이그라운드를 포함합니다.
 
 ## 지원 포맷 및 출력
 
@@ -51,7 +51,7 @@
 
 ## 빠른 시작
 
-요구 사양: Rust stable (Edition 2024). WASM 및 TypeScript SDK 빌드를 위해서는 `wasm32-unknown-unknown` 타깃, `wasm-bindgen-cli`, Node.js 22+가 필요합니다.
+요구 사양: Rust 1.88+ (Edition 2024). WebAssembly 및 `hwp2x-studio` 플레이그라운드 빌드를 위해서는 `wasm32-unknown-unknown` 타깃, `wasm-bindgen-cli`, Node.js 22+가 필요합니다.
 
 ### CLI 바이너리
 
@@ -71,58 +71,46 @@ cargo build --release --bin hwp2x
 
 ### Rust 크레이트
 
+crates.io에서 `hwp2x` 크레이트를 추가합니다(CLI용 선택적 `clap` 의존성을 제외하고 라이브러리만 사용할 때는 `default-features = false` 지정):
+
 ```toml
 [dependencies]
-hwp2x = { git = "https://github.com/AquilaXk/hwp2x" }
+hwp2x = { version = "0.3", default-features = false }
+# 기본 피처(`cli` 포함) 사용 시:
+# hwp2x = "0.3"
+# 또는 Git `main` 브랜치 직접 참조:
+# hwp2x = { git = "https://github.com/AquilaXk/hwp2x", default-features = false }
 ```
 
-### WebAssembly & npm SDK (`@hwp2x/core`, `@hwp2x/editor`)
+### WebAssembly 및 Studio 플레이그라운드
 
-npm으로 바로 설치:
+소스에서 네이티브 CLI, `wasm-bindgen` 웹 바인딩(`pkg/`), Node.js WASM E2E 테스트, 로컬 `hwp2x-studio` 플레이그라운드를 일괄 빌드합니다:
 
 ```bash
-npm install @hwp2x/core
-# 또는 3줄 임베드 웹 에디터 포함 설치:
-npm install @hwp2x/editor @hwp2x/core
+./scripts/build_all.sh   # 네이티브 CLI(22.14 MiB), pkg/hwp2x_bg.wasm(3.01 MB gz), 20/20 Node E2E, hwp2x-studio
 ```
 
-또는 소스에서 네이티브 CLI, WASM 번들, Node E2E, Studio 플레이그라운드, npm 패키지를 일괄 빌드:
+생성된 `pkg/hwp2x.js` 바인딩은 브라우저와 Node.js 환경에서 직접 불러올 수 있습니다:
 
-```bash
-./scripts/build_all.sh   # 네이티브 CLI(22.14 MiB), pkg/hwp2x_bg.wasm(3.01 MB gz), 20/20 Node E2E, Studio, @hwp2x/core, @hwp2x/editor
-```
-
-```ts
-import {
-  init,
+```js
+import init, {
   HwpDocument,
-  queryHql,
-  extractRagChunks,
-  koreanLint,
-  forensicsAudit,
-  exportEpub3,
-  convertEquationSyntax,
-} from '@hwp2x/core';
+  query_hql_json,
+  extract_rag_jsonl,
+  convert_equation_syntax,
+} from './pkg/hwp2x.js';
 
 await init();
 const doc = HwpDocument.createSample();
 doc.beginTransaction('fill');
 doc.putFieldText('성명', '홍길동');
 doc.commitTransaction();
-const pdfBytes = doc.exportPdf(true);
+const pdfBytes = doc.exportPdf(false);
 
 // 무상태 WASM 파이프라인
-const hql = queryHql(doc.exportHwpx(), 'SELECT text FROM paragraphs LIMIT 10');
-const chunks = extractRagChunks(doc.exportHwpx(), 512);
-const latex = convertEquationSyntax('a over b', 'eqedit', 'latex'); // \frac{a}{b}
-```
-
-```ts
-import { createEditor } from '@hwp2x/editor';
-
-const editor = await createEditor('#editor', { studioUrl: './hwp2x-studio/index.html' });
-editor.putFieldText('성명', '홍길동');
-const ragJsonl = await editor.requestRagJsonl(512);
+const hql = JSON.parse(query_hql_json(doc.exportHwpx(), 'text ~ "홍길동" LIMIT 10'));
+const ragJsonl = extract_rag_jsonl(doc.exportHwpx(), 512);
+const latex = convert_equation_syntax('{a+b} over {c}', 'eqedit', 'latex');
 ```
 
 ### 내장 MCP 서버
@@ -183,7 +171,7 @@ Wave 22 (`215fe1c`, `--release`, 96 DPI 시각 오라클, 픽셀 불일치 임�
 | 검증 스위트 | 검증 결과 |
 | :--- | :--- |
 | **자동 Rust 테스트 (`cargo test --all-targets` + `--doc`)** | **2,009 / 2,009 PASS** (라이브러리 1,775 + 10개 통합 스위트 231 + 문서 테스트 3; 네이티브 + `wasm32` **clippy 경고 0건**) |
-| **WASM 및 npm 패키지 E2E (`./scripts/build_all.sh`)** | **20 / 20 Node WASM E2E PASS**; `@hwp2x/core@0.3.0`(`3.0 MB` packed, 19개 파일) & `@hwp2x/editor@0.3.0`(`6.9 kB` packed, 5개 파일) Node 22 ESM 검증 통과 |
+| **WASM 및 Studio E2E (`./scripts/build_all.sh`)** | **20 / 20 Node WASM E2E PASS**; `pkg/hwp2x_bg.wasm`(`3.01 MB` gz) 및 `hwp2x-studio` Vite/TS 빌드 통과 |
 | **실제 문서 코퍼스 (`corpus-test --render-svg`)** | 비암호화 문서 **209 / 209**건 파싱·레이아웃·SVG 렌더링 성공 (**2.51초**, 암호화 2건 안전 스킵, **실패/패닉 0건**) |
 | **한컴 뷰어 PDF 오라클 (20페이지 @ 96 DPI)** | **20 / 20 PASS** (`0.142% – 0.845%`, 평균 **`0.271%`**, 평균 SSIM **`0.9890`**, 페이지 수 100% 일치) |
 | **실제 한컴 HWP5 ↔ HWPX 교차 쌍 (40쌍)** | **40 / 40 PASS** (평균 불일치율 **`0.052%`**, 평균 SSIM **`0.9988`**) |
@@ -217,14 +205,14 @@ Wave 22 (`215fe1c`, `--release`, 96 DPI 시각 오라클, 픽셀 불일치 임�
   - `editable`: 편집에 적합하도록 문단 흐름, 제목, 다단, 선형 표 그리드를 재구성합니다.
   - `fidelity`: 원본 좌표 배치와 시각적 정합성을 우선 보존합니다.
   - `PdfResourceProfile`로 페이지·객체·압축 해제 메모리 상한을 강제합니다.
-- **Cargo 피처 플래그:**
-  - `default = []`: 순수 Rust 네이티브 라이브러리 및 CLI 바이너리(`hwp2x`).
-  - `wasm`: `wasm32-unknown-unknown`용 `wasm-bindgen`(`HwpDocument` + 무상태 JS/WASM 파이프라인) 바인딩 활성화.
+- **Cargo 피처 플래그 (`rust-version = "1.88"`):**
+  - `default = ["cli"]`: 순수 Rust 네이티브 라이브러리 및 CLI 바이너리(`hwp2x`, `required-features = ["cli"]`).
+  - `cli`: `hwp2x` CLI 바이너리 빌드에 필요한 선택적 `clap` 의존성 활성화. 라이브러리 전용 소비자는 `default-features = false`로 제외할 수 있습니다.
+  - `wasm`: `wasm32-unknown-unknown`용 `wasm-bindgen`(`HwpDocument` + 무상태 JS/WASM 파이프라인) 바인딩 활성화(`--no-default-features --features wasm` 지원).
 - **검증된 릴리스 패키징 (`v0.3.0`):**
-  - 네이티브 CLI (`target/release/hwp2x`): **22.14 MiB**
-  - WebAssembly (`pkg/hwp2x_bg.wasm`): **3.01 MB** gzip (`9.96 MiB` 원본)
-  - npm `@hwp2x/core@0.3.0`: **3.0 MB** packed (`19`개 파일)
-  - npm `@hwp2x/editor@0.3.0`: **6.9 kB** packed (`5`개 파일)
+  - Rust 크레이트 (`hwp2x`): crates.io 배포 (`cargo package` / `cargo publish`)
+  - 네이티브 CLI (`target/release/hwp2x`): **22.14 MiB** (4개 플랫폼 GitHub Release 아카이브)
+  - WebAssembly (`pkg/hwp2x_bg.wasm`): **3.01 MB** gzip (`9.96 MiB` 원본, 독립 GitHub Release 타르볼)
 
 </details>
 
@@ -264,7 +252,7 @@ Wave 22 (`215fe1c`, `--release`, 96 DPI 시각 오라클, 픽셀 불일치 임�
 - [CONTRIBUTING.md](CONTRIBUTING.md) — 기여 규칙 및 로컬 CI 검증 체크리스트
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant 2.1 커뮤니티 행동 강령
 - [SECURITY.md](SECURITY.md) — 보안 모델 및 취약점 비공개 제보 안내
-- [THIRD_PARTY.md](THIRD_PARTY.md) — 서드파티 Rust 및 TypeScript 의존성 라이선스 고지
+- [THIRD_PARTY.md](THIRD_PARTY.md) — 서드파티 Rust 및 Studio 개발 도구 의존성 라이선스 고지
 
 ## 버그 제보
 

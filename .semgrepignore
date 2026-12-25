@@ -2,9 +2,6 @@ target/
 node_modules/
 **/node_modules/
 hwp2x-studio/dist/
-npm/core/dist/
-npm/core/pkg/
-npm/editor/dist/
 pkg/
 ci_gate_out/
 ci_bench_out/

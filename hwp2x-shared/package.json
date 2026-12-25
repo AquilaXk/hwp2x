@@ -1,5 +1,5 @@
 {
-  "name": "@hwp2x/shared",
+  "name": "hwp2x-shared",
   "version": "0.3.0",
   "private": true,
   "description": "Shared TypeScript Paint IR v1 types, Canvas2D 4-plane replayer, and hwpctl bridge for hwp2x",

@@ -289,7 +289,7 @@ async function bootstrap(): Promise<void> {
     });
   });
 
-  // postMessage bridge for @hwp2x/editor iframe embedding
+  // postMessage bridge for iframe embedding
   const allowedParentOrigin = (() => {
     const requested = new URLSearchParams(window.location.search).get('parentOrigin');
     if (requested) {
@@ -304,7 +304,6 @@ async function bootstrap(): Promise<void> {
     }
     return window.location.origin;
   })();
-
   window.addEventListener('message', (ev) => {
     if (ev.origin !== allowedParentOrigin) return;
     const msg = ev.data;

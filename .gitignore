@@ -5,13 +5,11 @@ Cargo.lock
 *.profdata
 lcov.info
 coverage/
+/dist/
 
 # Node / TypeScript / WASM
 node_modules/
 hwp2x-studio/dist/
-npm/core/dist/
-npm/core/pkg/
-npm/editor/dist/
 pkg/
 *.tsbuildinfo
 *.tgz
@@ -40,6 +38,7 @@ pnpm-debug.log*
 .DS_Store
 .AppleDouble
 .LSOverride
+._*
 Thumbs.db
 .idea/
 .vscode/

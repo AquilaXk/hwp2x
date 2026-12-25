@@ -47,4 +47,4 @@ When submitting a report, please include:
 - Path traversal or ZIP-slip vulnerabilities during HWPX extraction, CLI output writing, or MCP file operations.
 - Cryptographic implementation bugs (weak padding validation, key derivation defects, or plaintext leakage).
 - Incomplete redaction or sanitization in `hwp2x redact` / `hwp2x sanitize`.
-- XSS / script injection in `hwp2x to-html`, `export-svg`, or `@hwp2x/editor` / `hwp2x-studio` rendering paths.
+- XSS / script injection in `hwp2x to-html`, `export-svg`, or `hwp2x-studio` rendering paths.

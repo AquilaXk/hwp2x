@@ -151,7 +151,7 @@ jobs:
 
       - name: Build WASM release library and generate bindings
         run: |
-          cargo build --lib --target wasm32-unknown-unknown --release --features wasm
+          cargo build --lib --target wasm32-unknown-unknown --release --no-default-features --features wasm
           rm -rf pkg
           mkdir -p pkg
           wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/release/hwp2x.wasm
@@ -177,14 +177,6 @@ jobs:
         with:
           name: wasm-web-bundle
           path: dist/*.tar.gz
-          if-no-files-found: error
-
-      - name: Upload WASM pkg directory for npm publish
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: wasm-pkg
-          path: pkg/
-          retention-days: 1
           if-no-files-found: error
 
   publish-release:
@@ -275,77 +267,3 @@ jobs:
           else
             cargo publish
           fi
-
-  publish-npm:
-    name: Publish @hwp2x/core & @hwp2x/editor to npm
-    needs: [build-wasm]
-    if: startsWith(github.ref, 'refs/tags/v')
-    permissions:
-      contents: read
-      id-token: write
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-
-      - name: Setup Node.js for npmjs.org
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: "22"
-          registry-url: "https://registry.npmjs.org"
-
-      - name: Download compiled WASM pkg bindings
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: wasm-pkg
-          path: npm/core/pkg
-
-      - name: Install TypeScript compiler (hwp2x-studio)
-        working-directory: hwp2x-studio
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
-
-      - name: Build @hwp2x/core and @hwp2x/editor
-        run: |
-          (cd npm/core && npm run build)
-          (cd npm/editor && npm run build)
-
-      - name: Verify npm pack dry-run & standalone ESM imports
-        run: |
-          (cd npm/core && npm pack --dry-run)
-          (cd npm/editor && npm pack --dry-run)
-          node --input-type=module -e "
-            import fs from 'node:fs/promises';
-            import * as core from './npm/core/dist/index.js';
-            import * as editor from './npm/editor/dist/index.js';
-            const wasmBytes = await fs.readFile('./npm/core/pkg/hwp2x_bg.wasm');
-            await core.init({ module_or_path: wasmBytes });
-            if (typeof core.HwpDocument !== 'function' || typeof editor.createEditor !== 'function') {
-              throw new Error('Unexpected SDK exports');
-            }
-            console.log('Verified @hwp2x/core and @hwp2x/editor before npm publish');
-          "
-
-      - name: Publish @hwp2x/core and @hwp2x/editor
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [ -z "${NODE_AUTH_TOKEN}" ]; then
-            echo "NPM_TOKEN secret is not configured; skipping npm publish."
-            exit 0
-          fi
-          TAG_VER="${GITHUB_REF_NAME#v}"
-          CORE_VER=$(node -p "require('./npm/core/package.json').version")
-          EDITOR_VER=$(node -p "require('./npm/editor/package.json').version")
-          if [ "${TAG_VER}" != "${CORE_VER}" ] || [ "${TAG_VER}" != "${EDITOR_VER}" ]; then
-            echo "ERROR: tag ${GITHUB_REF_NAME} does not match @hwp2x/core (${CORE_VER}) / @hwp2x/editor (${EDITOR_VER})" >&2
-            exit 1
-          fi
-          (cd npm/core && npm publish --provenance --access public)
-          (cd npm/editor && npm publish --provenance --access public)

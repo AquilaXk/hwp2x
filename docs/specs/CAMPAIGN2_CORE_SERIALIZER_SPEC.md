@@ -704,7 +704,7 @@ Audit of every `model::` type in `src/model/` against all four native serializer
 
 ## 5. WASM API & Cross-Surface Alignment (`src/wasm_api.rs`)
 
-To expose all Campaign 2 capabilities cleanly to `@hwp2x/core`, `@hwp2x/editor`, CLI, and MCP without duplicating logic, `wasm_api.rs` extends `HwpDocument` with thin JSON/typed bridges delegating directly to `EditorSession`, Query Optimizer v4, `TemplateEngine`, `HwpDiagnostic`, and `serializer::patch`:
+To expose all Campaign 2 capabilities cleanly to WebAssembly hosts, CLI, and MCP without duplicating logic, `wasm_api.rs` extends `HwpDocument` with thin JSON/typed bridges delegating directly to `EditorSession`, Query Optimizer v4, `TemplateEngine`, `HwpDiagnostic`, and `serializer::patch`:
 
 | Surface Area | New WASM / External Methods |
 | :--- | :--- |
