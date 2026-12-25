@@ -1,38 +1,46 @@
 <p align="center">
-  <img src="assets/hwp2x-logo.svg" width="80" alt="hwp2x">
+  <img src="assets/hwp2x-logo.svg" width="84" alt="hwp2x 로고">
 </p>
 
 <h1 align="center">hwp2x</h1>
 
 <p align="center">
-  순수 Rust &amp; WebAssembly로 구현한 고성능 HWP 5.0 / HWP 3.x / HWPX / HML / PDF 문서 엔진.
+  <strong>순수 Rust &amp; WebAssembly 기반 HWP 5.0 · HWP 3.x · HWPX · HML · PDF 문서 엔진</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AquilaXk/hwp2x/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AquilaXk/hwp2x/actions/workflows/ci.yml/badge.svg?branch=main&style=flat-square"></a>
-  <a href="https://github.com/AquilaXk/hwp2x/releases"><img alt="Release" src="https://img.shields.io/github/v/release/AquilaXk/hwp2x?include_prereleases&style=flat-square"></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square"></a>
+  무손실 파서·직렬화 · 결정론적 렌더러 · 검증기 · 쿼리 엔진 · CLI · MCP 서버 · WASM
+</p>
+
+<p align="center">
+  <a href="https://github.com/AquilaXk/hwp2x/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AquilaXk/hwp2x/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/AquilaXk/hwp2x/actions/workflows/security.yml"><img alt="Security" src="https://github.com/AquilaXk/hwp2x/actions/workflows/security.yml/badge.svg?branch=main"></a>
+  <a href="Cargo.toml"><img alt="MSRV" src="https://img.shields.io/badge/MSRV-Rust%201.88%2B-orange?style=flat-square&logo=rust"></a>
+  <a href="src/lib.rs"><img alt="Zero Unsafe" src="https://img.shields.io/badge/unsafe-0%20in%20core-brightgreen?style=flat-square"></a>
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square"></a>
 </p>
 
 <p align="center">
   <a href="#빠른-시작"><b>빠른 시작</b></a> ·
+  <a href="#지원-포맷-및-출력"><b>지원 포맷</b></a> ·
   <a href="#api-및-cli-개요"><b>API &amp; CLI</b></a> ·
-  <a href="#벤치마크-및-시각적-정합성"><b>벤치마크</b></a> ·
+  <a href="#벤치마크-및-시각-정합성"><b>벤치마크</b></a> ·
   <a href="#아키텍처"><b>아키텍처</b></a> ·
-  <a href="#문서"><b>문서</b></a> ·
-  <a href="#버그-제보"><b>버그 제보</b></a> ·
+  <a href="#버그-제보-및-수정-프로세스"><b>버그 제보</b></a> ·
   <a href="README.md">English</a> | <b>한국어</b>
 </p>
 
-`hwp2x`는 외부 C/C++ 의존성 및 코어 `unsafe` 코드 없는 단일 순수 Rust(Edition 2024) & WebAssembly 엔진으로 **HWP 5.0**, **HWP 3.x**, **HWPX (KS X 6101)**, **HML** 및 **PDF** 문서의 파싱, 변환, 편집, 검증, 병합, 포렌식, 고속 검색, 렌더링을 수행합니다 — **순수 코어 프로덕션 607,441 LOC**(**750개 `.rs` 파일, 총 921,172 LOC**, `wasm32` 안전, **2,009/2,009 자동 테스트 통과**, 네이티브 + `wasm32` **clippy 경고 0건**).
+---
+
+`hwp2x`는 C/C++ 외부 의존성과 코어 `unsafe` 코드 없는 순수 Rust(Edition 2024) 및 WebAssembly 단일 엔진입니다. **HWP 5.0**, **HWP 3.x**, **HWPX (KS X 6101)**, **HML**, **PDF** 문서의 파싱, 변환, 편집, 검증, 병합, 포렌식, 고속 검색, 렌더링을 일괄 처리합니다.
 
 ## 주요 특징
 
-- **100% 순수 Rust & WebAssembly (코어 `unsafe` 0건).** 공개 파일 포맷 표준(한컴 HWP 5.0 / 3.00, KS X 6101 / OWPML HWPX, HWPML 2.91, ISO 32000-1/2 PDF, PDF/A-2b/3b, PDF/UA-1, PDF/X-4, OASIS ODF 1.2 암호화, MS-WMF/EMF/EMF+, ECMA-376 OOXML DrawingML, OpenType GSUB/GPOS/USE/MATH, UAX #9/#14/#24/#29/#50/#51, W3C EPUB 3.3, WCAG 2.1)만을 바탕으로 독립 설계·구현했습니다. 네이티브와 `wasm32-unknown-unknown`을 모두 지원하며, 결정론적 WASM 안전 MS-CFB v3 라이터(`CleanCfbWriter`)와 포렌식 CFB 조각 모음기를 내장합니다.
-- **무손실 포맷·암호화·포렌식 및 이기종 포맷 상호운용성 전면 지원.** HWP 5.0(`DocInfoSeal`/`UnknownPreservation`, `ViewText` AES-128-ECB, PBKDF2 + AES-128/256-CBC, 정밀 패처, CFB 슬랙/폴리글랏 포렌식 및 디프래그), HWPX(OASIS ODF 1.2 AES-128/256-CBC, `masterpage*.xml`, `Chart/*.xml`, 재현 가능 ZIP), HML(XXE/DTD/제어문자 손실 방지 사전 검사 및 `<BINDATASTORAGE>`), 레거시 HWP 3.x(128B DocInfo, KSSM 조합형 한글/KSC 5601 한자, 32종 제어문자)의 읽기·쓰기를 지원합니다. 순수 Rust PDF 1.4–1.7 임포트(`Flate`+PNG/TIFF, `LZW`, `ASCII85`, `RunLength`, `/XRef`/`/ObjStm`, `Editable`/`Fidelity`) 및 **DOCX / ODT / RTF / XeLaTeX / EPUB 3.3** 상호운용 내보내기를 제공합니다.
-- **심층 한컴 조판, OpenType 셰이핑, 9개 렌더링/내보내기 백엔드 및 12-plane Paint IR v2.** 순수 Rust OpenType GSUB/GPOS/USE/인도계/아랍어/옛한글/MATH 셰이퍼, 가변 폰트(`gvar`/`COLR`/`sbix`/WOFF/WOFF2), Knuth-Plass 및 DP 페이지네이션, Active-Set QP 표 솔버, STR R-Tree 2D 부동 배치, 한컴 마이크로 타이포그래피(`aki`/`yakumono`, 광학 돌출, 금칙처리, 세로쓰기 `tategaki` + `tate-chu-yoko`, 덧말 Ruby, UAX #9 BiDi), 한컴 수식 v6.0 ↔ LaTeX / MathML / OMML / Typst / AsciiMath / SymPy, 80+ 프리셋 도형, WordArt-24/3D, SmartArt/Sugiyama DAG/BPMN, MS-WMF/EMF/EMF+, **18+ OOXML/OLE 및 3D·통계 차트 패밀리**를 구현했습니다. **9개 렌더링/내보내기 백엔드**를 구동합니다: SVG 2.0 중복제거, 타일 병렬 PNG / WebP-VP8L(`tiny-skia` + 256단계 AA + 16비트 HDR 컴포지터), 결정론적 PDF/A-UA-X4(TrueType/CFF CIDFontType2 서브세팅, `/Outlines`, `/OCG`, `/Annots`, 임포지션/타일링, 프리플라이트), HTML5 / EPUB 3.3, **`H2GPU1` WebGPU/WebGL2 바이너리 와이어**, Markdown, JSON, PlainText, DOCX/ODT/RTF/XeLaTeX 상호운용.
-- **Query Optimizer v4 및 샤딩 코퍼스 검색.** Zero-copy `RecordCursor`, SWAR UTF-16LE 스캐닝, 리비전 키 기반 O(1) `LayoutCache`(**49,900×** 가속), **Query Optimizer v4**(Roaring BitSet, RadixTrie/초성 색인, W-TinyLFU 캐시, 선언형 **HQL**, Myers/BK-tree 퍼지 검색, ReDoS 안전 정규식, 구문/근접 BM25, `EXPLAIN`), **Sharded BM25F Block-Max WAND** 다중 문서 코퍼스 검색을 제공합니다.
-- **WYSIWYG Editor Pro, CQRS 코어, 120+ 수식, AI/RAG, 42 CLI / 57 MCP / 105 `hwpctl` & WebAssembly.** PieceTable/WAL 기반 트랜잭션 CQRS 코어, **WYSIWYG Editor Pro**(한글 IME 조합, 한컴 단축키, 한국어 맞춤법/띄어쓰기 린터, YATA/RGA CRDT + OT 동시편집), Kahn DAG 표 수식 엔진(**120+ 함수**, 피벗/조건부 서식), 샌드박스 `HwpScript` VM, 레이아웃 인지 **AI/RAG JSONL 청커**, 분리 런 안전 템플릿, Patience+Myers 3-way AST 디프/병합(`.h2mp`), 공문서/WCAG 2.1 자동 수정 및 SARIF 진단, **105개 `hwpctl` 액션**, **42개 CLI 서브커맨드**, **57개 MCP JSON-RPC 2.0 도구**, **54개 WASM `HwpDocument` 메서드 + 10개 무상태 WASM 파이프라인**, 로컬 `hwp2x-studio` 플레이그라운드를 포함합니다.
+- **순수 Rust & WebAssembly, 코어 `unsafe` 0건.** 공개 포맷 명세(HWP 5.0 / 3.00, KS X 6101 / OWPML HWPX, HWPML 2.91, ISO 32000-1/2 PDF, PDF/A-2b/3b, PDF/UA-1, PDF/X-4, OASIS ODF 1.2 암호화, MS-WMF/EMF/EMF+, ECMA-376 OOXML DrawingML, OpenType GSUB/GPOS/USE/MATH, UAX #9/#14/#24/#29/#50/#51, W3C EPUB 3.3, WCAG 2.1)만 근거로 구현했습니다. 네이티브와 `wasm32-unknown-unknown`을 모두 지원하며, 결정론적 WASM 안전 MS-CFB v3 작성기(`CleanCfbWriter`)와 비신뢰 입력 Fail-Closed 상한을 내장합니다.
+- **무손실 포맷·암호화·포렌식·상호운용성.** HWP 5.0(`DocInfoSeal`/`UnknownPreservation`, `ViewText` AES-128-ECB, PBKDF2 + AES-128/256-CBC, 정밀 패처, CFB 슬랙/폴리글랏 포렌식 및 디프래그), HWPX(OASIS ODF 1.2 AES-128/256-CBC, `masterpage*.xml`, `Chart/*.xml`, 재현 가능 ZIP), HML(XXE/DTD/제어문자 손실 방지 사전 검사 및 `<BINDATASTORAGE>`), 레거시 HWP 3.x(128B DocInfo, KSSM 조합형 한글/KSC 5601 한자, 32종 제어문자)의 읽기·쓰기를 지원합니다. 순수 Rust PDF 1.4–1.7 임포트(`Editable`/`Fidelity`)와 **DOCX / ODT / RTF / XeLaTeX / EPUB 3.3** 내보내기도 함께 제공합니다.
+- **한글 조판, OpenType 셰이핑, 9개 렌더링·내보내기 백엔드.** 순수 Rust OpenType GSUB/GPOS/USE/인도계/아랍어/옛한글/MATH 셰이퍼, 가변 폰트(`gvar`/`COLR`/`sbix`/WOFF/WOFF2), Knuth-Plass 및 DP 페이지네이션, Active-Set QP 표 솔버, STR R-Tree 2D 부동 배치, 마이크로 타이포그래피(`aki`/`yakumono`, 광학 돌출, 금칙처리, 세로쓰기 `tategaki` + `tate-chu-yoko`, 덧말 Ruby, UAX #9 BiDi), 수식 스크립트 v6.0 ↔ LaTeX / MathML / OMML / Typst / AsciiMath / SymPy, 80+ 프리셋 도형, MS-WMF/EMF/EMF+, 18+ OOXML/OLE 차트를 지원합니다. 12-plane Paint IR v2 위에서 **9개 백엔드**(SVG 2.0, 타일 병렬 PNG / WebP-VP8L, 결정론적 PDF/A-UA-X4, HTML5 / EPUB 3.3, `H2GPU1` WebGPU/WebGL2 와이어, Markdown, JSON, PlainText, 오피스 상호운용)를 구동합니다.
+- **역색인 쿼리 엔진 및 다중 문서 코퍼스 검색.** Zero-copy `RecordCursor`, SWAR UTF-16LE 스캐닝, 리비전 키 기반 O(1) `LayoutCache`, **Query Optimizer v4**(Roaring BitSet, RadixTrie/초성 색인, W-TinyLFU 캐시, 선언형 **HQL**, Myers/BK-tree 퍼지 검색, ReDoS 안전 정규식, BM25, `EXPLAIN`), **Sharded BM25F Block-Max WAND** 코퍼스 검색을 제공합니다.
+- **트랜잭션 코어, 표 수식, AI/RAG, CLI, MCP, WASM.** PieceTable/WAL과 Undo/Redo를 갖춘 CQRS `DocumentCore`, Kahn DAG 표 수식 엔진(120+ 함수), 샌드박스 `HwpScript` VM, 레이아웃 인지 RAG JSONL 청커, 분리 런 안전 템플릿, Patience+Myers 3-way AST 디프/병합(`.h2mp`), 공문서/WCAG 2.1 자동 수정 및 SARIF 진단, **42개 CLI 서브커맨드**, **57개 MCP JSON-RPC 2.0 도구**, **64개 WASM 내보내기**, 로컬 `hwp2x-studio` 플레이그라운드를 포함합니다.
 
 ## 지원 포맷 및 출력
 
@@ -41,9 +49,9 @@
 | **HWP 5.0** (`.hwp`) | 지원 | 지원 | 지원 | 무손실 `DocInfoSeal`/`UnknownPreservation`; `ViewText` AES-128-ECB + PBKDF2/AES-CBC; CFB 포렌식 및 디프래그 |
 | **HWP 3.x** (`.hwp`) | 지원 | 지원 | 지원 | 128B DocInfo, KSSM 조합형 한글 및 KSC 5601 한자, 32종 특수 제어, 표, 머리말/꼬리말 |
 | **HWPX** (`.hwpx`, KS X 6101) | 지원 | 지원 | 지원 | 무손실 XML 보존, `masterpage*.xml`, `Chart/*.xml`; ODF 1.2 PBKDF2 + AES-128/256-CBC; 재현 가능 ZIP |
-| **HML** (`.hml`, HWPML 2.91) | 지원 | 지원 | 지원 | 스타일·표·수식·그림·글상자 전체 파싱 + XXE/DTD/제어문자 손실 방지 사전 검사(`--allow-lossy`) |
-| **PDF 1.4–2.0** (`.pdf`) | 지원 | 지원 | — | 순수 Rust 임포트(`Flate`/PNG/TIFF, `LZW`, `ASCII85`, `RunLength`, `XRef`/`ObjStm`, `/ToUnicode`, `Editable`/`Fidelity`); CIDFontType2/CFF 서브세팅 및 프리플라이트를 갖춘 결정론적 PDF/A-2b/3b, PDF/UA-1, PDF/X-4 내보내기 |
-| **WMF / EMF / EMF+ / SVG / 차트** | 지원 | — | 지원 | 45+ WMF 옵코드, EMF/EMF+ 변환·경로·클립·그라데이션·알파, SVG 1.1/DXF 임포트; 18+ OOXML/OLE 및 3D·통계 차트 패밀리 |
+| **HML** (`.hml`, HWPML 2.91) | 지원 | 지원 | 지원 | 스타일·표·수식·그림·글상자 파싱 + XXE/DTD/제어문자 손실 방지 사전 검사(`--allow-lossy`) |
+| **PDF 1.4–2.0** (`.pdf`) | 지원 | 지원 | — | 순수 Rust 임포트(`Flate`/PNG/TIFF, `LZW`, `ASCII85`, `RunLength`, `XRef`/`ObjStm`, `/ToUnicode`); 폰트 서브세팅을 갖춘 결정론적 PDF/A-2b/3b, PDF/UA-1, PDF/X-4 내보내기 |
+| **WMF / EMF / EMF+ / SVG / 차트** | 지원 | — | 지원 | 45+ WMF 옵코드, EMF/EMF+ 벡터 엔진, SVG 1.1/DXF 임포트; 18+ OOXML/OLE 및 통계 차트 패밀리 |
 | **SVG 2.0 / PNG / WebP-VP8L** | — | 지원 | 지원 | 중복 제거 SVG 2.0(`--debug-overlay`, `--text-as-paths`), 타일 병렬 `tiny-skia` PNG / WebP-VP8L, 지각 기반 `diff-visual` (SSIM/MS-SSIM/CIEDE2000) |
 | **HTML5 / EPUB 3.3 / H2GPU1** | — | 지원 | 지원 | 고정·시맨틱 HTML5, W3C EPUB 3.3 OCF + MathML, 제로카피 `H2GPU1` WebGPU/WebGL2 및 Canvas2D 와이어 스트림 |
 | **DOCX / ODT / RTF / XeLaTeX** | — | 지원 | — | 표·수식·`kotex`를 지원하는 상호운용 내보내기(`interop-export` / MCP `hwp_export_{docx,odt,rtf,latex}`) |
@@ -51,7 +59,7 @@
 
 ## 빠른 시작
 
-요구 사양: Rust 1.88+ (Edition 2024). WebAssembly 및 `hwp2x-studio` 플레이그라운드 빌드를 위해서는 `wasm32-unknown-unknown` 타깃, `wasm-bindgen-cli`, Node.js 22+가 필요합니다.
+요구 사양: **Rust 1.88+** (Edition 2024). WebAssembly와 `hwp2x-studio`를 함께 빌드하려면 `wasm32-unknown-unknown` 타깃, `wasm-bindgen-cli`, Node.js 22+가 필요합니다.
 
 ### CLI 바이너리
 
@@ -69,28 +77,26 @@ cargo build --release --bin hwp2x
 ./target/release/hwp2x interop-export sample.hwpx --format docx -o sample.docx
 ```
 
-### Rust 크레이트
+### Rust 라이브러리
 
-crates.io에서 `hwp2x` 크레이트를 추가합니다(CLI용 선택적 `clap` 의존성을 제외하고 라이브러리만 사용할 때는 `default-features = false` 지정):
+CLI용 선택적 `clap` 의존성 없이 라이브러리만 링크하려면 `default-features = false`를 지정합니다.
 
 ```toml
 [dependencies]
-hwp2x = { version = "0.3", default-features = false }
-# 기본 피처(`cli` 포함) 사용 시:
-# hwp2x = "0.3"
-# 또는 Git `main` 브랜치 직접 참조:
-# hwp2x = { git = "https://github.com/AquilaXk/hwp2x", default-features = false }
+hwp2x = { git = "https://github.com/AquilaXk/hwp2x", default-features = false }
+# CLI 피처 포함:
+# hwp2x = { git = "https://github.com/AquilaXk/hwp2x" }
 ```
 
 ### WebAssembly 및 Studio 플레이그라운드
 
-소스에서 네이티브 CLI, `wasm-bindgen` 웹 바인딩(`pkg/`), Node.js WASM E2E 테스트, 로컬 `hwp2x-studio` 플레이그라운드를 일괄 빌드합니다:
+소스에서 네이티브 CLI, `wasm-bindgen` 웹 바인딩(`pkg/`), Node.js WASM E2E 테스트, 로컬 `hwp2x-studio` 플레이그라운드를 한 번에 빌드합니다.
 
 ```bash
-./scripts/build_all.sh   # 네이티브 CLI(22.14 MiB), pkg/hwp2x_bg.wasm(3.01 MB gz), 20/20 Node E2E, hwp2x-studio
+./scripts/build_all.sh
 ```
 
-생성된 `pkg/hwp2x.js` 바인딩은 브라우저와 Node.js 환경에서 직접 불러올 수 있습니다:
+생성된 `pkg/hwp2x.js` 바인딩은 브라우저와 Node.js 환경에서 바로 불러올 수 있습니다.
 
 ```js
 import init, {
@@ -116,12 +122,12 @@ const latex = convert_equation_syntax('{a+b} over {c}', 'eqedit', 'latex');
 ### 내장 MCP 서버
 
 ```bash
-./target/release/hwp2x mcp-serve   # stdio 기반 57개 JSON-RPC 2.0 도구 제공
+./target/release/hwp2x mcp-serve   # stdio 기반 57개 JSON-RPC 2.0 도구
 ```
 
 ## API 및 CLI 개요
 
-Rust 코드에서 문서를 생성·조회·내보내기하는 예시:
+Rust 코드에서 문서를 만들고 조회한 뒤 내보내는 예시입니다.
 
 ```rust
 use hwp2x::DocumentBuilder;
@@ -143,11 +149,11 @@ assert_eq!(hits.hits.len(), 1);
 
 | 명령어 | 설명 |
 | :--- | :--- |
-| `hwp2x info <file>` / `inspect <file>` / `capabilities` | 메타데이터, 고속 구조·BinData·검증 JSON 요약, 전체 엔진 기능 매니페스트 출력 |
+| `hwp2x info <file>` / `inspect <file>` / `capabilities` | 메타데이터, 구조·BinData·검증 JSON 요약, 엔진 기능 매니페스트 출력 |
 | `hwp2x convert <in> -o <out>` / `import-pdf` | HWP 5.0/3.x/HWPX/HML 무손실 검사 변환 및 순수 Rust PDF 1.4–1.7 임포트 (`editable`\|`fidelity`) |
 | `hwp2x export-svg` / `export-png` / `export-pdf` / `epub` | 중복 제거 SVG 2.0, 타일 병렬 PNG, 결정론적 PDF/A-UA-X4, W3C EPUB 3.3 내보내기 |
 | `hwp2x interop-export <in> --format <fmt>` | `docx`, `odt`, `rtf`, `latex` (`kotex`), `epub` 상호운용 내보내기 |
-| `hwp2x hql` / `query` / `explain-query` / `corpus-search` | 선언형 HQL, Query Optimizer v4(Roaring/RadixTrie/W-TinyLFU), `EXPLAIN`, Sharded BM25F Block-Max WAND 코퍼스 검색 |
+| `hwp2x hql` / `query` / `explain-query` / `corpus-search` | 선언형 HQL, Query Optimizer v4(Roaring/RadixTrie/W-TinyLFU), `EXPLAIN`, BM25F 코퍼스 검색 |
 | `hwp2x rag` / `template` / `script` / `doclang` | 레이아웃 인지 RAG JSONL 청킹, 분리 런 안전 템플릿 치환, 샌드박스 `HwpScript` VM, `doclang`/OTSL |
 | `hwp2x render-diff` / `diff-visual` / `diff-ast` / `merge` | 정확 픽셀 디프, 지각 기반 SSIM/MS-SSIM/GMSD/CIEDE2000 히트맵, Patience+Myers AST 디프(`.h2mp`), 3-way 병합 |
 | `hwp2x validate` / `auto-fix` / `forensics` / `defrag` | 구조/공문서/WCAG 2.1 검증, 자동 수정, 바이너리/폴리글랏 포렌식, CFB 슬랙 조각 모음 |
@@ -155,7 +161,7 @@ assert_eq!(hits.hits.len(), 1);
 | `hwp2x bench` / `corpus-test` / `mcp-serve` | 마이크로 벤치마크, 병렬 코퍼스 테스트, **57개 도구** MCP JSON-RPC 2.0 stdio 서버 |
 
 <details>
-<summary>전체 42개 CLI 서브커맨드, 57개 MCP 도구 및 64개 WASM 내보내기 (54개 HwpDocument 메서드 + 10개 무상태 함수)</summary>
+<summary>전체 42개 CLI 서브커맨드, 57개 MCP 도구 및 64개 WASM 내보내기</summary>
 
 - **CLI (42개):** `capabilities`, `info`, `inspect`, `validate`, `dump`, `dump-pages`, `search`, `query`, `explain-query`, `hql`, `rag`, `template`, `auto-fix`, `forensics`, `epub`, `diff`, `diff-ast`, `render-diff`, `diff-visual`, `defrag`, `merge`, `scan-threats`, `script`, `corpus-search`, `interop-export`, `bench`, `redact`, `sanitize`, `corpus-test`, `doclang`, `export-html`, `export-md`, `to-markdown`, `to-html`, `export-svg`, `export-png`, `export-pdf`, `import-pdf`, `convert`, `fill-fields`, `init-sample`, `mcp-serve`.
 - **MCP JSON-RPC 2.0 도구 (57개):** `hwp_info`, `hwp_search`, `hwp_fill_fields`, `hwp_validate`, `hwp_to_markdown`, `hwp_to_html`, `hwp_export_svg`, `hwp_export_png`, `hwp_export_pdf`, `hwp_import_pdf`, `hwp_open`, `hwp_doc_info`, `hwp_doc_search`, `hwp_doc_edit`, `hwp_doc_fill_fields`, `hwp_doc_recalc`, `hwp_doc_hwpctl`, `hwp_doc_save`, `hwp_doc_close`, `hwp_doclang_compile`, `hwp_doclang_export`, `hwp_export_otsl`, `hwp_export_html`, `hwp_export_markdown`, `hwp_merge_documents`, `hwp_scan_threats`, `hwp_redact_pii`, `hwp_query_advanced`, `hwp_explain_query`, `hwp_validate_accessibility`, `hwp_hit_test`, `hwp_table_formula_eval`, `hwp_extract_charts`, `hwp_inspect_lossless`, `hwp_render_diff`, `hwp_hql_query`, `hwp_rag_chunk`, `hwp_template_fill`, `hwp_auto_fix`, `hwp_forensics_audit`, `hwp_korean_lint`, `hwp_diff_documents`, `hwp_merge_three_way`, `hwp_export_epub3`, `hwp_export_docx`, `hwp_export_odt`, `hwp_export_rtf`, `hwp_export_latex`, `hwp_equation_convert`, `hwp_run_script`, `hwp_corpus_search`, `hwp_visual_diff`, `hwp_cfb_defrag`, `hwp_canonicalize`, `hwp_pdf_preflight`, `hwp_forms_extract`, `hwp_forms_fill`.
@@ -164,20 +170,20 @@ assert_eq!(hits.hits.len(), 1);
 
 </details>
 
-## 벤치마크 및 시각적 정합성
+## 벤치마크 및 시각 정합성
 
-Wave 22 (`215fe1c`, `--release`, 96 DPI 시각 오라클, 픽셀 불일치 임계치 `<= 2.0%`) 실측 결과입니다. 상세 표는 [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md)를 참고하세요.
+`--release` 빌드, 96 DPI 시각 오라클(`<= 2.0%` 픽셀 불일치 임계치) 기준 실측 결과입니다. 상세 표는 [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md)에서 확인할 수 있습니다.
 
-| 검증 스위트 | 검증 결과 |
+| 검증 스위트 | 결과 |
 | :--- | :--- |
-| **자동 Rust 테스트 (`cargo test --all-targets` + `--doc`)** | **2,009 / 2,009 PASS** (라이브러리 1,775 + 10개 통합 스위트 231 + 문서 테스트 3; 네이티브 + `wasm32` **clippy 경고 0건**) |
-| **WASM 및 Studio E2E (`./scripts/build_all.sh`)** | **20 / 20 Node WASM E2E PASS**; `pkg/hwp2x_bg.wasm`(`3.01 MB` gz) 및 `hwp2x-studio` Vite/TS 빌드 통과 |
-| **실제 문서 코퍼스 (`corpus-test --render-svg`)** | 비암호화 문서 **209 / 209**건 파싱·레이아웃·SVG 렌더링 성공 (**2.51초**, 암호화 2건 안전 스킵, **실패/패닉 0건**) |
-| **한컴 뷰어 PDF 오라클 (20페이지 @ 96 DPI)** | **20 / 20 PASS** (`0.142% – 0.845%`, 평균 **`0.271%`**, 평균 SSIM **`0.9890`**, 페이지 수 100% 일치) |
-| **실제 한컴 HWP5 ↔ HWPX 교차 쌍 (40쌍)** | **40 / 40 PASS** (평균 불일치율 **`0.052%`**, 평균 SSIM **`0.9988`**) |
-| **자체 HWP5 ↔ HWPX 및 HWP5 → PDF → HWPX 라운드트립** | 자체 HWP5↔HWPX **`0.000%`** (SSIM **`1.0000`**); HWP5→PDF→HWPX **`1.817%`** (SSIM **`0.9374`**) |
+| **자동 Rust 테스트** | 2,000+ 단위·통합·문서 테스트 통과, 네이티브 및 `wasm32` Clippy 경고 0건 |
+| **WASM 및 Studio E2E (`./scripts/build_all.sh`)** | **20 / 20 Node WASM E2E PASS**; `pkg/hwp2x_bg.wasm`(`3.01 MB` gz) 및 `hwp2x-studio` 빌드 통과 |
+| **실제 문서 코퍼스 (`corpus-test --render-svg`)** | 비암호화 문서 **209 / 209**건 파싱·레이아웃·SVG 렌더링 성공(**2.51초**, 암호화 2건 안전 스킵, **실패/패닉 0건**) |
+| **참조 뷰어 PDF 오라클 (20페이지 @ 96 DPI)** | **20 / 20 PASS** (`0.142% – 0.845%`, 평균 **`0.271%`**, 평균 SSIM **`0.9890`**, 페이지 수 일치) |
+| **실제 HWP5 ↔ HWPX 교차 쌍 (40쌍)** | **40 / 40 PASS** (평균 불일치율 **`0.052%`**, 평균 SSIM **`0.9988`**) |
+| **자체 라운드트립 및 PDF 라운드트립** | 자체 HWP5↔HWPX **`0.000%`** (SSIM **`1.0000`**); HWP5→PDF→HWPX **`1.817%`** (SSIM **`0.9374`**) |
 
-릴리스 마이크로 벤치마크 (`hwp2x bench --iterations 100 biz_plan.hwp` — 실제 6페이지 33,792 B HWP 5.0 기준):
+릴리스 마이크로 벤치마크 (`hwp2x bench --iterations 100 biz_plan.hwp`, 실제 6페이지 33,792 B HWP 5.0 기준):
 
 | 단계 | 릴리스 실측 시간 | 비고 |
 | :--- | ---: | :--- |
@@ -189,74 +195,66 @@ Wave 22 (`215fe1c`, `--release`, 96 DPI 시각 오라클, 픽셀 불일치 임�
 | 순수 Rust PNG 내보내기 (96 DPI) | **`13.87 ms`** | 안티앨리어싱 `tiny-skia` 래스터화 (56,038 B) |
 | 결정론적 PDF 내보내기 (6페이지) | **`5.71 ms`** | SHA-256 바이트 완전 일치 검증 (988,154 B) |
 
-## 설정
-
-<details>
-<summary>CLI 종료 코드, 렌더 프로파일, PDF 임포트 모드, Cargo 피처 및 릴리스 패키징</summary>
-
-- **결정론적 CLI 종료 코드:**
-  - `0`: 성공
-  - `1`: I/O 또는 런타임 오류
-  - `2`: 문서 검증 실패(`validate`) 또는 시각적 차이 임계치 초과(`render-diff` / `diff-visual`)
-  - `3`: 미지원 기능 또는 비밀번호가 없는 암호화 문서
-  - `4`: 손상되거나 유효하지 않은 문서 포맷
-- **렌더 프로파일 (`RenderProfile`):** `Print`(인쇄·PDF·PNG 충실도를 위해 대화형 누름틀 안내 텍스트 숨김) 및 `Screen`(편집기용 필드 안내 유지).
-- **PDF 임포트 프로파일 (`import-pdf --profile`):**
-  - `editable`: 편집에 적합하도록 문단 흐름, 제목, 다단, 선형 표 그리드를 재구성합니다.
-  - `fidelity`: 원본 좌표 배치와 시각적 정합성을 우선 보존합니다.
-  - `PdfResourceProfile`로 페이지·객체·압축 해제 메모리 상한을 강제합니다.
-- **Cargo 피처 플래그 (`rust-version = "1.88"`):**
-  - `default = ["cli"]`: 순수 Rust 네이티브 라이브러리 및 CLI 바이너리(`hwp2x`, `required-features = ["cli"]`).
-  - `cli`: `hwp2x` CLI 바이너리 빌드에 필요한 선택적 `clap` 의존성 활성화. 라이브러리 전용 소비자는 `default-features = false`로 제외할 수 있습니다.
-  - `wasm`: `wasm32-unknown-unknown`용 `wasm-bindgen`(`HwpDocument` + 무상태 JS/WASM 파이프라인) 바인딩 활성화(`--no-default-features --features wasm` 지원).
-- **검증된 릴리스 패키징 (`v0.3.0`):**
-  - Rust 크레이트 (`hwp2x`): crates.io 배포 (`cargo package` / `cargo publish`)
-  - 네이티브 CLI (`target/release/hwp2x`): **22.14 MiB** (4개 플랫폼 GitHub Release 아카이브)
-  - WebAssembly (`pkg/hwp2x_bg.wasm`): **3.01 MB** gzip (`9.96 MiB` 원본, 독립 GitHub Release 타르볼)
-
-</details>
-
 ## 아키텍처
 
-`hwp2x`는 바이너리/XML 포맷 코덱, 무손실 통합 Document IR, 트랜잭션 CQRS 및 WYSIWYG 코어(`DocumentCore`), 순수 Rust OpenType 셰이핑·한컴 페이지네이션 엔진, 그리고 9개 렌더링·내보내기 백엔드를 구동하는 12-plane **Paint IR v2**(`PaintDocument`/`LayerNode`/`PaintCommand` + `PageLayerTree` v1 호환)로 계층화되어 있습니다. 캠페인 1–2(Wave 1–22)를 거쳐 코어 `unsafe` 0건 및 완전한 `wasm32` 안전성을 유지하면서 **순수 코어 프로덕션 607,441 LOC**(**750개 `.rs` 파일, 총 921,172 LOC**) 규모로 구현되었습니다.
+```mermaid
+flowchart LR
+  IN["HWP 5.0 / 3.x / HWPX / HML / PDF"] --> PARSE["파서 및 Fail-Closed 상한"]
+  PARSE --> IR["무손실 Document IR"]
+  IR --> CORE["DocumentCore (CQRS / Query v4 / 수식 / RAG)"]
+  IR --> SER["결정론적 직렬화 및 상호운용"]
+  CORE --> LAYOUT["OpenType 셰이핑 및 페이지네이션"]
+  LAYOUT --> PAINT["12-Plane Paint IR v2"]
+  PAINT --> OUT["SVG / PNG / WebP / PDF-A-UA-X4 / HTML5 / EPUB / H2GPU1"]
+```
 
 <details>
-<summary>모듈별 아키텍처 및 저장소 구조 (750개 Rust 파일, 순수 코어 프로덕션 607,441 LOC)</summary>
+<summary>모듈 구성 및 설정 참고</summary>
 
-| 모듈 | 순수 프로덕션 LOC | 전체 `.rs` LOC | 파일 수 | 주요 역할 |
-| :--- | ---: | ---: | ---: | :--- |
-| `src/renderer/` | **297,646** | 475,834 | 399 | OpenType GSUB/GPOS/USE/MATH 셰이핑, Knuth-Plass/DP 레이아웃, Active-Set QP 표, STR R-Tree 부동 배치, 수식 v6.0, 도형/WordArt/SmartArt, SVG 2.0/PNG/WebP/PDF-A-UA-X4/HTML5/EPUB 3.3, 임포지션·프리프레스 |
-| `src/document_core/` | **99,726** | 134,568 | 112 | CQRS 트랜잭션, PieceTable/WAL, WYSIWYG Editor Pro(한글 IME/린터/CRDT/OT), Query Optimizer v4(Roaring/RadixTrie/W-TinyLFU/HQL/BM25F WAND), 120+ 수식, `HwpScript` VM, RAG 청커, 105 `hwpctl`, Patience+Myers 디프/병합 |
-| `src/parser/` | **48,231** | 63,595 | 50 | 무손실 HWP 5.0(CFB 포렌식/복구 및 암호화), HWP 3.x(32종 제어 및 조합형/한자), HWPX(ODF 암호화), HML 2.x |
-| `src/paint/` | **30,348** | 44,333 | 30 | 12-plane Paint IR v2(`PaintDocument`/`LayerNode`/`PaintCommand`), `H2GPU1` WebGPU/WebGL2 와이어, Retained Merkle Scene/SAH BVH, 256×256 TileGrid, Skyline GlyphAtlas, `PageLayerTree` v1 호환 |
-| `src/serializer/` | **29,195** | 41,073 | 45 | WASM 안전 MS-CFB v3 라이터(`CleanCfbWriter`), CFB 디프래그, 정밀 HWP5/HWPX 패처, 재현 가능 ZIP/LZ4, 무손실 HWP 5.0/HWPX/HML/HWP 3.x 저장 |
-| `src/model/` | **23,691** | 34,644 | 21 | 무손실 Document IR(`LosslessDocument`, `DocInfoSeal`, `UnknownPreservation`, 18종 테두리, 표·도형·구역·양식 개체) |
-| `src/ooxml_chart/` | **21,194** | 28,853 | 22 | 18+ OOXML/OLE, 3D 및 통계 차트 패밀리, Wilkinson 눈금, 회귀/추세선, 테마/HSL 변환, XML 패처 |
-| `src/emf/` | **20,126** | 25,807 | 23 | MS-WMF(45+ 옵코드), MS-EMF, EMF+ GDI 벡터 엔진, SVG 1.1/DXF/EPS/PDF 벡터 코덱 및 256 ROP3 블릿 |
-| `src/interop/` | **10,051** | 11,863 | 7 | 순수 Rust DOCX, ODT, RTF, XeLaTeX(`kotex`), EPUB 3.3 상호운용 내보내기 |
-| `src/pdf_import/` | **8,214** | 10,465 | 8 | 순수 Rust PDF 1.4–1.7 파서(`Flate`/PNG/TIFF, `LZW`, `ASCII85`, `RunLength`, `XRef`/`ObjStm`), 인터프리터 및 재구성기 |
-| `src/validator/` | **7,207** | 9,670 | 11 | 구조, KS X 6101 스키마, 공문서(`public-official`), WCAG 2.1 접근성(`accessibility`), 자동 수정 및 SARIF 진단 |
-| `src/dx/` | **5,392** | 7,066 | 6 | 고수준 DX 파사드, 분리 런 안전 템플릿 엔진, 빌더 및 진단 헬퍼 |
-| `src/*.rs` *(루트)* | **3,413** | 3,764 | 5 | 42개 서브커맨드 `main.rs` CLI, 64개 내보내기 `wasm_api.rs`, `units.rs`, `error.rs`, `lib.rs` |
-| `src/mcp/` | **3,007** | 3,632 | 1 | 내장 MCP JSON-RPC 2.0 stdio 서버 (57개 도구) |
-| **코어 엔진 합계 (`src/`)** | **607,441** | **895,167** | **740** | 코어 `unsafe` 0건, `wasm32` 안전, 외부 C/C++ 의존성 0건 |
-| `tests/` | — | **26,005** | **10** | 10개 통합 및 캠페인 1–2 회귀 테스트 스위트 (**231개 통합 테스트**) |
-| **전체 합계 (`.rs`)** | **607,441** | **921,172** | **750** | **2,009 / 2,009 테스트 통과**, 네이티브 + `wasm32` clippy 경고 0건 |
+| 모듈 | 역할 |
+| :--- | :--- |
+| `src/parser/` | 무손실 HWP 5.0(CFB 포렌식·암호화), HWP 3.x(조합형/한자), HWPX(ODF 암호화), HML 2.x |
+| `src/serializer/` | WASM 안전 MS-CFB v3 작성기(`CleanCfbWriter`), CFB 디프래그, 재현 가능 ZIP, HWP 5.0/HWPX/HML/HWP 3.x 저장 |
+| `src/model/` | 통합 `Document` / `DocumentLossless` IR, `DocInfoSeal`, `UnknownPreservation`, AST 디프/패치(`.h2mp`) |
+| `src/pdf_import/` | 순수 Rust PDF 1.4–1.7 파서(`Flate`/PNG/TIFF, `LZW`, `ASCII85`, `RunLength`, `XRef`/`ObjStm`) 및 재구성기 |
+| `src/interop/` | 순수 Rust DOCX, ODT, RTF, XeLaTeX(`kotex`), EPUB 3.3 내보내기 |
+| `src/document_core/` | CQRS 트랜잭션, PieceTable/WAL, WYSIWYG 편집기 코어, Query Optimizer v4(HQL/BM25F), 120+ 수식, `HwpScript` VM, RAG 청커, `hwpctl`, 위협·PII 마스킹/정제 |
+| `src/renderer/`, `src/paint/` | OpenType GSUB/GPOS/USE/MATH 셰이핑, Knuth-Plass/DP 페이지네이션, Active-Set QP 표, STR R-Tree 부동 배치, 수식 v6.0, 12-plane Paint IR v2 및 9개 백엔드 |
+| `src/emf/`, `src/ooxml_chart/` | MS-WMF/EMF/EMF+ GDI 벡터 엔진 및 18+ OOXML/OLE·통계 차트 패밀리 |
+| `src/validator/`, `src/dx/` | 구조·공문서(`public-official`)·WCAG 2.1 검증, 자동 수정, SARIF 진단, DX 파사드 및 템플릿 엔진 |
+| `src/main.rs`, `src/mcp/`, `src/wasm_api.rs` | 42개 서브커맨드 CLI(`--features cli`), 57개 도구 stdio MCP 서버, 64개 내보내기 `wasm-bindgen` API(`--features wasm`) |
+
+- **결정론적 CLI 종료 코드:** `0` 성공, `1` I/O 또는 런타임 오류, `2` 검증 실패 또는 시각 차이 임계치 초과, `3` 미지원 기능 또는 비밀번호 누락, `4` 손상되거나 잘못된 문서 포맷.
+- **Cargo 피처 (`rust-version = "1.88"`):** `default = ["cli"]`, `cli = ["dep:clap"]`, `wasm = ["dep:wasm-bindgen"]`. 라이브러리 전용 소비자는 `default-features = false`로 `clap`을 제외할 수 있습니다.
 
 </details>
+
+## 버그 제보 및 수정 프로세스
+
+이 저장소의 **GitHub Issues는 재현 가능한 버그 제보와 수정 이력 공개 전용**으로 운영합니다. 한국어와 영어 제보 모두 환영합니다.
+
+| 유형 | 바로가기 |
+| :--- | :--- |
+| 크래시, 파싱/저장 오류, CLI/WASM/MCP/API 결함 | [일반 버그 제보 (Bug Report)](https://github.com/AquilaXk/hwp2x/issues/new?template=bug_report.yml) |
+| 레이아웃 깨짐, 글꼴·표·수식·차트·시각 오차 | [렌더링/시각 버그 제보 (Rendering / Visual Bug)](https://github.com/AquilaXk/hwp2x/issues/new?template=visual_regression.yml) |
+| 보안 취약점 (비신뢰 입력 DoS, 경로 탈출, 암호화, 정제 우회) | [Security Advisories 비공개 제보](https://github.com/AquilaXk/hwp2x/security/advisories/new) |
+| 사용 질문, 연동 문의, 아이디어 제안 | [GitHub Discussions](https://github.com/AquilaXk/hwp2x/discussions) |
+| 수정 완료된 버그 목록 | [해결된 버그 이슈 보기](https://github.com/AquilaXk/hwp2x/issues?q=is%3Aissue+is%3Aclosed+label%3Abug) |
+
+**제보된 버그 처리 흐름:**
+1. **재현 및 분류:** 확인된 이슈에 `confirmed`와 영역 라벨(`area: hwp5`, `area: renderer`, `visual-parity` 등)을 붙입니다.
+2. **회귀 테스트 우선 작성:** 원인을 재현하는 실패 테스트를 먼저 추가한 뒤 코드를 고칩니다.
+3. **수정 및 전체 게이트 검증:** 포맷, Clippy(네이티브 + `wasm32`), 전체 테스트, 시각 정합성(`<= 2.0%`), 결정론적 PDF, Trivy/Semgrep 보안 스캔을 모두 통과해야 합니다.
+4. **반영 및 공개 기록:** `main`에 수정 커밋을 반영하고 이슈에 원인과 검증 결과를 남긴 뒤 닫습니다.
 
 ## 문서
 
-- [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — Wave 22 시각적 픽셀 디프 오라클 표, 211개 코퍼스 및 릴리스 벤치마크
-- [CHANGELOG.md](CHANGELOG.md) — 변경 이력 (`0.3.0` 캠페인 1–2 Wave 1–22)
+- [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — 시각적 픽셀 디프 오라클 표, 211개 코퍼스 및 릴리스 벤치마크
+- [CHANGELOG.md](CHANGELOG.md) — 릴리스 변경 이력
 - [CONTRIBUTING.md](CONTRIBUTING.md) — 기여 규칙 및 로컬 CI 검증 체크리스트
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant 2.1 커뮤니티 행동 강령
 - [SECURITY.md](SECURITY.md) — 보안 모델 및 취약점 비공개 제보 안내
-- [THIRD_PARTY.md](THIRD_PARTY.md) — 서드파티 Rust 및 Studio 개발 도구 의존성 라이선스 고지
-
-## 버그 제보
-
-이 저장소는 개인 오픈소스 프로젝트입니다. **GitHub Issues는 재현 가능한 버그 제보 전용**으로만 운영합니다(크래시, 파싱/직렬화 오류, 렌더링 회귀, CLI/WASM/MCP 결함). 버그를 발견한 경우 [Bug Report 템플릿](https://github.com/AquilaXk/hwp2x/issues/new?template=bug_report.yml)([`.github/ISSUE_TEMPLATE/bug_report.yml`](.github/ISSUE_TEMPLATE/bug_report.yml))을 통해 제보해 주세요.
+- [THIRD_PARTY.md](THIRD_PARTY.md) — 서드파티 의존성 고지 및 라이선스
 
 ## 라이선스
 

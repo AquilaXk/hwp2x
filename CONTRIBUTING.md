@@ -1,21 +1,26 @@
 # Contributing to `hwp2x`
 
-Thank you for considering contributing to **`hwp2x`** — a general-purpose, pure-Rust + WebAssembly engine for HWP 5.0, HWP 3.x, HWPX (KS X 6101 / OWPML), HML (HWPML 2.91), and PDF import/export.
+Thank you for considering contributing to **`hwp2x`** — a pure-Rust and WebAssembly engine for HWP 5.0, HWP 3.x, HWPX (KS X 6101 / OWPML), HML (HWPML 2.91), and PDF import/export.
 
 ## Scope & Issue Policy
 
-`hwp2x` is a personal open-source project. **GitHub Issues are strictly for reproducible bug reports** (crashes, parse/serialization errors, rendering regressions, and CLI/WASM/MCP defects) using the structured [Bug Report template](.github/ISSUE_TEMPLATE/bug_report.yml). All participants are expected to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+`hwp2x` is a personal open-source project. **GitHub Issues are dedicated to reproducible bug reports** (crashes, parse/serialization errors, rendering regressions, and CLI/WASM/MCP/API defects) using either:
+
+- [Bug Report](.github/ISSUE_TEMPLATE/bug_report.yml) for functional, parser, serializer, API, CLI, WASM, or MCP defects
+- [Rendering / Visual Bug](.github/ISSUE_TEMPLATE/visual_regression.yml) for layout, typography, table, equation, chart, or pixel-parity regressions
+
+All participants are expected to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Original Implementation & Licensing Policy (Mandatory)
 
-`hwp2x` is an independent implementation licensed under the Apache License, Version 2.0. All contributions **must** strictly follow these rules:
+`hwp2x` is an independent implementation licensed under the Apache License, Version 2.0. All contributions **must** follow these rules:
 
 - Base implementations **only** on publicly available specifications and black-box testing:
-  - Hancom HWP 5.0 Binary File Format Specification & HWP 3.x format documentation
+  - HWP 5.0 Binary File Format Specification & HWP 3.x format documentation
   - KS X 6101 (OWPML / HWPX) Standard
   - HWPML 2.91 XML Specification
   - ISO 32000-1 (PDF 1.4–1.7), OASIS ODF 1.2 Manifest Encryption, MS-EMF / MS-WMF, and ECMA-376 OOXML DrawingML
-- **Never** copy, translate, or adapt source code from proprietary, copyleft (GPL/AGPL/LGPL), or unlicensed HWP implementations.
+- **Never** copy, translate, or adapt source code from proprietary, copyleft (GPL/AGPL/LGPL), or unlicensed implementations.
 - Do not commit copyrighted or confidential `.hwp` / `.hwpx` / `.pdf` sample documents; use synthetic fixtures generated in code or `hwp2x init-sample`.
 
 ## Development Prerequisites
@@ -40,8 +45,9 @@ Every pull request must pass the same quality gates enforced by `.github/workflo
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --all-targets -- -D warnings
+cargo clippy --all-targets --all-features -- -D warnings
 cargo check --no-default-features
+cargo check --all-features
 cargo test --all-targets
 cargo test --doc
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
@@ -78,7 +84,7 @@ cargo build --release --bin hwp2x
 ./target/release/hwp2x export-pdf /tmp/sample.hwp -o /tmp/out2.pdf --text-as-paths
 cmp -s /tmp/out1.pdf /tmp/out2.pdf
 
-# DVC public-official profile validation
+# Public-official profile validation
 ./target/release/hwp2x validate /tmp/sample.hwp --profile public-official
 ```
 
@@ -90,10 +96,10 @@ cmp -s /tmp/out1.pdf /tmp/out2.pdf
 
 ## Pull Request Guidelines
 
-1. **Keep changes focused:** One logical feature, bug fix, or optimization per PR.
-2. **Write tests:** Include unit tests for parsers/serializers/layout/renderers and regression tests for bug fixes.
+1. **Keep changes focused:** One logical bug fix, feature, or optimization per PR, linked to its issue (`Fixes #...`) when applicable.
+2. **Write regression tests first:** Add a failing test that reproduces the reported bug before applying the fix.
 3. **Preserve determinism:** Avoid non-deterministic map iteration (`HashMap` where output order matters — prefer `BTreeMap`) or wall-clock timestamps in serialized CFB/ZIP/PDF/SVG outputs.
-4. **Commit messages:** Prefer [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `perf:`, `docs:`, `ci:`, `refactor:`, `test:`).
+4. **Commit messages:** Follow [Conventional Commits](https://www.conventionalcommits.org/) (`fix:`, `feat:`, `perf:`, `docs:`, `ci:`, `refactor:`, `test:`).
 5. **Update `CHANGELOG.md`:** Add a short bullet under `[Unreleased]` for user-visible changes.
 
 ## Licensing

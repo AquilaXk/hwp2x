@@ -1,0 +1,83 @@
+name: Rendering / Visual Bug
+description: Report a layout, typography, table, equation, chart, or pixel-parity rendering defect.
+title: "[Visual]: "
+labels: ["bug", "visual-parity", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template to report layout shifts, missing glyphs, broken tables/shapes/charts, or visual mismatches across SVG, PNG, PDF, HTML5, or WASM outputs.
+        (렌더링 깨짐, 줄바꿈/표/수식/차트 오차, 시각적 불일치 버그 제보용 템플릿입니다. 한국어·영어 모두 환영합니다.)
+
+  - type: dropdown
+    id: format
+    attributes:
+      label: Source Format
+      description: Input document format being rendered.
+      options:
+        - HWP 5.0 (.hwp)
+        - HWP 3.x (.hwp)
+        - HWPX (.hwpx)
+        - HML (.hml)
+        - PDF (.pdf via import-pdf)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Affected Output / Backend
+      description: Where does the visual discrepancy appear?
+      options:
+        - PNG (export-png)
+        - SVG (export-svg)
+        - PDF (export-pdf)
+        - HTML5 / EPUB (export-html / epub)
+        - WASM / Canvas2D / WebGPU (pkg / hwp2x-studio)
+        - Cross-format Parity (HWP5 <-> HWPX)
+    validations:
+      required: true
+
+  - type: input
+    id: version_env
+    attributes:
+      label: hwp2x Version, OS & Fonts
+      description: Output of `hwp2x --version` (or commit SHA), OS, and installed Korean/fallback fonts if relevant.
+      placeholder: "hwp2x 0.3.0 (68ec3e7) / Ubuntu 24.04 / Noto Sans KR"
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Command
+      description: Exact command used to render or compare pages.
+      placeholder: |
+        ```bash
+        hwp2x export-png sample.hwp -o out_png --dpi 120
+        hwp2x diff-visual expected.png out_png/page_001.png --diff-out diff.png
+        ```
+    validations:
+      required: true
+
+  - type: textarea
+    id: visual_details
+    attributes:
+      label: Expected vs. Actual Visual Result
+      description: Describe the layout/visual defect and drag-and-drop non-confidential comparison screenshots or diff PNGs below.
+      placeholder: |
+        **Expected:** Merged table header stays on page 1 with crisp 1px borders.
+        **Actual:** Cell text overflows right border (`render-diff` mismatch: 3.8%, SSIM: 0.91).
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Verification Checklist
+      description: Do not upload confidential or copyrighted documents.
+      options:
+        - label: I confirmed this reproduces on the latest commit on `main` (or latest release).
+          required: true
+        - label: I attached non-confidential screenshots or a minimal sample file demonstrating the visual bug.
+          required: false

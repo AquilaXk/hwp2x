@@ -1,12 +1,15 @@
 name: Bug Report
-description: Report a reproducible bug in hwp2x (issues in this repository are strictly for bug reports).
+description: Report a reproducible crash, parse/serialization defect, CLI/WASM/MCP error, or API bug.
 title: "[Bug]: "
-labels: ["bug"]
+labels: ["bug", "triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        This is a personal open-source repository. **GitHub Issues are strictly for reproducible bug reports** (crashes, parse/serialization errors, rendering regressions, CLI/WASM/MCP defects). Please do not submit feature requests or general questions here.
+        Thank you for reporting a bug! **GitHub Issues in this repository are dedicated to reproducible bug reports and tracking their fixes.**
+        Every confirmed bug is fixed with a regression test and verified against CI before landing on `main`.
+        For rendering or layout discrepancies, please use the **Rendering / Visual Bug** template instead.
+        (한국어 또는 영어로 작성하실 수 있습니다. 재현 방법과 최소 샘플을 함께 남겨 주시면 빠르게 수정할 수 있습니다.)
 
   - type: dropdown
     id: component
@@ -14,14 +17,14 @@ body:
       label: Component / Format
       description: Which subsystem or document format is affected?
       options:
-        - HWP 5.0 (Parser / Writer / Crypto)
-        - HWP 3.x (Legacy Parser)
+        - HWP 5.0 (Parser / Writer / Crypto / Forensics)
+        - HWP 3.x (Legacy Parser / Writer)
         - HWPX (KS X 6101 / OWPML Parser / Writer / Crypto)
         - HML (HWPML 2.91 Parser / Writer)
-        - PDF Import (import-pdf)
-        - Layout / Pagination / Equation / Chart / EMF-WMF
-        - Renderer (SVG / PNG / PDF / Paint IR)
-        - DocumentCore / Query / Diff / Validator / Redact-Sanitize
+        - PDF (import-pdf / PDF Export)
+        - Interop Export (DOCX / ODT / RTF / XeLaTeX / EPUB)
+        - DocumentCore / Query / Formula / Diff / Validator / Sanitize
+        - Public Rust API (hwp2x crate)
         - CLI (hwp2x)
         - MCP Server (mcp-serve)
         - WASM / Studio Playground (wasm-bindgen, hwp2x-studio)
@@ -32,20 +35,20 @@ body:
     id: version_env
     attributes:
       label: hwp2x Version, OS & Runtime
-      description: Output of `hwp2x --version`, OS/architecture, and runtime (native Rust, Node.js, or browser WASM).
-      placeholder: "hwp2x 0.3.0 / Ubuntu 24.04 x86_64 / Rust 1.85 (or Node 22 / Chrome 131 WASM)"
+      description: Output of `hwp2x --version` (or commit SHA), OS/architecture, and runtime.
+      placeholder: "hwp2x 0.3.0 (68ec3e7) / macOS arm64 / Rust 1.88 (or Node 22 / Chrome WASM)"
     validations:
       required: true
 
   - type: textarea
     id: repro
     attributes:
-      label: Minimal Reproduction Steps or Command
-      description: Provide the exact CLI command, Rust snippet, or JS/WASM call that triggers the bug.
+      label: Minimal Reproduction Steps
+      description: Provide the exact CLI command, Rust snippet, or WASM call that triggers the defect.
       placeholder: |
         ```bash
         hwp2x convert sample.hwp -o out.hwpx
-        hwp2x export-png out.hwpx -o out_png --dpi 96
+        hwp2x validate out.hwpx --profile public-official
         ```
     validations:
       required: true
@@ -54,27 +57,27 @@ body:
     id: expected_actual
     attributes:
       label: Expected vs. Actual Behavior
-      description: Describe what you expected to happen and what actually happened (include exit code, panic backtrace, or mismatch %).
+      description: Explain what you expected and what happened instead (include exit code or error variant).
       placeholder: |
-        **Expected:** Clean exit 0 with matching page render.
-        **Actual:** Exits with code 4 (`InvalidFormat`) / visual mismatch 4.2%.
+        **Expected:** Clean exit 0 and valid HWPX output.
+        **Actual:** Exits with code 4 (`InvalidFormat`) or panics at `src/parser/...`.
     validations:
       required: true
 
   - type: textarea
     id: logs
     attributes:
-      label: Error Logs / Visual Diff Output (Optional)
-      description: Paste relevant JSON output from `hwp2x inspect`, `hwp2x render-diff`, or `RUST_BACKTRACE=1` logs.
+      label: Error Logs / Diagnostic Output (Optional)
+      description: Paste relevant output from `hwp2x inspect`, `hwp2x validate`, or `RUST_BACKTRACE=1`.
       render: shell
 
   - type: checkboxes
-    id: attachments
+    id: checklist
     attributes:
-      label: Attachments & Verification
-      description: Confirm what diagnostic artifacts you are attaching or providing (do not upload confidential or copyrighted documents).
+      label: Verification Checklist
+      description: Do not upload confidential, personal, or copyrighted documents.
       options:
-        - label: I have attached or linked a minimal non-confidential reproduction file, visual/pixel diff PNG, or full error log.
-          required: false
-        - label: I verified this issue reproduces on the latest commit on `main` or latest release.
+        - label: I confirmed this reproduces on the latest commit on `main` (or latest release).
           required: true
+        - label: I attached or linked a minimal, non-confidential sample file or reproduction case (if applicable).
+          required: false

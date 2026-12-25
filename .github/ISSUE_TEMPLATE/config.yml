@@ -5,4 +5,10 @@ contact_links:
     about: Ask usage questions, discuss integration, or share ideas (Issues are reserved for reproducible bug reports).
   - name: Security Vulnerability (Private Report)
     url: https://github.com/AquilaXk/hwp2x/security/advisories/new
-    about: Report a security vulnerability privately through GitHub Security Advisories instead of a public issue.
+    about: Report parser crashes, path traversal, crypto, or sanitizer security issues privately.
+  - name: Documentation & CLI Reference (English)
+    url: https://github.com/AquilaXk/hwp2x#readme
+    about: Quick start, supported formats, Rust API, CLI commands, and WASM guide.
+  - name: 한국어 문서 (README.ko.md)
+    url: https://github.com/AquilaXk/hwp2x/blob/main/README.ko.md
+    about: 빠른 시작, 지원 포맷, Rust API, CLI 명령어, 버그 제보 가이드 (한국어).
