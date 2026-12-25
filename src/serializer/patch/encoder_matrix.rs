@@ -841,7 +841,7 @@ fn inspect_hwpx_xmls(bytes: &[u8]) -> Result<(String, String, Vec<String>)> {
 
     let mut mps = Vec::new();
     for i in 0..archive.len() {
-        let name = archive.by_index_raw(i)?.name().to_string();
+        let name = archive.by_index_raw(i)?.name()?.into_owned();
         if name.starts_with("Contents/masterpage") && name.ends_with(".xml") {
             let mut s = String::new();
             archive.by_index(i)?.read_to_string(&mut s)?;

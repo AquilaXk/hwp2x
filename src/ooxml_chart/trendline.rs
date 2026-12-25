@@ -409,6 +409,7 @@ fn solve_linear_system(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>
         for r in (col + 1)..n {
             let factor = a[r][col] / pivot;
             a[r][col] = 0.0;
+            #[allow(clippy::needless_range_loop)]
             for c in (col + 1)..n {
                 a[r][c] -= factor * a[col][c];
             }

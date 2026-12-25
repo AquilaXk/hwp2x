@@ -1,0 +1,26 @@
+scan:
+  scanners:
+    - vuln
+    - secret
+    - misconfig
+  skip-dirs:
+    - target
+    - node_modules
+    - hwp2x-studio/node_modules
+    - hwp2x-studio/dist
+    - npm/core/dist
+    - npm/core/pkg
+    - npm/editor/dist
+    - pkg
+    - ci_gate_out
+    - ci_bench_out
+    - output
+    - coverage
+pkg:
+  include-dev-deps: true
+vulnerability:
+  ignore-unfixed: true
+severity:
+  - CRITICAL
+  - HIGH
+exit-code: 1

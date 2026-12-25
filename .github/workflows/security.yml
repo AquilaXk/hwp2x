@@ -1,0 +1,126 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hwp2x-security-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  trivy:
+    name: Trivy FS Scan (Vuln, Secret, Misconfig)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - name: Generate Cargo.lock for Rust dependency scanning
+        run: cargo generate-lockfile
+
+      - name: Run Trivy Vulnerability, Secret & Misconfig Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: "v0.77.0"
+          scan-type: "fs"
+          scan-ref: "."
+          trivy-config: "trivy.yaml"
+          scanners: "vuln,secret,misconfig"
+          severity: "CRITICAL,HIGH"
+          ignore-unfixed: true
+          format: "sarif"
+          output: "trivy-results.sarif"
+          limit-severities-for-sarif: true
+          exit-code: "1"
+
+      - name: Upload Trivy SARIF to Code Scanning
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          sarif_file: "trivy-results.sarif"
+          category: "trivy-fs"
+
+      - name: Upload Trivy SARIF Artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: trivy-sarif
+          path: trivy-results.sarif
+          if-no-files-found: ignore
+          retention-days: 14
+
+  semgrep:
+    name: Semgrep SAST (Rust, TS/JS, Secrets, Actions)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned Semgrep
+        run: |
+          python3 -m venv "$RUNNER_TEMP/semgrep-venv"
+          "$RUNNER_TEMP/semgrep-venv/bin/pip" install --no-cache-dir "semgrep==1.189.0"
+
+      - name: Run Semgrep SAST Scan
+        run: |
+          "$RUNNER_TEMP/semgrep-venv/bin/semgrep" scan \
+            --config p/default \
+            --config p/rust \
+            --config p/typescript \
+            --config p/javascript \
+            --config p/secrets \
+            --config p/github-actions \
+            --severity WARNING \
+            --severity ERROR \
+            --metrics=off \
+            --sarif \
+            --sarif-output semgrep-results.sarif \
+            --error \
+            .
+
+      - name: Upload Semgrep SARIF to Code Scanning
+        if: always() && hashFiles('semgrep-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          sarif_file: "semgrep-results.sarif"
+          category: "semgrep"
+
+      - name: Upload Semgrep SARIF Artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: semgrep-sarif
+          path: semgrep-results.sarif
+          if-no-files-found: ignore
+          retention-days: 14

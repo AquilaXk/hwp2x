@@ -432,12 +432,12 @@ impl TensorPatch {
         let bu = bernstein3(u.clamp(0.0, 1.0));
         let bv = bernstein3(v.clamp(0.0, 1.0));
         let mut acc = Point2::ZERO;
-        for j in 0..4 {
+        for (row_pts, &bv_j) in self.grid.iter().zip(bv.iter()) {
             let mut row = Point2::ZERO;
-            for i in 0..4 {
-                row = row + self.grid[j][i] * bu[i];
+            for (&pt, &bu_i) in row_pts.iter().zip(bu.iter()) {
+                row = row + pt * bu_i;
             }
-            acc = acc + row * bv[j];
+            acc = acc + row * bv_j;
         }
         acc
     }

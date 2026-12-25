@@ -58,7 +58,7 @@ pub fn parse_hwpx_lossless(bytes: &[u8], password: Option<&str>) -> Result<Docum
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name().to_string();
+        let name = entry.name()?.into_owned();
         let lower = name.trim_start_matches('/').to_ascii_lowercase();
         entry_names.push(name.clone());
         lower_to_exact.insert(lower.clone(), name.clone());
@@ -571,7 +571,7 @@ mod tests {
         let mut enc_entries = Vec::new();
         for i in 0..src.len() {
             let mut f = src.by_index(i).unwrap();
-            let name = f.name().to_string();
+            let name = f.name().unwrap().into_owned();
             let mut data = Vec::new();
             f.read_to_end(&mut data).unwrap();
             if name.eq_ignore_ascii_case("META-INF/manifest.xml") {

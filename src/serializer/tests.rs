@@ -743,7 +743,7 @@ fn test_hwpx_round_trip_determinism_and_owpml_quirks() {
     let mut archive = zip::ZipArchive::new(Cursor::new(&bytes1)).expect("valid ZIP");
     {
         let first = archive.by_index(0).expect("entry 0");
-        assert_eq!(first.name(), "mimetype");
+        assert_eq!(first.name().expect("entry name"), "mimetype");
         assert_eq!(first.compression(), zip::CompressionMethod::Stored);
     }
     let mut header_xml = String::new();

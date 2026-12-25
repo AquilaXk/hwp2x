@@ -422,7 +422,7 @@ fn odt_roundtrip_and_determinism() {
     let mut archive = ZipArchive::new(Cursor::new(&bytes1)).expect("open odt zip");
     {
         let mut first = archive.by_index(0).expect("first entry");
-        assert_eq!(first.name(), "mimetype");
+        assert_eq!(first.name().expect("entry name"), "mimetype");
         assert_eq!(first.compression(), CompressionMethod::Stored);
         let mut mime = String::new();
         first.read_to_string(&mut mime).expect("read mimetype");
@@ -692,7 +692,7 @@ fn epub3_structure_xhtml_svg_and_determinism() {
     // 1. mimetype MUST be first & Stored uncompressed
     {
         let mut first = archive.by_index(0).expect("first entry");
-        assert_eq!(first.name(), "mimetype");
+        assert_eq!(first.name().expect("entry name"), "mimetype");
         assert_eq!(first.compression(), CompressionMethod::Stored);
         let mut mime = String::new();
         first.read_to_string(&mut mime).expect("read mimetype");

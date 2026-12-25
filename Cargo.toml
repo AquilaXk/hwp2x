@@ -2,7 +2,7 @@
 name = "hwp2x"
 version = "0.3.0"
 edition = "2024"
-description = "Clean-room, high-performance HWP 5.0 / HWP 3.x / HWPX / HML / PDF document engine in pure Rust & WebAssembly"
+description = "High-performance HWP 5.0 / HWP 3.x / HWPX / HML / PDF document engine in pure Rust & WebAssembly"
 license = "Apache-2.0"
 repository = "https://github.com/AquilaXk/hwp2x"
 homepage = "https://github.com/AquilaXk/hwp2x#readme"
@@ -35,7 +35,7 @@ serde_json = "1"
 thiserror = "2"
 tiny-skia = "0.11"
 ttf-parser = "0.25"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 
 [dependencies.wasm-bindgen]
 version = "0.2"

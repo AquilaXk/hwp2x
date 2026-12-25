@@ -1435,7 +1435,12 @@ pub fn parse_odt(bytes: &[u8]) -> Result<Document> {
 
     // Load Pictures/* deterministically
     let mut pic_names: Vec<String> = (0..archive.len())
-        .filter_map(|i| archive.by_index(i).ok().map(|f| f.name().to_string()))
+        .filter_map(|i| {
+            archive
+                .by_index(i)
+                .ok()
+                .and_then(|f| f.name().ok().map(|n| n.into_owned()))
+        })
         .filter(|n| n.starts_with("Pictures/") && !n.ends_with('/'))
         .collect();
     pic_names.sort();

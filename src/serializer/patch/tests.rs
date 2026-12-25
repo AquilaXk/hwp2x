@@ -84,7 +84,7 @@ fn build_synthetic_rich_hwpx() -> Vec<u8> {
 
     for i in 0..src.len() {
         let mut entry = src.by_index(i).unwrap();
-        let name = entry.name().to_string();
+        let name = entry.name().unwrap().into_owned();
         let mut data = Vec::new();
         entry.read_to_end(&mut data).unwrap();
         if name == "mimetype" {
@@ -127,7 +127,7 @@ fn snapshot_zip_raw_entries(
     let mut map = BTreeMap::new();
     for i in 0..archive.len() {
         let mut raw = archive.by_index_raw(i).expect("raw entry");
-        let name = raw.name().to_string();
+        let name = raw.name().expect("entry name").into_owned();
         let crc = raw.crc32();
         let method = raw.compression();
         let mut compressed = Vec::new();
@@ -592,7 +592,7 @@ fn test_encrypted_hwpx_aes256_and_aes128_roundtrip_and_wrong_password() {
         let mut arc = ZipArchive::new(Cursor::new(&enc1)).unwrap();
         {
             let first = arc.by_index(0).unwrap();
-            assert_eq!(first.name(), "mimetype");
+            assert_eq!(first.name().unwrap(), "mimetype");
             assert_eq!(first.compression(), CompressionMethod::Stored);
         }
         let mut manifest = String::new();

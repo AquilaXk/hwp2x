@@ -260,10 +260,12 @@ pub fn gaussian_blur_rgba(surface: &RgbaSurface, sigma: f64) -> RgbaSurface {
 
     // Convert to premultiplied float buffer
     let mut src_f = vec![[0.0_f64; 4]; w * h];
-    for i in 0..(w * h) {
-        let p = &surface.pixels[i * 4..i * 4 + 4];
+    for (slot, p) in src_f
+        .iter_mut()
+        .zip(surface.pixels.as_chunks::<4>().0.iter())
+    {
         let a = f64::from(p[3]) / 255.0;
-        src_f[i] = [
+        *slot = [
             f64::from(p[0]) * a,
             f64::from(p[1]) * a,
             f64::from(p[2]) * a,
@@ -330,10 +332,9 @@ pub fn box_blur_rgba(surface: &RgbaSurface, radius: u32, passes: u32) -> RgbaSur
     let inv_win = 1.0 / ((2 * r + 1) as f64);
 
     let mut cur = vec![[0.0_f64; 4]; w * h];
-    for i in 0..(w * h) {
-        let p = &surface.pixels[i * 4..i * 4 + 4];
+    for (slot, p) in cur.iter_mut().zip(surface.pixels.as_chunks::<4>().0.iter()) {
         let a = f64::from(p[3]) / 255.0;
-        cur[i] = [
+        *slot = [
             f64::from(p[0]) * a,
             f64::from(p[1]) * a,
             f64::from(p[2]) * a,

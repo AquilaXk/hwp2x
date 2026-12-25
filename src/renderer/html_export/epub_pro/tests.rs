@@ -361,7 +361,7 @@ fn test_07_epub3_container_opf_nav_and_schema_a11y_metadata() {
         .expect("publish_epub");
 
     let mut archive = ZipArchive::new(Cursor::new(epub.as_slice())).expect("open ZIP");
-    assert_eq!(archive.by_index(0).unwrap().name(), "mimetype");
+    assert_eq!(archive.by_index(0).unwrap().name().unwrap(), "mimetype");
     assert_eq!(
         archive.by_index(0).unwrap().compression(),
         CompressionMethod::Stored

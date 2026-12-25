@@ -879,10 +879,8 @@ impl RgbaCanvas {
         } else if color[3] > 0 {
             let a = u32::from(color[3]);
             let inv = 255 - a;
-            for c in 0..3 {
-                self.rgba[off + c] =
-                    ((u32::from(color[c]) * a + u32::from(self.rgba[off + c]) * inv + 127) / 255)
-                        as u8;
+            for (dst, &src_c) in self.rgba[off..off + 3].iter_mut().zip(color.iter()) {
+                *dst = ((u32::from(src_c) * a + u32::from(*dst) * inv + 127) / 255) as u8;
             }
             self.rgba[off + 3] = 255;
         }

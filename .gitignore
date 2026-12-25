@@ -4,6 +4,7 @@ Cargo.lock
 *.profraw
 *.profdata
 lcov.info
+coverage/
 
 # Node / TypeScript / WASM
 node_modules/
@@ -30,6 +31,7 @@ pnpm-debug.log*
 /ci_bench_out
 *.svg
 !assets/*.svg
+!hwp2x-studio/public/*.svg
 *.pdf
 *.png
 !assets/*.png

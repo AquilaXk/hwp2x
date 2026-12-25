@@ -455,7 +455,7 @@ fn repackage_hwpx_with_modified_entry(
     let mut mutated = false;
     for idx in 0..reader.len() {
         let mut entry = reader.by_index(idx).unwrap();
-        let name = entry.name().to_string();
+        let name = entry.name().unwrap().into_owned();
         let method = if name == "mimetype" {
             CompressionMethod::Stored
         } else {

@@ -782,7 +782,8 @@ impl ArchiveProEngine {
             if file.is_dir() {
                 continue;
             }
-            let path = normalize_zip_entry_path(file.name())?;
+            let raw_name = file.name()?;
+            let path = normalize_zip_entry_path(&raw_name)?;
             let mut data = Vec::with_capacity(file.size() as usize);
             file.read_to_end(&mut data)?;
             entries.push((path, data));

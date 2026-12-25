@@ -693,7 +693,7 @@ fn extract_hwpx_entries(package_bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>
         if file.is_dir() {
             continue;
         }
-        let name = file.name().to_string();
+        let name = file.name()?.into_owned();
         let mut data = Vec::with_capacity(file.size().min(16 * 1024 * 1024) as usize);
         file.read_to_end(&mut data)?;
         entries.insert(name, data);

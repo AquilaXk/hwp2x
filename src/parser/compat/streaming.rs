@@ -185,7 +185,7 @@ impl<'a> StreamingReader<'a> {
             if entry.is_dir() {
                 continue;
             }
-            let name = entry.name().to_string();
+            let name = entry.name()?.into_owned();
             let lower = name.trim_start_matches('/').to_ascii_lowercase();
             lower_to_exact.insert(lower.clone(), name.clone());
 

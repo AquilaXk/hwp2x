@@ -2029,7 +2029,12 @@ pub fn parse_docx(bytes: &[u8]) -> Result<Document> {
 
     // Load all media entries in deterministic sorted order
     let mut media_names: Vec<String> = (0..archive.len())
-        .filter_map(|i| archive.by_index(i).ok().map(|f| f.name().to_string()))
+        .filter_map(|i| {
+            archive
+                .by_index(i)
+                .ok()
+                .and_then(|f| f.name().ok().map(|n| n.into_owned()))
+        })
         .filter(|n| n.starts_with("word/media/") && !n.ends_with('/'))
         .collect();
     media_names.sort();

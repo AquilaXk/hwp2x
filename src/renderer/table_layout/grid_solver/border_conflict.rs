@@ -2007,6 +2007,7 @@ pub fn solve_border_collapse_matrix(input: &BorderCollapseInput) -> BorderCollap
 
     // 1. Table outer frame borders (Origin = Table).
     if let Some(tb) = input.table_borders {
+        #[allow(clippy::needless_range_loop)]
         for c in 0..cols {
             push_opt(
                 &mut h_cands[0][c],
@@ -2056,6 +2057,7 @@ pub fn solve_border_collapse_matrix(input: &BorderCollapseInput) -> BorderCollap
         if c0 >= c1 {
             continue;
         }
+        #[allow(clippy::needless_range_loop)]
         for c in c0..c1 {
             push_opt(
                 &mut h_cands[0][c],
@@ -2150,6 +2152,7 @@ pub fn solve_border_collapse_matrix(input: &BorderCollapseInput) -> BorderCollap
         if r0 >= r1 {
             continue;
         }
+        #[allow(clippy::needless_range_loop)]
         for c in 0..cols {
             push_opt(
                 &mut h_cands[r0][c],
@@ -2197,6 +2200,7 @@ pub fn solve_border_collapse_matrix(input: &BorderCollapseInput) -> BorderCollap
         if row_idx >= rows {
             continue;
         }
+        #[allow(clippy::needless_range_loop)]
         for c in 0..cols {
             push_opt(
                 &mut h_cands[row_idx][c],
@@ -2246,6 +2250,7 @@ pub fn solve_border_collapse_matrix(input: &BorderCollapseInput) -> BorderCollap
         if r0 >= r1 || c0 >= c1 {
             continue;
         }
+        #[allow(clippy::needless_range_loop)]
         for c in c0..c1 {
             push_opt(
                 &mut h_cands[r0][c],

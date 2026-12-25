@@ -1263,6 +1263,7 @@ impl<'a> MergeEngine<'a> {
         type GapMoveEntry = (usize, Option<usize>, Option<usize>);
         let mut moves_at_gap: BTreeMap<usize, Vec<GapMoveEntry>> = BTreeMap::new();
 
+        #[allow(clippy::needless_range_loop)]
         for base_idx in 0..base_ps.len() {
             let o_action = &map_ours.base_actions[base_idx];
             let t_action = &map_theirs.base_actions[base_idx];

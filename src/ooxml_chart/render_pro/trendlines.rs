@@ -397,6 +397,7 @@ pub fn householder_qr_solve(a_rows: &[Vec<f64>], b_rhs: &[f64]) -> Option<Linear
         let beta = 2.0 / v_norm_sq;
 
         // Apply Householder reflector H = I - beta * v * v^T to remaining columns of R.
+        #[allow(clippy::needless_range_loop)]
         for j in col..p {
             let mut dot = 0.0;
             for (i, &vi) in v.iter().enumerate() {
@@ -517,6 +518,7 @@ pub fn gaussian_solve_pivoted(matrix: &[Vec<f64>], rhs: &[f64]) -> Option<(Vec<f
         for row in (col + 1)..n {
             let factor = a[row][col] / pivot;
             a[row][col] = 0.0;
+            #[allow(clippy::needless_range_loop)]
             for j in (col + 1)..n {
                 a[row][j] -= factor * a[col][j];
             }
@@ -553,6 +555,7 @@ fn compute_xtx_inverse_from_r(r_upper: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
     }
     // Solve R * r_inv = I column by column.
     let mut r_inv = vec![vec![0.0; p]; p];
+    #[allow(clippy::needless_range_loop)]
     for col in 0..p {
         for i in (0..=col).rev() {
             let diag = r_upper[i][i];
@@ -571,6 +574,7 @@ fn compute_xtx_inverse_from_r(r_upper: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
     for i in 0..p {
         for j in i..p {
             let mut dot = 0.0;
+            #[allow(clippy::needless_range_loop)]
             for k in j.max(i)..p {
                 dot += r_inv[i][k] * r_inv[j][k];
             }
@@ -939,6 +943,7 @@ fn solve_normal_equations_ridge(a: &[Vec<f64>], b: &[f64], lambda: f64) -> Optio
             }
         }
     }
+    #[allow(clippy::needless_range_loop)]
     for r in 0..p {
         ata[r][r] += lambda;
         for c in (r + 1)..p {

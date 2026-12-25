@@ -290,9 +290,28 @@ async function bootstrap(): Promise<void> {
   });
 
   // postMessage bridge for @hwp2x/editor iframe embedding
+  const allowedParentOrigin = (() => {
+    const requested = new URLSearchParams(window.location.search).get('parentOrigin');
+    if (requested) {
+      try {
+        const parsed = new URL(requested);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          return parsed.origin;
+        }
+      } catch {
+        // Fall back to same-origin when parentOrigin is malformed.
+      }
+    }
+    return window.location.origin;
+  })();
+
   window.addEventListener('message', (ev) => {
+    if (ev.origin !== allowedParentOrigin) return;
     const msg = ev.data;
     if (!msg || msg.target !== 'hwp2x-studio') return;
+    const reply = (reqId: number, payload: Uint8Array | string) => {
+      window.parent?.postMessage({ source: 'hwp2x-studio', reqId, payload }, allowedParentOrigin);
+    };
     if (msg.type === 'openBytes' && msg.bytes) {
       const bytes = msg.bytes instanceof Uint8Array ? msg.bytes : Uint8Array.from(msg.bytes);
       attachDocument(new HwpDocument(bytes), msg.fileName || 'embedded.hwp');
@@ -315,53 +334,29 @@ async function bootstrap(): Promise<void> {
     } else if (msg.type === 'redo') {
       if (doc.redo()) renderAll();
     } else if (msg.type === 'scanThreats' && typeof msg.reqId === 'number') {
-      window.parent?.postMessage(
-        { source: 'hwp2x-studio', reqId: msg.reqId, payload: doc.scanThreats() },
-        '*'
-      );
+      reply(msg.reqId, doc.scanThreats());
     } else if (msg.type === 'validate' && typeof msg.reqId === 'number') {
       const profile = typeof msg.profile === 'string' ? msg.profile : 'comprehensive';
-      window.parent?.postMessage(
-        { source: 'hwp2x-studio', reqId: msg.reqId, payload: doc.validateWithProfile(profile) },
-        '*'
-      );
+      reply(msg.reqId, doc.validateWithProfile(profile));
     } else if (msg.type === 'queryHql' && typeof msg.reqId === 'number') {
       const hql = typeof msg.hql === 'string' ? msg.hql : '';
-      window.parent?.postMessage(
-        { source: 'hwp2x-studio', reqId: msg.reqId, payload: doc.queryHqlJson(hql) },
-        '*'
-      );
+      reply(msg.reqId, doc.queryHqlJson(hql));
     } else if (msg.type === 'extractRag' && typeof msg.reqId === 'number') {
       const maxTokens = typeof msg.maxTokens === 'number' ? msg.maxTokens : 512;
-      window.parent?.postMessage(
-        { source: 'hwp2x-studio', reqId: msg.reqId, payload: doc.extractRagJsonl(maxTokens) },
-        '*'
-      );
+      reply(msg.reqId, doc.extractRagJsonl(maxTokens));
     } else if (msg.type === 'koreanLint' && typeof msg.reqId === 'number') {
-      window.parent?.postMessage(
-        { source: 'hwp2x-studio', reqId: msg.reqId, payload: doc.koreanLintJson() },
-        '*'
-      );
+      reply(msg.reqId, doc.koreanLintJson());
     } else if (msg.type === 'forensicsAudit' && typeof msg.reqId === 'number') {
-      window.parent?.postMessage(
-        { source: 'hwp2x-studio', reqId: msg.reqId, payload: doc.forensicsAuditJson() },
-        '*'
-      );
+      reply(msg.reqId, doc.forensicsAuditJson());
     } else if (msg.type === 'autoFix' && typeof msg.reqId === 'number') {
       const report = doc.autoFixJson();
       renderAll();
-      window.parent?.postMessage(
-        { source: 'hwp2x-studio', reqId: msg.reqId, payload: report },
-        '*'
-      );
+      reply(msg.reqId, report);
     } else if (msg.type === 'fillTemplate' && typeof msg.reqId === 'number') {
       const varsJson = typeof msg.varsJson === 'string' ? msg.varsJson : '{}';
       const report = doc.fillTemplateJson(varsJson);
       renderAll();
-      window.parent?.postMessage(
-        { source: 'hwp2x-studio', reqId: msg.reqId, payload: report },
-        '*'
-      );
+      reply(msg.reqId, report);
     } else if (msg.type === 'export' && typeof msg.reqId === 'number') {
       let payload: Uint8Array | string = '';
       if (msg.format === 'hwp') payload = doc.exportHwp();
@@ -374,7 +369,7 @@ async function bootstrap(): Promise<void> {
       else if (msg.format === 'doclang') payload = doc.exportDoclang();
       else if (msg.format === 'epub3') payload = doc.exportEpub3();
       else if (msg.format === 'gpu-wire') payload = doc.renderPageGpuWire(0);
-      window.parent?.postMessage({ source: 'hwp2x-studio', reqId: msg.reqId, payload }, '*');
+      reply(msg.reqId, payload);
     }
   });
 }

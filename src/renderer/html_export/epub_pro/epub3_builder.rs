@@ -1339,12 +1339,13 @@ pub fn verify_epub3_ocf(bytes: &[u8]) -> Result<OcfVerificationReport> {
     let mut all_paths: BTreeSet<String> = BTreeSet::new();
     for i in 0..archive.len() {
         let f = archive.by_index(i)?;
-        if i == 0 && (f.name() != "mimetype" || f.compression() != CompressionMethod::Stored) {
+        let name = f.name()?.into_owned();
+        if i == 0 && (name != "mimetype" || f.compression() != CompressionMethod::Stored) {
             report
                 .errors
                 .push("ZipArchive index 0 is not uncompressed 'mimetype'".to_string());
         }
-        all_paths.insert(f.name().to_string());
+        all_paths.insert(name);
     }
 
     // 3. Parse META-INF/container.xml

@@ -878,7 +878,7 @@ pub fn repack_hwpx_reproducible_with_options(
         if file.is_dir() {
             continue;
         }
-        let name = file.name().to_string();
+        let name = file.name()?.into_owned();
         let mut data = Vec::with_capacity(file.size() as usize);
         file.read_to_end(&mut data)?;
         builder.add_bytes(name, data)?;

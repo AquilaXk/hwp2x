@@ -209,7 +209,7 @@ fn encrypt_hwpx_package_bytes(
     // 2. Process all other entries from plain_zip.
     for i in 0..src.len() {
         let mut entry = src.by_index(i)?;
-        let name = entry.name().to_string();
+        let name = entry.name()?.into_owned();
         if name == "mimetype" || name == "META-INF/manifest.xml" {
             continue;
         }

@@ -68,6 +68,7 @@ fn test_wordart_all_24_warps_finite_and_continuous() {
             }
         }
         for r in 0..rows {
+            #[allow(clippy::needless_range_loop)]
             for c in 0..=cols {
                 let p0 = grid[r][c];
                 let p1 = grid[r + 1][c];

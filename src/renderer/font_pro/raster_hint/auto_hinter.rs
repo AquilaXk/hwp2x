@@ -1784,6 +1784,7 @@ fn apply_axis_edge_snaps_and_iup(
     }
 
     // Interpolate all untouched points contour-by-contour.
+    #[allow(clippy::needless_range_loop)]
     for ci in 0..contour_count {
         let n = original.contours[ci].points.len();
         if n == 0 {

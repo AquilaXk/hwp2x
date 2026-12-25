@@ -144,7 +144,7 @@ where
     let mut entries: Vec<(String, CompressionMethod, Vec<u8>)> = Vec::with_capacity(archive.len());
     for i in 0..archive.len() {
         let mut f = archive.by_index(i).expect("entry");
-        let name = f.name().to_string();
+        let name = f.name().expect("entry name").into_owned();
         let method = f.compression();
         let mut data = Vec::new();
         f.read_to_end(&mut data).expect("read");

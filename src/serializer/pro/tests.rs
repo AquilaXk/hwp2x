@@ -1042,7 +1042,7 @@ fn archival_bundle_detects_tampering_and_dangling_assets() {
     let mut tampered = StreamingZipWriter::new(Vec::new());
     for i in 0..orig_archive.len() {
         let mut entry = orig_archive.by_index(i).expect("entry");
-        let name = entry.name().to_owned();
+        let name = entry.name().expect("entry name").into_owned();
         let mut data = Vec::new();
         entry.read_to_end(&mut data).expect("read");
         if name == "document.json" {

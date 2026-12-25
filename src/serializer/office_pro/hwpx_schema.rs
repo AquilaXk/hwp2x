@@ -275,7 +275,9 @@ pub fn validate_hwpx_schema_with_options(
     for i in 0..zip.len() {
         match zip.by_index(i) {
             Ok(mut entry) => {
-                let name = entry.name().to_string();
+                let Ok(name) = entry.name().map(|n| n.into_owned()) else {
+                    continue;
+                };
                 if name == "mimetype" {
                     mimetype_index = Some(i);
                     mimetype_method = Some(entry.compression());

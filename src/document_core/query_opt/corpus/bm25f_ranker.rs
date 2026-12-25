@@ -752,8 +752,9 @@ impl<'a> BlockMaxWandExecutor<'a> {
                         );
                         if contrib.total_score > 0.0 {
                             total_score += contrib.total_score;
-                            for f in 0..FIELD_COUNT {
-                                field_scores[f] += contrib.per_field[f];
+                            for (slot, &pf) in field_scores.iter_mut().zip(contrib.per_field.iter())
+                            {
+                                *slot += pf;
                             }
                             matched_terms.push(c.term_key.clone());
                         }

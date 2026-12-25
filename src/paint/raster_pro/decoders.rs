@@ -433,11 +433,8 @@ fn decode_bmp_dib(
                 }
             }
             8 => {
-                for x in 0..w {
-                    let c = palette
-                        .get(src[x] as usize)
-                        .copied()
-                        .unwrap_or([0, 0, 0, 255]);
+                for (x, &idx) in src.iter().enumerate().take(w) {
+                    let c = palette.get(idx as usize).copied().unwrap_or([0, 0, 0, 255]);
                     img.data[dst_row + x * 4..dst_row + x * 4 + 4].copy_from_slice(&c);
                 }
             }

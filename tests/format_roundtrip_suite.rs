@@ -1166,7 +1166,7 @@ fn hwpx_lossless_string_bin_id_ref_masterpage_chart_and_unknown_preservation() {
         let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
         for i in 0..src_zip.len() {
             let mut f = src_zip.by_index(i).unwrap();
-            let name = f.name().to_string();
+            let name = f.name().unwrap().into_owned();
             let mut data = Vec::new();
             f.read_to_end(&mut data).unwrap();
             let opts = if name == "mimetype" { stored } else { deflated };

@@ -555,12 +555,12 @@ impl PostingList {
                 .get(&entry.doc_id)
                 .copied()
                 .unwrap_or([1; FIELD_COUNT]);
-            for f in 0..FIELD_COUNT {
+            for (f, &len) in lens.iter().enumerate() {
                 if entry.field_tfs[f] > 0 {
                     if entry.field_tfs[f] > self.term_max_tf[f] {
                         self.term_max_tf[f] = entry.field_tfs[f];
                     }
-                    let fl = lens[f].max(1);
+                    let fl = len.max(1);
                     if fl < self.term_min_field_len[f] {
                         self.term_min_field_len[f] = fl;
                     }
@@ -999,8 +999,8 @@ impl IndexShard {
         // Update shard live docs & field length totals
         self.tombstones.remove(id);
         self.live_docs.insert(id);
-        for f in 0..FIELD_COUNT {
-            self.total_field_lengths[f] += u64::from(field_lens[f]);
+        for (total, &fl) in self.total_field_lengths.iter_mut().zip(field_lens.iter()) {
+            *total += u64::from(fl);
         }
         self.field_lengths.insert(id, field_lens);
         self.doc_metas.insert(id, meta);
@@ -1033,9 +1033,8 @@ impl IndexShard {
         }
         self.tombstones.insert(id);
         if let Some(lens) = self.field_lengths.get(&id) {
-            for f in 0..FIELD_COUNT {
-                self.total_field_lengths[f] =
-                    self.total_field_lengths[f].saturating_sub(u64::from(lens[f]));
+            for (total, &fl) in self.total_field_lengths.iter_mut().zip(lens.iter()) {
+                *total = total.saturating_sub(u64::from(fl));
             }
         }
         true

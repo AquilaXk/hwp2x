@@ -3225,7 +3225,8 @@ fn real_hancom_chart_corpus_hwpx_and_hwp_e2e_extraction_and_rendering() {
             let mut found_chart = false;
             for i in 0..archive.len() {
                 let mut f = archive.by_index(i).unwrap();
-                if f.name().to_ascii_lowercase().contains("chart") && f.name().ends_with(".xml") {
+                let name = f.name().unwrap().to_ascii_lowercase();
+                if name.contains("chart") && name.ends_with(".xml") {
                     let mut xml = String::new();
                     f.read_to_string(&mut xml).unwrap();
                     let model = parse_chart_model(&xml).unwrap_or_else(|e| {

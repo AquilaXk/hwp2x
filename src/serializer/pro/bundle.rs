@@ -469,7 +469,8 @@ pub fn verify_document_bundle(zip_bytes: &[u8]) -> Result<BundleVerificationRepo
             .by_index(i)
             .map_err(|e| Hwp2xError::InvalidFormat(format!("ZIP index {i} read failed: {e}")))?
             .name()
-            .to_owned();
+            .map_err(|e| Hwp2xError::InvalidFormat(format!("ZIP index {i} name failed: {e}")))?
+            .into_owned();
         if name != "manifest.json" && !manifest.entries.contains_key(&name) {
             errors.push(format!("Unlisted entry present in archive: '{name}'"));
         }

@@ -3329,7 +3329,7 @@ fn c2_25_serializer_patch_surgical_hwpx_hwp5_encrypted_and_matrix() {
             let mut r = za.by_index_raw(i).unwrap();
             let mut buf = Vec::new();
             r.read_to_end(&mut buf).unwrap();
-            m.insert(r.name().to_string(), (r.crc32(), buf));
+            m.insert(r.name().unwrap().into_owned(), (r.crc32(), buf));
         }
         m
     };
@@ -3517,7 +3517,7 @@ fn c2_26_serializer_pro_h2ast_streaming_zip64_record_builder_and_bundle() {
     let mut bad_zw = StreamingZipWriter::new(Vec::new());
     for i in 0..orig_za.len() {
         let mut e = orig_za.by_index(i).unwrap();
-        let name = e.name().to_owned();
+        let name = e.name().unwrap().into_owned();
         let mut data = Vec::new();
         e.read_to_end(&mut data).unwrap();
         if name == "document.json" {
@@ -3889,7 +3889,7 @@ fn c2_29_interop_all_five_formats_and_parser_compat_streaming_quirks() {
 
     let epub = export_epub(&demo, &EpubOptions::default()).unwrap();
     let mut eza = ZipArchive::new(Cursor::new(&epub)).unwrap();
-    assert_eq!(eza.by_index(0).unwrap().name(), "mimetype");
+    assert_eq!(eza.by_index(0).unwrap().name().unwrap(), "mimetype");
 
     let tex = export_latex(&demo, &LatexOptions::default());
     assert!(tex.contains("\\usepackage{kotex}"));

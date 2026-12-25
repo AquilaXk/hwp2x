@@ -86,7 +86,7 @@ fn wave3_hwp5_password_aes_cbc_and_hwpx_odf_pbkdf2_roundtrip() {
     let mut enc_entries = Vec::new();
     for i in 0..reader.len() {
         let mut entry = reader.by_index(i).unwrap();
-        let name = entry.name().to_string();
+        let name = entry.name().unwrap().into_owned();
         let mut data = Vec::new();
         std::io::Read::read_to_end(&mut entry, &mut data).unwrap();
 

@@ -21,7 +21,7 @@ export interface CreateEditorOptions {
   initialDoclang?: string;
   /** Optional width/height CSS overrides. */
   height?: string;
-  /** Optional targetOrigin for postMessage security (defaults to '*'). */
+  /** Optional targetOrigin for postMessage security (defaults to the resolved studioUrl origin). */
   targetOrigin?: string;
 }
 
@@ -65,11 +65,11 @@ export async function createEditor(
 
   const renderer = options.renderer ?? 'canvas2d';
   const baseUrl = options.studioUrl ?? './index.html';
-  const targetOrigin = options.targetOrigin ?? '*';
+  const targetOrigin = options.targetOrigin ?? new URL(baseUrl, window.location.href).origin;
   const sep = baseUrl.includes('?') ? '&' : '?';
 
   const iframe = document.createElement('iframe');
-  iframe.src = `${baseUrl}${sep}embed=1&renderer=${encodeURIComponent(renderer)}`;
+  iframe.src = `${baseUrl}${sep}embed=1&renderer=${encodeURIComponent(renderer)}&parentOrigin=${encodeURIComponent(window.location.origin)}`;
   iframe.style.width = '100%';
   iframe.style.height = options.height ?? '100%';
   iframe.style.border = '0';
@@ -89,6 +89,7 @@ export async function createEditor(
   const pending = new Map<number, (payload: Uint8Array | string) => void>();
 
   const onMessage = (ev: MessageEvent) => {
+    if (ev.origin !== targetOrigin || ev.source !== iframe.contentWindow) return;
     const msg = ev.data;
     if (msg && msg.source === 'hwp2x-studio' && typeof msg.reqId === 'number') {
       const resolver = pending.get(msg.reqId);

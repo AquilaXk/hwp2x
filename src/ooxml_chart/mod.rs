@@ -807,8 +807,8 @@ mod tests {
                 let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
                 for i in 0..archive.len() {
                     let mut f = archive.by_index(i).unwrap();
-                    if f.name().to_ascii_lowercase().contains("chart") && f.name().ends_with(".xml")
-                    {
+                    let name = f.name().unwrap().to_ascii_lowercase();
+                    if name.contains("chart") && name.ends_with(".xml") {
                         let mut xml = String::new();
                         std::io::Read::read_to_string(&mut f, &mut xml).unwrap();
                         let model = parse_chart_model(&xml)

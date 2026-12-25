@@ -255,7 +255,7 @@ pub fn patch_hwpx_in_place(
     let mut orig_name_set: BTreeSet<String> = BTreeSet::new();
     for i in 0..archive.len() {
         let entry = archive.by_index_raw(i)?;
-        let name = entry.name().to_string();
+        let name = entry.name()?.into_owned();
         orig_name_set.insert(name.clone());
         orig_names.push(name);
     }
@@ -1316,8 +1316,10 @@ pub fn check_hwpx_package(bytes: &[u8]) -> PackageCheckReport {
     report.entry_count = archive.len();
     let mut entry_names: BTreeSet<String> = BTreeSet::new();
     for i in 0..archive.len() {
-        if let Ok(raw) = archive.by_index_raw(i) {
-            entry_names.insert(raw.name().to_string());
+        if let Ok(raw) = archive.by_index_raw(i)
+            && let Ok(name) = raw.name()
+        {
+            entry_names.insert(name.into_owned());
         }
     }
 
@@ -1328,7 +1330,7 @@ pub fn check_hwpx_package(bytes: &[u8]) -> PackageCheckReport {
     } else {
         match archive.by_index(0) {
             Ok(mut first) => {
-                let name = first.name().to_string();
+                let name = first.name().map(|n| n.into_owned()).unwrap_or_default();
                 let comp = first.compression();
                 let mut content = Vec::new();
                 let _ = first.read_to_end(&mut content);
