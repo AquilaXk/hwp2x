@@ -1026,3 +1026,29 @@ fn isolated_font_environment_uses_host_bytes_and_embeds_tounicode_pdf_subset() {
         );
     }
 }
+
+#[test]
+fn svg_renderer_hoists_common_font_family_onto_root_svg() {
+    let mut doc = Document::new_blank();
+    doc.sections[0].paragraphs = vec![
+        hwp2x::model::Paragraph::from_text("첫 번째 줄 테스트"),
+        hwp2x::model::Paragraph::from_text("두 번째 줄 테스트"),
+        hwp2x::model::Paragraph::from_text("세 번째 줄 테스트"),
+    ];
+    let paint = hwp2x::layout_document_to_paint_document(&doc, hwp2x::RenderProfile::default());
+    let svgs = hwp2x::render_paint_document_to_svg(&paint);
+    assert_eq!(svgs.len(), 1);
+    let svg = &svgs[0];
+    let svg_open = svg.find("<svg ").expect("root <svg>");
+    let root_end = svg_open + svg[svg_open..].find('>').expect("root >");
+    let root_tag = &svg[svg_open..root_end];
+    assert!(
+        root_tag.contains("font-family=\""),
+        "common font-family must be hoisted onto root <svg>, got: {root_tag}"
+    );
+    let body = &svg[root_end..];
+    assert!(
+        body.matches("font-family=\"").count() < body.matches("<text ").count(),
+        "repeated <text font-family> attributes must be stripped after hoisting"
+    );
+}

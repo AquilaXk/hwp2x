@@ -1,4 +1,5 @@
 import init, { HwpDocument } from '../../pkg/hwp2x.js';
+import { installMessagePortEmbedProtocol, type ChromeState } from './embed-protocol.js';
 import {
   createHwpCtl,
   parseGpuWireHeader,
@@ -304,6 +305,43 @@ async function bootstrap(): Promise<void> {
     }
     return window.location.origin;
   })();
+
+  const applyChrome = (chrome: ChromeState): void => {
+    const toggle = (selector: string, visible: boolean | undefined) => {
+      if (typeof visible !== 'boolean') return;
+      const el = document.querySelector<HTMLElement>(selector);
+      if (el) el.style.display = visible ? '' : 'none';
+    };
+    toggle('header, .toolbar', chrome.toolbar);
+    toggle('aside, .inspector', chrome.inspector);
+    toggle('footer, .status-bar', chrome.statusBar);
+    if (typeof chrome.ruler === 'boolean') {
+      rulerEl.style.display = chrome.ruler ? '' : 'none';
+    }
+    if (typeof chrome.zoom === 'number' && chrome.zoom > 0.1 && chrome.zoom <= 5.0) {
+      zoom = chrome.zoom;
+    }
+    if (chrome.renderer === 'canvas2d' || chrome.renderer === 'svg') {
+      rendererMode = chrome.renderer;
+    }
+    renderAll();
+  };
+
+  installMessagePortEmbedProtocol(allowedParentOrigin, {
+    getDoc: () => doc,
+    getHwpCtl: () => hwpctl,
+    openBytes: (bytes, fileName, password) => {
+      const next =
+        password && password.length > 0
+          ? HwpDocument.newWithPassword(bytes, password)
+          : new HwpDocument(bytes);
+      attachDocument(next, fileName);
+    },
+    renderAll,
+    applyChrome,
+    getDebugOverlay: () => debugOverlay,
+  });
+
   window.addEventListener('message', (ev) => {
     if (ev.origin !== allowedParentOrigin) return;
     const msg = ev.data;

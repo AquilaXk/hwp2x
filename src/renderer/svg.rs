@@ -119,7 +119,78 @@ pub fn render_page_svg_with_profile(
     }
     svg.push_str(&body);
     svg.push_str("</svg>\n");
-    svg
+    hoist_common_font_family(&svg).unwrap_or(svg)
+}
+
+/// Hoists the most common `font-family="..."` attribute shared across `<text>` elements onto
+/// the root `<svg>` element so pages avoid repeating long font stacks on every text run.
+///
+/// Leaves the page untouched (`None`) if any visible `<text>` lacks a `font-family` attribute
+/// (to avoid changing inherited fonts) or fewer than 2 texts share a common list.
+pub(crate) fn hoist_common_font_family(svg: &str) -> Option<String> {
+    const TEXT_TAG: &str = "<text ";
+    const FONT_ATTR: &str = " font-family=\"";
+    const INVISIBLE_FILL: &str = " fill-opacity=\"0\"";
+    const STROKE_ATTR: &str = " stroke=";
+
+    let mut attrs: Vec<(usize, usize, usize)> = Vec::new();
+    let mut at = 0usize;
+    while let Some(found) = svg[at..].find(TEXT_TAG) {
+        let tag = at + found;
+        let tag_end = tag + svg[tag..].find('>')?;
+        let tag_slice = &svg[tag..tag_end];
+        if let Some(rel) = tag_slice.find(FONT_ATTR) {
+            let start = tag + rel;
+            let value = start + FONT_ATTR.len();
+            let end = value + svg[value..tag_end].find('"')?;
+            attrs.push((start, value, end));
+        } else if tag_slice.contains(INVISIBLE_FILL) && !tag_slice.contains(STROKE_ATTR) {
+            // Invisible search overlay text draws no ink and safely inherits root font-family.
+        } else {
+            return None;
+        }
+        at = tag_end;
+    }
+
+    let svg_open = svg.find("<svg ")?;
+    let root_end = svg_open + svg[svg_open..].find('>')?;
+    if attrs.len() < 2 || svg[svg_open..root_end].contains("font-family=") {
+        return None;
+    }
+
+    let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for &(_, value, end) in &attrs {
+        *counts.entry(&svg[value..end]).or_insert(0) += 1;
+    }
+    let mut common = "";
+    let mut best = 0usize;
+    for &(_, value, end) in &attrs {
+        let list = &svg[value..end];
+        if counts[list] > best {
+            best = counts[list];
+            common = list;
+        }
+    }
+    if best < 2 {
+        return None;
+    }
+
+    let attr_len = FONT_ATTR.len() + common.len() + 1;
+    let out_len = svg.len().saturating_sub((best - 1) * attr_len);
+    let mut out = String::with_capacity(out_len);
+    out.push_str(&svg[..root_end]);
+    out.push_str(FONT_ATTR);
+    out.push_str(common);
+    out.push('"');
+    let mut copied = root_end;
+    for &(start, value, end) in &attrs {
+        if &svg[value..end] == common {
+            out.push_str(&svg[copied..start]);
+            copied = end + 1;
+        }
+    }
+    out.push_str(&svg[copied..]);
+    Some(out)
 }
 
 fn emit_svg_op(
@@ -846,7 +917,7 @@ pub fn render_scene_tree_to_svg_with_options(
 
     svg.push_str(&body);
     svg.push_str("</svg>\n");
-    svg
+    hoist_common_font_family(&svg).unwrap_or(svg)
 }
 
 struct SvgPrescan {

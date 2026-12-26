@@ -12,8 +12,8 @@ use crate::document_core::query_optimizer::StyleFilter;
 use crate::document_core::rag::{ChunkOptions, chunk_document_to_jsonl};
 #[cfg(feature = "wasm")]
 use crate::document_core::{
-    CaretPos, DocumentCore, EditCommand, ParameterSet, QueryExpr, QueryOptions, QueryPlanner,
-    export_doclang, export_otsl_tables, parse_doclang,
+    CaretPos, DocumentCore, EditCommand, KoreanSortOrder, ParameterSet, QueryExpr, QueryOptions,
+    QueryPlanner, export_doclang, export_otsl_tables, parse_doclang,
 };
 #[cfg(feature = "wasm")]
 use crate::dx::template::{TemplateContext, TemplateEngine};
@@ -474,6 +474,300 @@ impl HwpDocument {
                 pdf::render_pdf_bytes_with_options(&trees, text_as_paths)
             },
         )
+    }
+
+    // -----------------------------------------------------------------------
+    // Interactive Editing, Layout Query & Distribution/Embed Primitives
+    // -----------------------------------------------------------------------
+
+    #[wasm_bindgen(js_name = permuteParagraphs)]
+    pub fn permute_paragraphs(
+        &mut self,
+        section_idx: u32,
+        start: u32,
+        order: Vec<u32>,
+    ) -> std::result::Result<String, JsValue> {
+        let count = self
+            .core
+            .permute_paragraphs(section_idx as usize, start as usize, &order)
+            .map_err(js_err)?;
+        Ok(format!("{{\"ok\":true,\"count\":{count}}}"))
+    }
+
+    #[wasm_bindgen(js_name = sortParagraphsKorean)]
+    pub fn sort_paragraphs_korean(
+        &mut self,
+        section_idx: u32,
+        start: u32,
+        end: u32,
+        order_kind: &str,
+        descending: bool,
+        reverse_chars: bool,
+    ) -> std::result::Result<String, JsValue> {
+        let kind = match order_kind {
+            "jamo" | "jamo_final_first" => KoreanSortOrder::JamoFinalFirst,
+            "code" | "codepoint" => KoreanSortOrder::CodePoint,
+            _ => KoreanSortOrder::SyllableStandard,
+        };
+        let perm = self
+            .core
+            .sort_paragraphs_korean(
+                section_idx as usize,
+                start as usize,
+                end as usize,
+                kind,
+                descending,
+                reverse_chars,
+            )
+            .map_err(js_err)?;
+        serde_json::to_string(&serde_json::json!({ "ok": true, "order": perm })).map_err(js_err)
+    }
+
+    #[wasm_bindgen(js_name = permuteCellParagraphs)]
+    pub fn permute_cell_paragraphs(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        cells_json: &str,
+        order: Vec<u32>,
+    ) -> std::result::Result<String, JsValue> {
+        let cells: Vec<(usize, usize)> = serde_json::from_str(cells_json).map_err(js_err)?;
+        let count = self
+            .core
+            .permute_cell_paragraphs(section_idx as usize, para_idx as usize, &cells, &order)
+            .map_err(js_err)?;
+        Ok(format!("{{\"ok\":true,\"count\":{count}}}"))
+    }
+
+    #[wasm_bindgen(js_name = insertCharOverlap)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn insert_char_overlap(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        char_offset: u32,
+        chars: &str,
+        border_shape: u8,
+        inner_size_step: i8,
+        overlap_inside_shape: bool,
+    ) -> std::result::Result<String, JsValue> {
+        let pos = self
+            .core
+            .insert_char_overlap(
+                section_idx as usize,
+                para_idx as usize,
+                char_offset as usize,
+                chars,
+                border_shape,
+                inner_size_step,
+                overlap_inside_shape,
+            )
+            .map_err(js_err)?;
+        Ok(format!("{{\"ok\":true,\"charOffset\":{pos}}}"))
+    }
+
+    #[wasm_bindgen(js_name = getColumnDefAt)]
+    pub fn get_column_def_at(
+        &self,
+        section_idx: u32,
+        para_idx: u32,
+    ) -> std::result::Result<String, JsValue> {
+        let info = self
+            .core
+            .get_column_def_at(section_idx as usize, para_idx as usize)
+            .map_err(js_err)?;
+        serde_json::to_string(&info).map_err(js_err)
+    }
+
+    #[wasm_bindgen(js_name = setColumnDefAt)]
+    pub fn set_column_def_at(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        column_count: u16,
+        column_type: u8,
+        same_width: bool,
+        spacing_hu: i32,
+    ) -> std::result::Result<String, JsValue> {
+        let def_para = self
+            .core
+            .set_column_def_at(
+                section_idx as usize,
+                para_idx as usize,
+                column_count,
+                column_type,
+                same_width,
+                spacing_hu,
+            )
+            .map_err(js_err)?;
+        Ok(format!("{{\"ok\":true,\"defPara\":{def_para}}}"))
+    }
+
+    #[wasm_bindgen(js_name = insertColumnDefBreak)]
+    pub fn insert_column_def_break(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        char_offset: u32,
+    ) -> std::result::Result<String, JsValue> {
+        let para = self
+            .core
+            .insert_column_def_break(
+                section_idx as usize,
+                para_idx as usize,
+                char_offset as usize,
+            )
+            .map_err(js_err)?;
+        Ok(format!("{{\"ok\":true,\"para\":{para},\"charOffset\":0}}"))
+    }
+
+    #[wasm_bindgen(js_name = insertDateField)]
+    pub fn insert_date_field(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        char_offset: u32,
+        command: &str,
+        text: &str,
+    ) -> std::result::Result<String, JsValue> {
+        let end_off = self
+            .core
+            .insert_date_field(
+                section_idx as usize,
+                para_idx as usize,
+                char_offset as usize,
+                command,
+                text,
+            )
+            .map_err(js_err)?;
+        Ok(format!("{{\"ok\":true,\"charOffset\":{end_off}}}"))
+    }
+
+    #[wasm_bindgen(js_name = insertFileNameField)]
+    pub fn insert_file_name_field(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        char_offset: u32,
+        editable: bool,
+        text: &str,
+    ) -> std::result::Result<String, JsValue> {
+        let end_off = self
+            .core
+            .insert_filename_field(
+                section_idx as usize,
+                para_idx as usize,
+                char_offset as usize,
+                editable,
+                text,
+            )
+            .map_err(js_err)?;
+        Ok(format!("{{\"ok\":true,\"charOffset\":{end_off}}}"))
+    }
+
+    #[wasm_bindgen(js_name = setCodeFieldTexts)]
+    pub fn set_code_field_texts(
+        &mut self,
+        pairs_json: &str,
+    ) -> std::result::Result<String, JsValue> {
+        let pairs: Vec<(usize, String)> = serde_json::from_str(pairs_json).map_err(js_err)?;
+        let changed = self.core.set_code_field_texts(&pairs).map_err(js_err)?;
+        Ok(format!("{{\"ok\":true,\"changed\":{changed}}}"))
+    }
+
+    #[wasm_bindgen(js_name = convertParagraphChars)]
+    pub fn convert_paragraph_chars(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        new_text: &str,
+    ) -> std::result::Result<String, JsValue> {
+        let changed = self
+            .core
+            .convert_paragraph_chars(section_idx as usize, para_idx as usize, new_text)
+            .map_err(js_err)?;
+        Ok(format!("{{\"ok\":true,\"changed\":{changed}}}"))
+    }
+
+    #[wasm_bindgen(js_name = setOutlineNumberingStyle)]
+    pub fn set_outline_numbering_style(
+        &mut self,
+        numbering_id: u16,
+        start: u16,
+        formats_json: &str,
+    ) -> std::result::Result<String, JsValue> {
+        let formats: Vec<String> = serde_json::from_str(formats_json).map_err(js_err)?;
+        self.core
+            .set_outline_numbering_style(numbering_id, start, formats)
+            .map_err(js_err)?;
+        Ok("{\"ok\":true}".to_string())
+    }
+
+    #[wasm_bindgen(js_name = isDistribution)]
+    pub fn is_distribution(&self) -> bool {
+        self.core.is_distribution()
+    }
+
+    #[wasm_bindgen(js_name = convertToEditable)]
+    pub fn convert_to_editable(&mut self) -> std::result::Result<bool, JsValue> {
+        self.core.convert_to_editable().map_err(js_err)
+    }
+
+    #[wasm_bindgen(js_name = getCaretRect)]
+    pub fn get_caret_rect(
+        &self,
+        section_idx: u32,
+        para_idx: u32,
+        char_offset: u32,
+    ) -> std::result::Result<String, JsValue> {
+        let rect = self.core.caret_geometry(CaretPos::new(
+            section_idx as usize,
+            para_idx as usize,
+            char_offset as usize,
+        ));
+        serde_json::to_string(&rect).map_err(js_err)
+    }
+
+    #[wasm_bindgen(js_name = readParagraphRange)]
+    pub fn read_paragraph_range(
+        &self,
+        section_idx: u32,
+        start: u32,
+        count: u32,
+    ) -> std::result::Result<String, JsValue> {
+        let total = self
+            .core
+            .document()
+            .sections
+            .get(section_idx as usize)
+            .map(|s| s.paragraphs.len())
+            .unwrap_or(0);
+        let paragraphs = self
+            .core
+            .read_paragraph_range(section_idx as usize, start as usize, count as usize)
+            .map_err(js_err)?;
+        serde_json::to_string(&serde_json::json!({
+            "paragraphs": paragraphs,
+            "total": total,
+        }))
+        .map_err(js_err)
+    }
+
+    #[wasm_bindgen(js_name = getPrintPages)]
+    pub fn get_print_pages(&self) -> std::result::Result<String, JsValue> {
+        let total = self.core.layout_pages().len();
+        let mut pages = Vec::with_capacity(total);
+        for i in 0..total {
+            if let Some(tree) = self.core.build_page_layer_tree(i) {
+                pages.push(serde_json::json!({
+                    "pageIndex": i,
+                    "widthPx": tree.width_px,
+                    "heightPx": tree.height_px,
+                    "svg": svg::render_page_svg(&tree, false),
+                }));
+            }
+        }
+        serde_json::to_string(&pages).map_err(js_err)
     }
 
     // -----------------------------------------------------------------------

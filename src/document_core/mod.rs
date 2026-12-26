@@ -6,6 +6,7 @@ pub mod editor;
 pub mod forms;
 pub mod hit_test;
 pub mod hwpctl;
+pub mod interactive_ops;
 pub mod layout_cache;
 pub mod merge;
 pub mod queries;
@@ -32,6 +33,10 @@ pub use hit_test::{
     select_word, selection_rects,
 };
 pub use hwpctl::{HwpCtl, ParameterSet, ParameterValue, SUPPORTED_HWPCTL_ACTIONS};
+pub use interactive_ops::{
+    CHAR_OVERLAP_MAX_SIZE_STEP, CHAR_OVERLAP_MIN_SIZE_STEP, ColumnDefInfo, KoreanSortOrder,
+    ParagraphSliceItem, korean_sort_key,
+};
 pub use layout_cache::{DirtyRegion, IncrementalLayoutStats, LayoutCache, LayoutCacheStats};
 pub use merge::{
     ConflictLocation, ConflictPolicy, MergeConflict, MergeResult, merge_documents,

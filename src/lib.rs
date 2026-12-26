@@ -131,11 +131,12 @@ pub fn run_cli() -> ! {
 pub use dx::prelude;
 
 pub use document_core::{
-    ConflictPolicy, DeepSanitizeOptions, DeepSanitizeReport, DocumentBuilder, DocumentCore,
-    DocumentDiff, DocumentEvent, DocumentInfo, EditCommand, InspectReport, MergeResult,
-    ParagraphStyle, PiiRedactionReport, QueryBuilder, QueryExpr, QueryOptions, QueryResult,
-    RedactionReport, SanitizeOptions, SanitizeReport, ScoredSearchHit, SearchHit, ThreatReport,
-    UndoFrameSummary,
+    CHAR_OVERLAP_MAX_SIZE_STEP, CHAR_OVERLAP_MIN_SIZE_STEP, ColumnDefInfo, ConflictPolicy,
+    DeepSanitizeOptions, DeepSanitizeReport, DocumentBuilder, DocumentCore, DocumentDiff,
+    DocumentEvent, DocumentInfo, EditCommand, InspectReport, KoreanSortOrder, MergeResult,
+    ParagraphSliceItem, ParagraphStyle, PiiRedactionReport, QueryBuilder, QueryExpr, QueryOptions,
+    QueryResult, RedactionReport, SanitizeOptions, SanitizeReport, ScoredSearchHit, SearchHit,
+    ThreatReport, UndoFrameSummary, korean_sort_key,
 };
 pub use dx::{
     DiagnosticCode, DiagnosticLocale, DiagnosticSeverity, DiagnosticSpan, DocumentStats,
