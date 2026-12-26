@@ -19,8 +19,41 @@ struct DecodedPng {
     alpha: Option<Vec<u8>>,
 }
 
-/// Decode raw PNG bytes into 8-bit RGB plus optional 8-bit alpha mask (omitted if fully opaque).
-fn decode_png_rgb_alpha(png_bytes: &[u8]) -> Option<DecodedPng> {
+/// Decode embedded raster bytes (PNG fast-path, plus pure-Rust JPEG/BMP/GIF/TIFF/ICO fallback)
+/// into 8-bit RGB plus optional 8-bit alpha mask (omitted if fully opaque).
+fn decode_png_rgb_alpha(image_bytes: &[u8]) -> Option<DecodedPng> {
+    if image_bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A])
+        && let Some(decoded) = decode_png_fast_rgb_alpha(image_bytes)
+    {
+        return Some(decoded);
+    }
+
+    let decoded = crate::paint::raster_pro::decoders::decode_image_rgba(image_bytes).ok()?;
+    let pixel_count = (decoded.width as usize).checked_mul(decoded.height as usize)?;
+    if decoded.data.len() != pixel_count.checked_mul(4)? {
+        return None;
+    }
+    let mut rgb = Vec::with_capacity(pixel_count * 3);
+    let mut alpha = Vec::with_capacity(pixel_count);
+    let mut has_transparency = false;
+    for &[r, g, b, a] in decoded.data.as_chunks::<4>().0 {
+        rgb.push(r);
+        rgb.push(g);
+        rgb.push(b);
+        alpha.push(a);
+        if a < 255 {
+            has_transparency = true;
+        }
+    }
+    Some(DecodedPng {
+        width: decoded.width,
+        height: decoded.height,
+        rgb,
+        alpha: if has_transparency { Some(alpha) } else { None },
+    })
+}
+
+fn decode_png_fast_rgb_alpha(png_bytes: &[u8]) -> Option<DecodedPng> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(png_bytes));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().ok()?;
@@ -676,21 +709,24 @@ fn build_page_content_stream(
                     x,
                     y,
                     text,
+                    font_family,
                     font_size_px,
                     bold,
+                    italic,
                     underline,
                     strikeout,
                     color,
                     width_px,
-                    ..
                 } => {
                     emit_pdf_text_run(
                         &mut s,
                         *x,
                         *y,
                         text,
+                        font_family,
                         *font_size_px,
                         *bold,
+                        *italic,
                         *underline,
                         *strikeout,
                         *color,
@@ -706,22 +742,25 @@ fn build_page_content_stream(
                     x,
                     y,
                     text,
+                    font_family,
                     font_size_px,
                     bold,
+                    italic,
                     underline,
                     strikeout,
                     color,
                     width_px,
                     angle_deg,
-                    ..
                 } => {
                     emit_pdf_text_run(
                         &mut s,
                         *x,
                         *y,
                         text,
+                        font_family,
                         *font_size_px,
                         *bold,
+                        *italic,
                         *underline,
                         *strikeout,
                         *color,
@@ -812,8 +851,10 @@ fn emit_pdf_text_run(
     x: f64,
     y: f64,
     text: &str,
+    font_family: &str,
     font_size_px: f64,
     bold: bool,
+    italic: bool,
     underline: bool,
     strikeout: bool,
     color: ColorRef,
@@ -829,12 +870,14 @@ fn emit_pdf_text_run(
     let has_rot = rot_deg.abs() > 1e-6;
 
     if text_as_paths || !text.is_ascii() {
-        let (raw_cmds, _) = font_metrics::outline_text_run_styled(
+        let (raw_cmds, _) = font_metrics::outline_text_run_with_font(
             text,
             x,
             y,
+            font_family,
             font_size_px,
             bold,
+            italic,
             ratio_pct,
             spacing_pct,
         );
@@ -3450,12 +3493,14 @@ impl<'a> PdfV2Emitter<'a> {
             || stroke.is_some();
 
         if force_outlines {
-            let (raw_cmds, _) = font_metrics::outline_text_run_styled(
+            let (raw_cmds, _) = font_metrics::outline_text_run_with_font(
                 text,
                 x,
                 y,
+                font_family,
                 font_size_px,
                 bold,
+                italic,
                 ratio_percent,
                 spacing_percent,
             );

@@ -1041,3 +1041,55 @@ fn lossless_end_to_end_pagination_validates_all_four_planes_and_metadata() {
             .is_empty()
     );
 }
+
+#[test]
+fn overflow_break_absorbs_catchup_vpos_reset_without_double_page_break() {
+    let mut doc = Document::new_blank();
+    doc.sections[0].paragraphs.clear();
+
+    // Fill page 1 with enough paragraphs that the last paragraph before the original
+    // page boundary overflows onto page 2 (mimicking slight font/line-height growth).
+    let content_h = doc.sections[0].page_def.content_height().to_px();
+    let per_para = 24.0;
+    let count_to_overflow = (content_h / per_para).ceil() as usize + 1;
+
+    for i in 0..count_to_overflow {
+        let mut p = Paragraph::from_text(format!("Original page 1 paragraph {i}"));
+        p.line_segs.push(LineSeg {
+            vpos: HwpUnit::from_px((i as f64) * 18.0),
+            line_height: HwpUnit::from_px(18.0),
+            line_spacing: HwpUnit::from_px(6.0),
+            ..LineSeg::default()
+        });
+        doc.sections[0].paragraphs.push(p);
+    }
+
+    // Next paragraph starts original page 2 with vpos=0. Because the previous paragraph
+    // ALREADY overflowed onto page 2, this catch-up vpos reset must NOT create page 3!
+    let mut p_next = Paragraph::from_text("Original page 2 first paragraph");
+    p_next.line_segs.push(LineSeg {
+        vpos: HwpUnit::from_px(0.0),
+        line_height: HwpUnit::from_px(18.0),
+        line_spacing: HwpUnit::from_px(6.0),
+        ..LineSeg::default()
+    });
+    doc.sections[0].paragraphs.push(p_next);
+
+    let pages = paginate_document(&doc);
+    assert_eq!(
+        pages.len(),
+        2,
+        "catch-up LINE_SEG vpos reset right after an overflow break must not create a 3rd spillover page"
+    );
+
+    // Explicit manual page_break must still always break even on an overflow-started page.
+    let mut p_manual = Paragraph::from_text("Explicit manual break");
+    p_manual.page_break = true;
+    doc.sections[0].paragraphs.push(p_manual);
+    let pages_manual = paginate_document(&doc);
+    assert_eq!(
+        pages_manual.len(),
+        3,
+        "explicit para.page_break must still create a new page"
+    );
+}

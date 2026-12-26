@@ -136,7 +136,7 @@ pub struct SystemFaceSlot {
 }
 
 /// Process-wide **lazy** system font catalog used by `FontEnvironment` and `font_metrics`.
-/// Each category/weight slot loads its `.ttf`/`.ttc`/`.otf` file on demand via its own `OnceLock`,
+/// Each category/weight/style slot loads its `.ttf`/`.ttc`/`.otf` file on demand via its own `OnceLock`,
 /// eliminating cold CLI startup latency from unused font families.
 pub struct SystemFontCatalog {
     cjk_serif_regular: OnceLock<Option<SystemFaceSlot>>,
@@ -145,10 +145,16 @@ pub struct SystemFontCatalog {
     cjk_sans_bold: OnceLock<Option<SystemFaceSlot>>,
     latin_serif_regular: OnceLock<Option<SystemFaceSlot>>,
     latin_serif_bold: OnceLock<Option<SystemFaceSlot>>,
+    latin_serif_italic: OnceLock<Option<SystemFaceSlot>>,
+    latin_serif_bold_italic: OnceLock<Option<SystemFaceSlot>>,
     latin_sans_regular: OnceLock<Option<SystemFaceSlot>>,
     latin_sans_bold: OnceLock<Option<SystemFaceSlot>>,
+    latin_sans_italic: OnceLock<Option<SystemFaceSlot>>,
+    latin_sans_bold_italic: OnceLock<Option<SystemFaceSlot>>,
     mono_regular: OnceLock<Option<SystemFaceSlot>>,
     mono_bold: OnceLock<Option<SystemFaceSlot>>,
+    mono_italic: OnceLock<Option<SystemFaceSlot>>,
+    mono_bold_italic: OnceLock<Option<SystemFaceSlot>>,
     unicode_fallback: OnceLock<Option<SystemFaceSlot>>,
 }
 
@@ -159,15 +165,73 @@ static SYSTEM_CATALOG: SystemFontCatalog = SystemFontCatalog {
     cjk_sans_bold: OnceLock::new(),
     latin_serif_regular: OnceLock::new(),
     latin_serif_bold: OnceLock::new(),
+    latin_serif_italic: OnceLock::new(),
+    latin_serif_bold_italic: OnceLock::new(),
     latin_sans_regular: OnceLock::new(),
     latin_sans_bold: OnceLock::new(),
+    latin_sans_italic: OnceLock::new(),
+    latin_sans_bold_italic: OnceLock::new(),
     mono_regular: OnceLock::new(),
     mono_bold: OnceLock::new(),
+    mono_italic: OnceLock::new(),
+    mono_bold_italic: OnceLock::new(),
     unicode_fallback: OnceLock::new(),
 };
 
 /// Cached `(FontCategory, bold) -> OpenTypeFontMetrics` table for zero-allocation hot lookups.
 static METRICS_CACHE: [OnceLock<OpenTypeFontMetrics>; 10] = [const { OnceLock::new() }; 10];
+
+/// Maximum single font file size accepted when loading from `HWP2X_FONT_DIR` (64 MiB DoS cap).
+const MAX_OVERRIDE_FONT_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Safely load the first valid OpenType/TrueType face matching any filename in `override_names`
+/// under `dir`, returning `None` on missing, oversized, or malformed files.
+pub(crate) fn load_face_from_dir(
+    dir: &std::path::Path,
+    override_names: &[(&str, u32)],
+) -> Option<SystemFaceSlot> {
+    for &(filename, face_index) in override_names {
+        let candidate = dir.join(filename);
+        let Ok(meta) = std::fs::metadata(&candidate) else {
+            continue;
+        };
+        if !meta.is_file() || meta.len() == 0 || meta.len() > MAX_OVERRIDE_FONT_BYTES {
+            continue;
+        }
+        if let Ok(data) = std::fs::read(&candidate)
+            && Face::parse(&data, face_index).is_ok()
+        {
+            let leaked_data: &'static [u8] = Box::leak(data.into_boxed_slice());
+            if let Ok(face) = Face::parse(leaked_data, face_index) {
+                let metrics = OpenTypeFontMetrics::from_face(&face);
+                let leaked_path: &'static str =
+                    Box::leak(candidate.to_string_lossy().into_owned().into_boxed_str());
+                return Some(SystemFaceSlot {
+                    path: leaked_path,
+                    face_index,
+                    face,
+                    metrics,
+                });
+            }
+        }
+    }
+    None
+}
+
+fn load_first_slot_with_override(
+    override_names: &[(&str, u32)],
+    candidates: &[(&'static str, u32)],
+) -> Option<SystemFaceSlot> {
+    if let Some(dir_os) = std::env::var_os("HWP2X_FONT_DIR")
+        && !dir_os.is_empty()
+    {
+        let dir = std::path::PathBuf::from(dir_os);
+        if let Some(slot) = load_face_from_dir(&dir, override_names) {
+            return Some(slot);
+        }
+    }
+    load_first_slot(candidates)
+}
 
 fn load_first_slot(candidates: &[(&'static str, u32)]) -> Option<SystemFaceSlot> {
     for &(path, face_index) in candidates {
@@ -195,16 +259,28 @@ impl SystemFontCatalog {
         SYSTEM_CATALOG
             .cjk_serif_regular
             .get_or_init(|| {
-                load_first_slot(&[
-                    ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", 2),
-                    ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", 0),
-                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
-                    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
-                    ("/System/Library/Fonts/Supplemental/AppleMyungjo.ttf", 0),
-                    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
-                    ("C:\\Windows\\Fonts\\batang.ttc", 0),
-                    ("C:\\Windows\\Fonts\\malgun.ttf", 0),
-                ])
+                load_first_slot_with_override(
+                    &[
+                        ("NotoSerifCJK-Regular.ttc", 2),
+                        ("NotoSerifCJK-Regular.ttc", 0),
+                        ("NotoSerifKR-Regular.otf", 0),
+                        ("NotoSerifKR-Regular.ttf", 0),
+                        ("HCRBatang.ttf", 0),
+                        ("Batang.ttf", 0),
+                        ("cjk_serif_regular.ttf", 0),
+                        ("cjk_serif_regular.otf", 0),
+                    ],
+                    &[
+                        ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", 2),
+                        ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", 0),
+                        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
+                        ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                        ("/System/Library/Fonts/Supplemental/AppleMyungjo.ttf", 0),
+                        ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
+                        ("C:\\Windows\\Fonts\\batang.ttc", 0),
+                        ("C:\\Windows\\Fonts\\malgun.ttf", 0),
+                    ],
+                )
             })
             .as_ref()
     }
@@ -214,16 +290,27 @@ impl SystemFontCatalog {
         SYSTEM_CATALOG
             .cjk_serif_bold
             .get_or_init(|| {
-                load_first_slot(&[
-                    ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 2),
-                    ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 0),
-                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
-                    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
-                    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 6),
-                    ("/System/Library/Fonts/Supplemental/AppleMyungjo.ttf", 0),
-                    ("C:\\Windows\\Fonts\\malgunbd.ttf", 0),
-                    ("C:\\Windows\\Fonts\\batang.ttc", 0),
-                ])
+                load_first_slot_with_override(
+                    &[
+                        ("NotoSerifCJK-Bold.ttc", 2),
+                        ("NotoSerifCJK-Bold.ttc", 0),
+                        ("NotoSerifKR-Bold.otf", 0),
+                        ("NotoSerifKR-Bold.ttf", 0),
+                        ("HCRBatang-Bold.ttf", 0),
+                        ("cjk_serif_bold.ttf", 0),
+                        ("cjk_serif_bold.otf", 0),
+                    ],
+                    &[
+                        ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 2),
+                        ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 0),
+                        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
+                        ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                        ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 6),
+                        ("/System/Library/Fonts/Supplemental/AppleMyungjo.ttf", 0),
+                        ("C:\\Windows\\Fonts\\malgunbd.ttf", 0),
+                        ("C:\\Windows\\Fonts\\batang.ttc", 0),
+                    ],
+                )
             })
             .as_ref()
     }
@@ -233,15 +320,27 @@ impl SystemFontCatalog {
         SYSTEM_CATALOG
             .cjk_sans_regular
             .get_or_init(|| {
-                load_first_slot(&[
-                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
-                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
-                    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
-                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
-                    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
-                    ("/System/Library/Fonts/Supplemental/AppleMyungjo.ttf", 0),
-                    ("C:\\Windows\\Fonts\\malgun.ttf", 0),
-                ])
+                load_first_slot_with_override(
+                    &[
+                        ("NotoSansCJK-Regular.ttc", 2),
+                        ("NotoSansCJK-Regular.ttc", 0),
+                        ("NotoSansKR-Regular.otf", 0),
+                        ("NotoSansKR-Regular.ttf", 0),
+                        ("HCRDotum.ttf", 0),
+                        ("Malgun.ttf", 0),
+                        ("cjk_sans_regular.ttf", 0),
+                        ("cjk_sans_regular.otf", 0),
+                    ],
+                    &[
+                        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
+                        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
+                        ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
+                        ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
+                        ("/System/Library/Fonts/Supplemental/AppleMyungjo.ttf", 0),
+                        ("C:\\Windows\\Fonts\\malgun.ttf", 0),
+                    ],
+                )
             })
             .as_ref()
     }
@@ -251,14 +350,26 @@ impl SystemFontCatalog {
         SYSTEM_CATALOG
             .cjk_sans_bold
             .get_or_init(|| {
-                load_first_slot(&[
-                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
-                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 0),
-                    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
-                    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 6),
-                    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
-                    ("C:\\Windows\\Fonts\\malgunbd.ttf", 0),
-                ])
+                load_first_slot_with_override(
+                    &[
+                        ("NotoSansCJK-Bold.ttc", 2),
+                        ("NotoSansCJK-Bold.ttc", 0),
+                        ("NotoSansKR-Bold.otf", 0),
+                        ("NotoSansKR-Bold.ttf", 0),
+                        ("HCRDotum-Bold.ttf", 0),
+                        ("Malgunbd.ttf", 0),
+                        ("cjk_sans_bold.ttf", 0),
+                        ("cjk_sans_bold.otf", 0),
+                    ],
+                    &[
+                        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
+                        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 0),
+                        ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                        ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 6),
+                        ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
+                        ("C:\\Windows\\Fonts\\malgunbd.ttf", 0),
+                    ],
+                )
             })
             .as_ref()
     }
@@ -268,17 +379,25 @@ impl SystemFontCatalog {
         SYSTEM_CATALOG
             .latin_serif_regular
             .get_or_init(|| {
-                load_first_slot(&[
-                    (
-                        "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
-                        0,
-                    ),
-                    ("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 0),
-                    ("/usr/share/fonts/truetype/freefont/FreeSerif.ttf", 0),
-                    ("/System/Library/Fonts/Supplemental/Times New Roman.ttf", 0),
-                    ("/System/Library/Fonts/Times.ttc", 0),
-                    ("C:\\Windows\\Fonts\\times.ttf", 0),
-                ])
+                load_first_slot_with_override(
+                    &[
+                        ("LiberationSerif-Regular.ttf", 0),
+                        ("Times New Roman.ttf", 0),
+                        ("DejaVuSerif.ttf", 0),
+                        ("latin_serif_regular.ttf", 0),
+                    ],
+                    &[
+                        (
+                            "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+                            0,
+                        ),
+                        ("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 0),
+                        ("/usr/share/fonts/truetype/freefont/FreeSerif.ttf", 0),
+                        ("/System/Library/Fonts/Supplemental/Times New Roman.ttf", 0),
+                        ("/System/Library/Fonts/Times.ttc", 0),
+                        ("C:\\Windows\\Fonts\\times.ttf", 0),
+                    ],
+                )
             })
             .as_ref()
     }
@@ -288,20 +407,96 @@ impl SystemFontCatalog {
         SYSTEM_CATALOG
             .latin_serif_bold
             .get_or_init(|| {
-                load_first_slot(&[
-                    (
-                        "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",
-                        0,
-                    ),
-                    ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 0),
-                    ("/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf", 0),
-                    (
-                        "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf",
-                        0,
-                    ),
-                    ("/System/Library/Fonts/Times.ttc", 1),
-                    ("C:\\Windows\\Fonts\\timesbd.ttf", 0),
-                ])
+                load_first_slot_with_override(
+                    &[
+                        ("LiberationSerif-Bold.ttf", 0),
+                        ("Times New Roman Bold.ttf", 0),
+                        ("DejaVuSerif-Bold.ttf", 0),
+                        ("latin_serif_bold.ttf", 0),
+                    ],
+                    &[
+                        (
+                            "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",
+                            0,
+                        ),
+                        ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 0),
+                        ("/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf", 0),
+                        (
+                            "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf",
+                            0,
+                        ),
+                        ("/System/Library/Fonts/Times.ttc", 1),
+                        ("C:\\Windows\\Fonts\\timesbd.ttf", 0),
+                    ],
+                )
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub(crate) fn latin_serif_italic(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .latin_serif_italic
+            .get_or_init(|| {
+                load_first_slot_with_override(
+                    &[
+                        ("LiberationSerif-Italic.ttf", 0),
+                        ("Times New Roman Italic.ttf", 0),
+                        ("DejaVuSerif-Italic.ttf", 0),
+                        ("latin_serif_italic.ttf", 0),
+                    ],
+                    &[
+                        (
+                            "/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf",
+                            0,
+                        ),
+                        ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf", 0),
+                        ("/usr/share/fonts/truetype/freefont/FreeSerifItalic.ttf", 0),
+                        (
+                            "/System/Library/Fonts/Supplemental/Times New Roman Italic.ttf",
+                            0,
+                        ),
+                        ("/System/Library/Fonts/Times.ttc", 2),
+                        ("C:\\Windows\\Fonts\\timesi.ttf", 0),
+                    ],
+                )
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub(crate) fn latin_serif_bold_italic(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .latin_serif_bold_italic
+            .get_or_init(|| {
+                load_first_slot_with_override(
+                    &[
+                        ("LiberationSerif-BoldItalic.ttf", 0),
+                        ("Times New Roman Bold Italic.ttf", 0),
+                        ("DejaVuSerif-BoldItalic.ttf", 0),
+                        ("latin_serif_bold_italic.ttf", 0),
+                    ],
+                    &[
+                        (
+                            "/usr/share/fonts/truetype/liberation/LiberationSerif-BoldItalic.ttf",
+                            0,
+                        ),
+                        (
+                            "/usr/share/fonts/truetype/dejavu/DejaVuSerif-BoldItalic.ttf",
+                            0,
+                        ),
+                        (
+                            "/usr/share/fonts/truetype/freefont/FreeSerifBoldItalic.ttf",
+                            0,
+                        ),
+                        (
+                            "/System/Library/Fonts/Supplemental/Times New Roman Bold Italic.ttf",
+                            0,
+                        ),
+                        ("/System/Library/Fonts/Times.ttc", 3),
+                        ("C:\\Windows\\Fonts\\timesbi.ttf", 0),
+                    ],
+                )
             })
             .as_ref()
     }
@@ -311,17 +506,25 @@ impl SystemFontCatalog {
         SYSTEM_CATALOG
             .latin_sans_regular
             .get_or_init(|| {
-                load_first_slot(&[
-                    (
-                        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-                        0,
-                    ),
-                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
-                    ("/usr/share/fonts/truetype/freefont/FreeSans.ttf", 0),
-                    ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
-                    ("/System/Library/Fonts/Helvetica.ttc", 0),
-                    ("C:\\Windows\\Fonts\\arial.ttf", 0),
-                ])
+                load_first_slot_with_override(
+                    &[
+                        ("LiberationSans-Regular.ttf", 0),
+                        ("Arial.ttf", 0),
+                        ("DejaVuSans.ttf", 0),
+                        ("latin_sans_regular.ttf", 0),
+                    ],
+                    &[
+                        (
+                            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+                            0,
+                        ),
+                        ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+                        ("/usr/share/fonts/truetype/freefont/FreeSans.ttf", 0),
+                        ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
+                        ("/System/Library/Fonts/Helvetica.ttc", 0),
+                        ("C:\\Windows\\Fonts\\arial.ttf", 0),
+                    ],
+                )
             })
             .as_ref()
     }
@@ -331,17 +534,90 @@ impl SystemFontCatalog {
         SYSTEM_CATALOG
             .latin_sans_bold
             .get_or_init(|| {
-                load_first_slot(&[
-                    (
-                        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-                        0,
-                    ),
-                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
-                    ("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf", 0),
-                    ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
-                    ("/System/Library/Fonts/Helvetica.ttc", 1),
-                    ("C:\\Windows\\Fonts\\arialbd.ttf", 0),
-                ])
+                load_first_slot_with_override(
+                    &[
+                        ("LiberationSans-Bold.ttf", 0),
+                        ("Arial Bold.ttf", 0),
+                        ("DejaVuSans-Bold.ttf", 0),
+                        ("latin_sans_bold.ttf", 0),
+                    ],
+                    &[
+                        (
+                            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+                            0,
+                        ),
+                        ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
+                        ("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf", 0),
+                        ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
+                        ("/System/Library/Fonts/Helvetica.ttc", 1),
+                        ("C:\\Windows\\Fonts\\arialbd.ttf", 0),
+                    ],
+                )
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub(crate) fn latin_sans_italic(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .latin_sans_italic
+            .get_or_init(|| {
+                load_first_slot_with_override(
+                    &[
+                        ("LiberationSans-Italic.ttf", 0),
+                        ("Arial Italic.ttf", 0),
+                        ("DejaVuSans-Oblique.ttf", 0),
+                        ("latin_sans_italic.ttf", 0),
+                    ],
+                    &[
+                        (
+                            "/usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf",
+                            0,
+                        ),
+                        ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf", 0),
+                        ("/usr/share/fonts/truetype/freefont/FreeSansOblique.ttf", 0),
+                        ("/System/Library/Fonts/Supplemental/Arial Italic.ttf", 0),
+                        ("/System/Library/Fonts/Helvetica.ttc", 2),
+                        ("C:\\Windows\\Fonts\\ariali.ttf", 0),
+                    ],
+                )
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub(crate) fn latin_sans_bold_italic(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .latin_sans_bold_italic
+            .get_or_init(|| {
+                load_first_slot_with_override(
+                    &[
+                        ("LiberationSans-BoldItalic.ttf", 0),
+                        ("Arial Bold Italic.ttf", 0),
+                        ("DejaVuSans-BoldOblique.ttf", 0),
+                        ("latin_sans_bold_italic.ttf", 0),
+                    ],
+                    &[
+                        (
+                            "/usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf",
+                            0,
+                        ),
+                        (
+                            "/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf",
+                            0,
+                        ),
+                        (
+                            "/usr/share/fonts/truetype/freefont/FreeSansBoldOblique.ttf",
+                            0,
+                        ),
+                        (
+                            "/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf",
+                            0,
+                        ),
+                        ("/System/Library/Fonts/Helvetica.ttc", 3),
+                        ("C:\\Windows\\Fonts\\arialbi.ttf", 0),
+                    ],
+                )
             })
             .as_ref()
     }
@@ -351,17 +627,26 @@ impl SystemFontCatalog {
         SYSTEM_CATALOG
             .mono_regular
             .get_or_init(|| {
-                load_first_slot(&[
-                    (
-                        "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
-                        0,
-                    ),
-                    ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
-                    ("/usr/share/fonts/truetype/freefont/FreeMono.ttf", 0),
-                    ("/System/Library/Fonts/Supplemental/Courier New.ttf", 0),
-                    ("/System/Library/Fonts/Menlo.ttc", 0),
-                    ("C:\\Windows\\Fonts\\consola.ttf", 0),
-                ])
+                load_first_slot_with_override(
+                    &[
+                        ("LiberationMono-Regular.ttf", 0),
+                        ("Courier New.ttf", 0),
+                        ("DejaVuSansMono.ttf", 0),
+                        ("D2Coding.ttf", 0),
+                        ("mono_regular.ttf", 0),
+                    ],
+                    &[
+                        (
+                            "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+                            0,
+                        ),
+                        ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
+                        ("/usr/share/fonts/truetype/freefont/FreeMono.ttf", 0),
+                        ("/System/Library/Fonts/Supplemental/Courier New.ttf", 0),
+                        ("/System/Library/Fonts/Menlo.ttc", 0),
+                        ("C:\\Windows\\Fonts\\consola.ttf", 0),
+                    ],
+                )
             })
             .as_ref()
     }
@@ -371,20 +656,100 @@ impl SystemFontCatalog {
         SYSTEM_CATALOG
             .mono_bold
             .get_or_init(|| {
-                load_first_slot(&[
-                    (
-                        "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf",
-                        0,
-                    ),
-                    (
-                        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
-                        0,
-                    ),
-                    ("/usr/share/fonts/truetype/freefont/FreeMonoBold.ttf", 0),
-                    ("/System/Library/Fonts/Supplemental/Courier New Bold.ttf", 0),
-                    ("/System/Library/Fonts/Menlo.ttc", 1),
-                    ("C:\\Windows\\Fonts\\consolab.ttf", 0),
-                ])
+                load_first_slot_with_override(
+                    &[
+                        ("LiberationMono-Bold.ttf", 0),
+                        ("Courier New Bold.ttf", 0),
+                        ("DejaVuSansMono-Bold.ttf", 0),
+                        ("D2CodingBold.ttf", 0),
+                        ("mono_bold.ttf", 0),
+                    ],
+                    &[
+                        (
+                            "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf",
+                            0,
+                        ),
+                        (
+                            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+                            0,
+                        ),
+                        ("/usr/share/fonts/truetype/freefont/FreeMonoBold.ttf", 0),
+                        ("/System/Library/Fonts/Supplemental/Courier New Bold.ttf", 0),
+                        ("/System/Library/Fonts/Menlo.ttc", 1),
+                        ("C:\\Windows\\Fonts\\consolab.ttf", 0),
+                    ],
+                )
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub(crate) fn mono_italic(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .mono_italic
+            .get_or_init(|| {
+                load_first_slot_with_override(
+                    &[
+                        ("LiberationMono-Italic.ttf", 0),
+                        ("Courier New Italic.ttf", 0),
+                        ("DejaVuSansMono-Oblique.ttf", 0),
+                        ("mono_italic.ttf", 0),
+                    ],
+                    &[
+                        (
+                            "/usr/share/fonts/truetype/liberation/LiberationMono-Italic.ttf",
+                            0,
+                        ),
+                        (
+                            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Oblique.ttf",
+                            0,
+                        ),
+                        ("/usr/share/fonts/truetype/freefont/FreeMonoOblique.ttf", 0),
+                        (
+                            "/System/Library/Fonts/Supplemental/Courier New Italic.ttf",
+                            0,
+                        ),
+                        ("/System/Library/Fonts/Menlo.ttc", 2),
+                        ("C:\\Windows\\Fonts\\consolai.ttf", 0),
+                    ],
+                )
+            })
+            .as_ref()
+    }
+
+    #[inline]
+    pub(crate) fn mono_bold_italic(&self) -> Option<&'static SystemFaceSlot> {
+        SYSTEM_CATALOG
+            .mono_bold_italic
+            .get_or_init(|| {
+                load_first_slot_with_override(
+                    &[
+                        ("LiberationMono-BoldItalic.ttf", 0),
+                        ("Courier New Bold Italic.ttf", 0),
+                        ("DejaVuSansMono-BoldOblique.ttf", 0),
+                        ("mono_bold_italic.ttf", 0),
+                    ],
+                    &[
+                        (
+                            "/usr/share/fonts/truetype/liberation/LiberationMono-BoldItalic.ttf",
+                            0,
+                        ),
+                        (
+                            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-BoldOblique.ttf",
+                            0,
+                        ),
+                        (
+                            "/usr/share/fonts/truetype/freefont/FreeMonoBoldOblique.ttf",
+                            0,
+                        ),
+                        (
+                            "/System/Library/Fonts/Supplemental/Courier New Bold Italic.ttf",
+                            0,
+                        ),
+                        ("/System/Library/Fonts/Menlo.ttc", 3),
+                        ("C:\\Windows\\Fonts\\consolaz.ttf", 0),
+                    ],
+                )
             })
             .as_ref()
     }
@@ -395,12 +760,22 @@ impl SystemFontCatalog {
         SYSTEM_CATALOG
             .unicode_fallback
             .get_or_init(|| {
-                load_first_slot(&[
-                    ("/usr/share/fonts/opentype/unifont/unifont.otf", 0),
-                    ("/usr/share/fonts/opentype/unifont/unifont_csur.otf", 0),
-                    ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
-                    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
-                ])
+                load_first_slot_with_override(
+                    &[
+                        ("unifont.otf", 0),
+                        ("unifont.ttf", 0),
+                        ("Arial Unicode.ttf", 0),
+                        ("unicode_fallback.ttf", 0),
+                    ],
+                    &[
+                        ("/usr/share/fonts/opentype/unifont/unifont.otf", 0),
+                        ("/usr/share/fonts/opentype/unifont/unifont_csur.otf", 0),
+                        ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
+                        ("/System/Library/Fonts/Apple Symbols.ttf", 0),
+                        ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
+                        ("C:\\Windows\\Fonts\\seguisym.ttf", 0),
+                    ],
+                )
             })
             .as_ref()
     }
@@ -414,10 +789,16 @@ impl SystemFontCatalog {
             self.cjk_sans_bold.get().is_some(),
             self.latin_serif_regular.get().is_some(),
             self.latin_serif_bold.get().is_some(),
+            self.latin_serif_italic.get().is_some(),
+            self.latin_serif_bold_italic.get().is_some(),
             self.latin_sans_regular.get().is_some(),
             self.latin_sans_bold.get().is_some(),
+            self.latin_sans_italic.get().is_some(),
+            self.latin_sans_bold_italic.get().is_some(),
             self.mono_regular.get().is_some(),
             self.mono_bold.get().is_some(),
+            self.mono_italic.get().is_some(),
+            self.mono_bold_italic.get().is_some(),
             self.unicode_fallback.get().is_some(),
         ]
         .into_iter()
@@ -1023,6 +1404,39 @@ pub fn select_system_slot(category: FontCategory, bold: bool) -> Option<&'static
     }
 }
 
+/// Select the best installed system font slot for `(category, bold, italic)`, returning
+/// `(slot, needs_synthetic_italic)`. When `italic` is true and a native italic face is
+/// available for the category, `needs_synthetic_italic` is `false`; otherwise callers
+/// should apply a deterministic horizontal shear around the baseline.
+pub(crate) fn select_system_slot_styled(
+    category: FontCategory,
+    bold: bool,
+    italic: bool,
+) -> (Option<&'static SystemFaceSlot>, bool) {
+    if !italic {
+        return (select_system_slot(category, bold), false);
+    }
+    let cat = system_catalog();
+    let native_italic = match (category, bold) {
+        (FontCategory::LatinSerif, false) => cat.latin_serif_italic(),
+        (FontCategory::LatinSerif, true) => cat
+            .latin_serif_bold_italic()
+            .or_else(|| cat.latin_serif_italic()),
+        (FontCategory::LatinSans, false) => cat.latin_sans_italic(),
+        (FontCategory::LatinSans, true) => cat
+            .latin_sans_bold_italic()
+            .or_else(|| cat.latin_sans_italic()),
+        (FontCategory::Monospace, false) => cat.mono_italic(),
+        (FontCategory::Monospace, true) => cat.mono_bold_italic().or_else(|| cat.mono_italic()),
+        (FontCategory::CjkSerif | FontCategory::CjkSans, _) => None,
+    };
+    if let Some(slot) = native_italic {
+        (Some(slot), false)
+    } else {
+        (select_system_slot(category, bold), true)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1105,5 +1519,53 @@ mod tests {
         let r = env.resolve("MyBrandFont", false);
         assert_eq!(r.canonical_alias, "D2Coding");
         assert_eq!(r.category, FontCategory::Monospace);
+    }
+
+    #[test]
+    fn font_dir_override_and_styled_italic_slot_selection() {
+        let tmp = std::env::temp_dir().join(format!("hwp2x_font_dir_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).expect("create temp font dir");
+
+        // Corrupt and empty files must fail closed (`None`) without panicking.
+        std::fs::write(tmp.join("empty.ttf"), b"").expect("write empty");
+        std::fs::write(tmp.join("corrupt.ttf"), b"not-a-valid-ttf").expect("write corrupt");
+        assert!(
+            load_face_from_dir(
+                &tmp,
+                &[("empty.ttf", 0), ("corrupt.ttf", 0), ("missing.ttf", 0)]
+            )
+            .is_none()
+        );
+
+        // Copying a real installed system font into the override dir must load cleanly.
+        if let Some(sys_latin) = system_catalog().latin_sans_regular() {
+            let bytes = std::fs::read(sys_latin.path).expect("read system font");
+            std::fs::write(tmp.join("latin_sans_regular.ttf"), bytes).expect("copy font");
+            let loaded =
+                load_face_from_dir(&tmp, &[("latin_sans_regular.ttf", sys_latin.face_index)]);
+            assert!(loaded.is_some(), "valid override font file must load");
+            if let Some(slot) = loaded {
+                assert!(slot.path.contains("latin_sans_regular.ttf"));
+                assert!(slot.metrics.units_per_em >= 500);
+            }
+        }
+        let _ = std::fs::remove_dir_all(&tmp);
+
+        // Verify styled italic lookup distinguishes native italic face when installed.
+        let (reg_slot, reg_synth) =
+            select_system_slot_styled(FontCategory::LatinSerif, false, false);
+        let (ita_slot, ita_synth) =
+            select_system_slot_styled(FontCategory::LatinSerif, false, true);
+        assert!(!reg_synth);
+        if let (Some(reg), Some(ita)) = (reg_slot, ita_slot)
+            && !ita_synth
+        {
+            assert_ne!(
+                (reg.path, reg.face_index),
+                (ita.path, ita.face_index),
+                "native italic face must differ from regular face"
+            );
+        }
     }
 }

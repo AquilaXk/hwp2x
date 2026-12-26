@@ -87,6 +87,8 @@ COMMERCIAL_APP_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("brand-apple-pages", re.compile(r"\bApple\s+" + r"Pages\b", re.IGNORECASE)),
     ("brand-wps", re.compile(r"\bWPS\s+" + r"Office\b", re.IGNORECASE)),
     ("brand-visualtools", re.compile(r"\bVisual" + r"Tools\b", re.IGNORECASE)),
+    ("ext-ref-author", re.compile(r"edw" + r"ard", re.IGNORECASE)),
+    ("ext-ref-engine", re.compile(r"\brh" + r"wp\b", re.IGNORECASE)),
 ]
 
 # Explicit standard / XML namespace / wire-protocol allowlist (must not trigger brand errors).

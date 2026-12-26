@@ -979,7 +979,26 @@ pub fn layout_paragraph_with_zones(
             .iter()
             .map(|c| c.base_font_size_px.max(c.font_size_px))
             .fold(doc_info.char_shape(0).base_size.to_px().max(10.0), f64::max);
-        let line_h = compute_line_height(max_fs, &ps);
+        let computed_line_h = compute_line_height(max_fs, &ps);
+        let line_h = if let Some(seg) = para.line_segs.get(line_idx) {
+            let seg_step = if let Some(next_seg) = para.line_segs.get(line_idx + 1)
+                && next_seg.vpos.raw() > seg.vpos.raw()
+            {
+                (next_seg.vpos - seg.vpos).to_px()
+            } else if seg.line_height.raw() > 0 {
+                seg.line_height.to_px() + seg.line_spacing.to_px().max(0.0)
+            } else {
+                0.0
+            };
+            let min_allowed = if line.is_empty() { 1.0 } else { max_fs * 0.75 };
+            if seg_step.is_finite() && seg_step >= min_allowed && seg_step <= max_fs * 6.0 {
+                seg_step
+            } else {
+                computed_line_h
+            }
+        } else {
+            computed_line_h
+        };
 
         let (slot_dx, line_avail_w) = line_slot_for(line_idx, y);
         let line_indent = if line_idx == 0 { indent } else { 0.0 };
@@ -1024,7 +1043,17 @@ pub fn layout_paragraph_with_zones(
             .fold(0.0f64, f64::max);
         let default_baseline =
             baseline_offset_for_font(doc_info, doc_info.char_shape(0).font_ids[0], max_fs, false);
-        let baseline_y = y + if line_ascender_px > 0.0 {
+        let seg_baseline = para.line_segs.get(line_idx).and_then(|seg| {
+            let bd = seg.baseline_distance.to_px();
+            (seg.baseline_distance.raw() > 0
+                && bd.is_finite()
+                && bd >= max_fs * 0.5
+                && bd <= line_h)
+                .then_some(bd)
+        });
+        let baseline_y = y + if let Some(bd) = seg_baseline {
+            bd
+        } else if line_ascender_px > 0.0 {
             line_ascender_px
         } else {
             default_baseline
@@ -1162,6 +1191,8 @@ pub fn layout_paragraph_with_zones(
         && new_zones.is_empty();
     let height_px = if has_only_non_flow {
         0.0
+    } else if !para.line_segs.is_empty() {
+        (y - origin_y).max(1.0)
     } else {
         (y - origin_y).max(14.0)
     };
@@ -1736,6 +1767,93 @@ fn split_kinsoku_clusters(text: &str) -> Vec<&str> {
     clusters
 }
 
+fn measure_char_styled_px(
+    ch: char,
+    font_size_px: f64,
+    cs: &CharShape,
+    category: crate::renderer::font_env::FontCategory,
+) -> f64 {
+    let ratio = f64::from(cs.ratio_percent.max(10)) / 100.0;
+    let spacing = f64::from(cs.spacing_percent) / 100.0;
+    let adv = font_metrics::measure_glyph_advance_styled_px(
+        ch,
+        category,
+        font_size_px,
+        cs.bold,
+        cs.italic,
+    );
+    (adv * ratio) * (1.0 + spacing).max(0.4)
+}
+
+fn measure_text_styled_px(
+    text: &str,
+    font_size_px: f64,
+    cs: &CharShape,
+    category: crate::renderer::font_env::FontCategory,
+) -> f64 {
+    let ratio = f64::from(cs.ratio_percent.max(10)) / 100.0;
+    let spacing_mult = (1.0 + f64::from(cs.spacing_percent) / 100.0).max(0.4);
+    let mut total = 0.0;
+    let mut prev: Option<char> = None;
+    let mut in_hangul_syllable = false;
+
+    for ch in text.chars() {
+        if font_metrics::is_old_hangul_choseong(ch) {
+            if !prev.is_some_and(font_metrics::is_old_hangul_choseong) {
+                let adv = font_metrics::measure_glyph_advance_styled_px(
+                    ch,
+                    category,
+                    font_size_px,
+                    cs.bold,
+                    cs.italic,
+                )
+                .max(font_size_px * 0.85);
+                total += adv * ratio * spacing_mult;
+            }
+            in_hangul_syllable = true;
+        } else if font_metrics::is_old_hangul_combining_jamo(ch) {
+            if !in_hangul_syllable {
+                let adv = font_metrics::measure_glyph_advance_styled_px(
+                    ch,
+                    category,
+                    font_size_px,
+                    cs.bold,
+                    cs.italic,
+                )
+                .max(font_size_px * 0.85);
+                total += adv * ratio * spacing_mult;
+                in_hangul_syllable = true;
+            }
+        } else {
+            in_hangul_syllable = false;
+            if let Some(p) = prev {
+                total += font_metrics::measure_kerning_for_category_px(
+                    p,
+                    ch,
+                    category,
+                    font_size_px,
+                    cs.bold,
+                ) * ratio;
+            }
+            let adv = font_metrics::measure_glyph_advance_styled_px(
+                ch,
+                category,
+                font_size_px,
+                cs.bold,
+                cs.italic,
+            );
+            let eff = if font_metrics::is_pua_char(ch) {
+                adv.max(font_size_px * 0.85)
+            } else {
+                adv
+            };
+            total += eff * ratio * spacing_mult;
+        }
+        prev = Some(ch);
+    }
+    total
+}
+
 #[allow(clippy::too_many_arguments)]
 fn append_wrapped_text<F>(
     text: &str,
@@ -1750,6 +1868,7 @@ fn append_wrapped_text<F>(
 ) where
     F: Fn(usize) -> f64,
 {
+    let (_, font_category, _) = crate::renderer::font_env::classify_hancom_alias(font_css);
     let mut cur_str = String::new();
     let mut cur_w = 0.0;
     let style_bits = TextStyleBits::from_char_shape(cs);
@@ -1796,7 +1915,7 @@ fn append_wrapped_text<F>(
         }
 
         let avail_w = avail_w_for_line(lines.len().saturating_sub(1)).max(24.0);
-        let cluster_w = measure_text_px(cluster, font_size_px, cs);
+        let cluster_w = measure_text_styled_px(cluster, font_size_px, cs, font_category);
         let line_has_content =
             !cur_str.is_empty() || lines.last().is_some_and(|line| !line.is_empty());
 
@@ -1829,7 +1948,7 @@ fn append_wrapped_text<F>(
         } else {
             // Oversized cluster (e.g., long URL/word wider than avail_w): character-level fallback
             for ch in cluster.chars() {
-                let cw = measure_char_px(ch, font_size_px, cs);
+                let cw = measure_char_styled_px(ch, font_size_px, cs, font_category);
                 let cur_avail = avail_w_for_line(lines.len().saturating_sub(1)).max(24.0);
                 if *cur_line_w + cur_w + cw > cur_avail
                     && (!cur_str.is_empty() || lines.last().is_some_and(|line| !line.is_empty()))
@@ -2018,8 +2137,8 @@ pub fn layout_table_rows_with_profile(
 
 #[inline]
 fn resolve_cell_pad(margin_hu: crate::units::HwpUnit, default_px: f64) -> f64 {
-    if margin_hu.raw() > 0 {
-        margin_hu.to_px().clamp(0.5, 48.0)
+    if margin_hu.raw() >= 0 {
+        margin_hu.to_px().clamp(0.0, 48.0)
     } else {
         default_px
     }
@@ -2127,7 +2246,13 @@ fn layout_table_rows_inner(
 
             let mut cy = 0.0;
             let mut cell_ops = Vec::new();
-            if !is_straddle_continuation {
+            let is_empty_explicit_height_cell = cell.height.raw() > 0
+                && cell.paragraphs.iter().all(|p| {
+                    p.plain_text().is_empty()
+                        && p.tables().next().is_none()
+                        && p.runs.iter().all(|r| r.control.is_none())
+                });
+            if !is_straddle_continuation && !is_empty_explicit_height_cell {
                 for p in &cell.paragraphs {
                     let has_nested_tbl = p.tables().next().is_some();
                     let has_non_tbl = !p.plain_text().is_empty()
@@ -2182,9 +2307,16 @@ fn layout_table_rows_inner(
             }
             let content_h = cy;
             let min_h = if is_straddle_continuation {
-                22.0 * (eff_r_span as f64)
+                let per_row = if cell.height.raw() > 0 {
+                    (cell.height.to_px() / (owner.orig_row_span.max(1) as f64)).max(1.0)
+                } else {
+                    14.0
+                };
+                per_row * (eff_r_span as f64)
+            } else if cell.height.raw() > 0 {
+                cell.height.to_px().max(1.0)
             } else {
-                cell.height.to_px().max(22.0)
+                14.0
             };
             let req_h = (content_h + pad_t + pad_b).max(min_h);
 
@@ -2204,7 +2336,7 @@ fn layout_table_rows_inner(
     }
 
     // Pass 1: single-row cells determine baseline row heights
-    let mut row_heights = vec![22.0f64; num_slice_rows];
+    let mut row_heights = vec![1.0f64; num_slice_rows];
     for pc in &placed {
         if pc.row_span == 1 {
             row_heights[pc.start_row] = row_heights[pc.start_row].max(pc.req_h);
@@ -2285,7 +2417,7 @@ fn layout_table_rows_inner(
         }
     }
 
-    let total_h = (row_y[num_slice_rows] - origin_y).max(20.0);
+    let total_h = (row_y[num_slice_rows] - origin_y).max(1.0);
     LaidOutBlock {
         height_px: total_h,
         ops,
@@ -2394,7 +2526,7 @@ pub fn layout_split_table_row_fragments(
         };
         is_first = false;
 
-        let mut frag_h = 22.0f64;
+        let mut frag_h = 1.0f64;
         let mut slice_ranges: Vec<(usize, usize)> = Vec::with_capacity(prepared.len());
 
         for pc in &mut prepared {
@@ -3620,5 +3752,64 @@ mod tests {
             demo_rep.issues
         );
         assert!(!demo_pdoc.text_sources.is_empty());
+    }
+
+    #[test]
+    fn table_cell_zero_margin_and_compact_row_height_preserved() {
+        use crate::model::{Document, TableCell, TableRow};
+        use crate::units::{HwpUnit, Margins};
+
+        let doc = Document::new_blank();
+        let mut cell = TableCell::simple(0, 0, HwpUnit::from_px(200.0), "");
+        cell.height = HwpUnit::from_px(5.0);
+        cell.margin = Margins::uniform(HwpUnit::new(0));
+        cell.paragraphs = vec![Paragraph::from_text("")];
+
+        let mut tbl = Table::new_grid(1, 0, 1, HwpUnit::from_px(200.0));
+        tbl.row_count = 1;
+        tbl.rows.push(TableRow { cells: vec![cell] });
+
+        let blk = layout_table_rows(&tbl, &[0], &doc.doc_info, 0.0, 0.0, 400.0);
+        assert!(
+            (blk.height_px - 5.0).abs() < 0.5,
+            "5px decorative bar row must not be bloated to 22px, got {:.2}px",
+            blk.height_px
+        );
+
+        // Verify explicit 0 left/top margin is not overwritten with default 3.5/2.0px padding.
+        assert_eq!(resolve_cell_pad(HwpUnit::new(0), 3.5), 0.0);
+        assert_eq!(resolve_cell_pad(HwpUnit::new(-1), 3.5), 3.5);
+    }
+
+    #[test]
+    fn line_seg_governs_line_height_and_baseline() {
+        use crate::model::Document;
+        use crate::units::HwpUnit;
+
+        let doc = Document::new_blank();
+        let mut para = Paragraph::from_text("LineSeg fidelity");
+        para.line_segs.push(crate::model::LineSeg {
+            vpos: HwpUnit::from_px(0.0),
+            line_height: HwpUnit::from_px(14.0),
+            text_height: HwpUnit::from_px(13.0),
+            baseline_distance: HwpUnit::from_px(11.0),
+            line_spacing: HwpUnit::from_px(4.0),
+            ..crate::model::LineSeg::default()
+        });
+
+        let blk = layout_paragraph_text(&para, &doc.doc_info, 0.0, 0.0, 400.0);
+        assert!(
+            (blk.height_px - 18.0).abs() < 0.5,
+            "LineSeg line_height (14px) + line_spacing (4px) must yield 18px, got {:.2}px",
+            blk.height_px
+        );
+        let text_y = blk.ops.iter().find_map(|(_, op)| match op {
+            PaintOp::TextRun { y, .. } => Some(*y),
+            _ => None,
+        });
+        assert!(
+            text_y.is_some_and(|y| (y - 11.0).abs() < 0.5),
+            "LineSeg baseline_distance (11px) must govern TextRun y, got {text_y:?}"
+        );
     }
 }

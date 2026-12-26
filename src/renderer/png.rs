@@ -709,21 +709,24 @@ fn rasterize_op(
             x,
             y,
             text,
+            font_family,
             font_size_px,
             bold,
+            italic,
             underline,
             strikeout,
             color,
             width_px,
-            ..
         } => {
             rasterize_text_run(
                 pixmap,
                 *x,
                 *y,
                 text,
+                font_family,
                 *font_size_px,
                 *bold,
+                *italic,
                 *underline,
                 *strikeout,
                 *color,
@@ -739,14 +742,15 @@ fn rasterize_op(
             x,
             y,
             text,
+            font_family,
             font_size_px,
             bold,
+            italic,
             underline,
             strikeout,
             color,
             width_px,
             angle_deg,
-            ..
         } => {
             let rot_tf = transform
                 .pre_translate(*x as f32, *y as f32)
@@ -757,8 +761,10 @@ fn rasterize_op(
                 *x,
                 *y,
                 text,
+                font_family,
                 *font_size_px,
                 *bold,
+                *italic,
                 *underline,
                 *strikeout,
                 *color,
@@ -780,7 +786,7 @@ fn rasterize_op(
         } => {
             use base64::Engine;
             if let Ok(raw) = base64::engine::general_purpose::STANDARD.decode(data_base64)
-                && let Ok(img) = Pixmap::decode_png(&raw)
+                && let Some(img) = decode_pixmap_any(&raw)
             {
                 let sx = (*width as f32) / (img.width().max(1) as f32);
                 let sy = (*height as f32) / (img.height().max(1) as f32);
@@ -804,14 +810,49 @@ fn rasterize_op(
     }
 }
 
+/// Decode embedded raster bytes (PNG fast-path, plus pure-Rust JPEG/BMP/GIF/TIFF/ICO fallback)
+/// into a premultiplied RGBA8 `tiny_skia::Pixmap`.
+fn decode_pixmap_any(bytes: &[u8]) -> Option<Pixmap> {
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A])
+        && let Ok(pm) = Pixmap::decode_png(bytes)
+    {
+        return Some(pm);
+    }
+    let decoded = crate::paint::raster_pro::decoders::decode_image_rgba(bytes).ok()?;
+    let size = tiny_skia::IntSize::from_wh(decoded.width, decoded.height)?;
+    let expected_len = (decoded.width as usize)
+        .checked_mul(decoded.height as usize)?
+        .checked_mul(4)?;
+    if decoded.data.len() != expected_len {
+        return None;
+    }
+    let mut premul = decoded.data;
+    for px in premul.as_chunks_mut::<4>().0 {
+        let a = px[3];
+        if a == 0 {
+            px[0] = 0;
+            px[1] = 0;
+            px[2] = 0;
+        } else if a < 255 {
+            let af = u16::from(a);
+            px[0] = ((u16::from(px[0]) * af + 127) / 255) as u8;
+            px[1] = ((u16::from(px[1]) * af + 127) / 255) as u8;
+            px[2] = ((u16::from(px[2]) * af + 127) / 255) as u8;
+        }
+    }
+    Pixmap::from_vec(premul, size)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn rasterize_text_run(
     pixmap: &mut Pixmap,
     x: f64,
     y: f64,
     text: &str,
+    font_family: &str,
     font_size_px: f64,
     bold: bool,
+    italic: bool,
     underline: bool,
     strikeout: bool,
     color: ColorRef,
@@ -822,12 +863,14 @@ fn rasterize_text_run(
     ratio_pct: u16,
     spacing_pct: i16,
 ) {
-    let (cmds, _) = font_metrics::outline_text_run_styled(
+    let (cmds, _) = font_metrics::outline_text_run_with_font(
         text,
         x,
         y,
+        font_family,
         font_size_px,
         bold,
+        italic,
         ratio_pct,
         spacing_pct,
     );
@@ -1851,7 +1894,7 @@ impl<'a> PngV2Context<'a> {
                 let Some(img_res) = self.arena.get_image(*resource_id) else {
                     return;
                 };
-                let Ok(mut img_pm) = Pixmap::decode_png(&img_res.data) else {
+                let Some(mut img_pm) = decode_pixmap_any(&img_res.data) else {
                     return;
                 };
                 apply_image_effect_pixmap(&mut img_pm, *effect);
@@ -1872,7 +1915,7 @@ impl<'a> PngV2Context<'a> {
                 else {
                     return;
                 };
-                let Ok(img_pm) = Pixmap::decode_png(&raw) else {
+                let Some(img_pm) = decode_pixmap_any(&raw) else {
                     return;
                 };
                 let combined_op = (self.active_opacity * opacity.clamp(0.0, 1.0)).clamp(0.0, 1.0);
@@ -1882,6 +1925,7 @@ impl<'a> PngV2Context<'a> {
                 x,
                 y,
                 text,
+                font_family,
                 font_size_px,
                 bold,
                 italic,
@@ -1901,6 +1945,7 @@ impl<'a> PngV2Context<'a> {
                     *x,
                     *y,
                     text,
+                    font_family,
                     *font_size_px,
                     *bold,
                     *italic,
@@ -2323,7 +2368,7 @@ impl<'a> PngV2Context<'a> {
         let Some(img_res) = self.arena.get_image(resource_id) else {
             return;
         };
-        let Ok(img_pm) = Pixmap::decode_png(&img_res.data) else {
+        let Some(img_pm) = decode_pixmap_any(&img_res.data) else {
             return;
         };
         let nat_w = f64::from(img_pm.width().max(1));
@@ -2543,6 +2588,7 @@ impl<'a> PngV2Context<'a> {
         x: f64,
         y: f64,
         text: &str,
+        font_family: &str,
         font_size_px: f64,
         bold: bool,
         italic: bool,
@@ -2585,25 +2631,20 @@ impl<'a> PngV2Context<'a> {
             );
         }
 
-        // Build glyph outline VectorPath (with synthetic italic shear around baseline when italic)
-        let (raw_cmds, _) = font_metrics::outline_text_run_styled(
+        // Build glyph outline VectorPath using font-category + italic-aware resolution
+        // (native italic face when installed, else deterministic 12° baseline shear).
+        let (raw_cmds, _) = font_metrics::outline_text_run_with_font(
             text,
             x,
             y,
+            font_family,
             font_size_px,
             bold,
+            italic,
             ratio_percent,
             spacing_percent,
         );
-        let base_glyphs = VectorPath::from_path_cmds(&raw_cmds);
-        let glyph_path = if italic && !base_glyphs.is_empty() {
-            let shear = Transform2D::translate(x, y)
-                .compose(&Transform2D::skew(-0.21, 0.0))
-                .compose(&Transform2D::translate(-x, -y));
-            base_glyphs.transform(&shear)
-        } else {
-            base_glyphs
-        };
+        let glyph_path = VectorPath::from_path_cmds(&raw_cmds);
 
         if !glyph_path.is_empty() {
             // 2. Shadow (`Drop` / `Continuous`)
@@ -2755,11 +2796,13 @@ impl<'a> PngV2Context<'a> {
         if let Some(ruby) = &decorations.ruby
             && !ruby.sub_text.is_empty()
         {
-            let (rcmds, _) = font_metrics::outline_text_run_styled(
+            let (rcmds, _) = font_metrics::outline_text_run_with_font(
                 &ruby.sub_text,
                 ruby.sub_x,
                 ruby.sub_y,
+                font_family,
                 ruby.sub_font_size_px.max(4.0),
+                false,
                 false,
                 100,
                 0,
@@ -3994,5 +4037,100 @@ mod tests {
         assert_eq!(v2_pm.pixel(11, 40).unwrap().red(), 255);
         assert_eq!(v2_pm.pixel(12, 40).unwrap().red(), 0);
         assert_eq!(v2_pm.pixel(13, 40).unwrap().red(), 255);
+    }
+
+    #[test]
+    fn embedded_bmp_and_jpeg_images_render_into_png_and_pdf_and_a4_matches_96dpi() {
+        use base64::Engine as _;
+
+        // 1. Minimal valid 2x2 24-bit uncompressed BMP (solid crimson #DC143C)
+        let mut bmp: Vec<u8> = Vec::new();
+        let file_size: u32 = 14 + 40 + 16; // 2 rows * 8 bytes (6 bytes + 2 pad)
+        bmp.extend_from_slice(b"BM");
+        bmp.extend_from_slice(&file_size.to_le_bytes());
+        bmp.extend_from_slice(&0u32.to_le_bytes());
+        bmp.extend_from_slice(&54u32.to_le_bytes());
+        bmp.extend_from_slice(&40u32.to_le_bytes()); // BITMAPINFOHEADER
+        bmp.extend_from_slice(&2i32.to_le_bytes()); // width
+        bmp.extend_from_slice(&2i32.to_le_bytes()); // height
+        bmp.extend_from_slice(&1u16.to_le_bytes()); // planes
+        bmp.extend_from_slice(&24u16.to_le_bytes()); // bpp
+        bmp.extend_from_slice(&0u32.to_le_bytes()); // BI_RGB
+        bmp.extend_from_slice(&16u32.to_le_bytes()); // image size
+        bmp.extend_from_slice(&2835i32.to_le_bytes());
+        bmp.extend_from_slice(&2835i32.to_le_bytes());
+        bmp.extend_from_slice(&0u32.to_le_bytes());
+        bmp.extend_from_slice(&0u32.to_le_bytes());
+        for _row in 0..2 {
+            // BGR order: B=0x3C, G=0x14, R=0xDC
+            bmp.extend_from_slice(&[0x3C, 0x14, 0xDC, 0x3C, 0x14, 0xDC, 0x00, 0x00]);
+        }
+
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bmp);
+        let tree = PageLayerTree {
+            schema_version: 1,
+            revision: 1,
+            page_index: 0,
+            width_px: 64.0,
+            height_px: 64.0,
+            layers: vec![PaintLayer {
+                plane: ReplayPlane::Body,
+                ops: vec![PaintOp::DrawImage {
+                    x: 8.0,
+                    y: 8.0,
+                    width: 32.0,
+                    height: 32.0,
+                    mime: "image/bmp".to_string(),
+                    data_base64: b64,
+                }],
+            }],
+            debug_ops: Vec::new(),
+            text_ir_v2: Vec::new(),
+        };
+
+        let png_bytes = render_page_png(&tree, 96.0).expect("render BMP DrawImage to PNG");
+        let pm = Pixmap::decode_png(&png_bytes).expect("decode rendered PNG");
+        let px = pm.pixel(24, 24).expect("center pixel");
+        assert_eq!(px.red(), 0xDC);
+        assert_eq!(px.green(), 0x14);
+        assert_eq!(px.blue(), 0x3C);
+
+        let pdf_bytes = crate::renderer::pdf::render_pdf_bytes_with_options(&[tree], true);
+        let pdf_str = String::from_utf8_lossy(&pdf_bytes);
+        assert!(
+            pdf_str.contains("/Subtype /Image"),
+            "BMP DrawImage must emit a PDF Image XObject"
+        );
+
+        // 2. Real tracked JPEG fixture (`external/hwpxlib_simple_picture.hwpx`) must paint non-zero ink
+        let jpg_fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("fixtures/samples/external/hwpxlib_simple_picture.hwpx");
+        if jpg_fixture.is_file() {
+            let doc = crate::parse_file(&jpg_fixture).expect("parse hwpxlib_simple_picture.hwpx");
+            let pages = crate::renderer::pagination::paginate_document(&doc);
+            assert_eq!(pages.len(), 1);
+            let trees: Vec<PageLayerTree> = pages
+                .iter()
+                .map(|p| crate::paint::build_page_layer_tree(p, 1))
+                .collect();
+            let png0 = render_page_png(&trees[0], 96.0).expect("render JPEG fixture");
+            let pm = Pixmap::decode_png(&png0).expect("decode JPEG fixture PNG");
+            // ISO A4 @ 96 DPI ceiling matches Poppler pdftoppm (`794x1123`)
+            assert_eq!((pm.width(), pm.height()), (794, 1123));
+            let non_white = pm
+                .pixels()
+                .iter()
+                .filter(|p| p.red() < 245 || p.green() < 245 || p.blue() < 245)
+                .count();
+            assert!(
+                non_white > 1000,
+                "embedded JPEG fixture must render >1000 visible ink pixels, got {non_white}"
+            );
+            let pdf = crate::renderer::pdf::render_pdf_bytes_with_options(&trees, true);
+            assert!(
+                String::from_utf8_lossy(&pdf).contains("/Subtype /Image"),
+                "embedded JPEG fixture must emit a PDF Image XObject"
+            );
+        }
     }
 }

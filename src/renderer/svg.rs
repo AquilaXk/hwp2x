@@ -536,12 +536,14 @@ fn emit_svg_text_run(
             write_f2(out, y);
             out.push_str(")\">\n");
         }
-        let (cmds, _) = font_metrics::outline_text_run_styled(
+        let (cmds, _) = font_metrics::outline_text_run_with_font(
             text,
             x,
             y,
+            font_family,
             font_size_px,
             bold,
+            italic,
             ratio_pct,
             spacing_pct,
         );
@@ -2880,12 +2882,14 @@ fn emit_v2_text_glyphs(
     indent: usize,
 ) {
     if text_as_paths {
-        let (cmds, _) = font_metrics::outline_text_run_styled(
+        let (cmds, _) = font_metrics::outline_text_run_with_font(
             text,
             x,
             y,
+            font_family,
             font_size_px,
             bold,
+            italic,
             ratio_percent,
             spacing_percent,
         );

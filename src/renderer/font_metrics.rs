@@ -170,6 +170,79 @@ pub const fn pack_glyph_key(ch: char, size_tenths: u16, bold: bool) -> u64 {
     (ch as u32 as u64) | ((size_tenths as u64) << 21) | ((bold as u64) << 37)
 }
 
+/// Bit-packed 64-bit styled glyph cache key distinguishing font category and italic style
+/// without ever colliding with legacy [`pack_glyph_key`] entries (sentinel bit 42 = `1`):
+/// - bits  0..21: Unicode scalar value (`ch as u32`, max `0x10FFFF`)
+/// - bits 21..37: `size_tenths` (`u16`)
+/// - bit  37:     `bold` flag
+/// - bit  38:     `italic` flag
+/// - bits 39..42: `FontCategory as u64` (`0..=4`)
+/// - bit  42:     styled-key sentinel (`1`)
+#[inline(always)]
+pub(crate) const fn pack_styled_glyph_key(
+    ch: char,
+    size_tenths: u16,
+    category: font_env::FontCategory,
+    bold: bool,
+    italic: bool,
+) -> u64 {
+    (ch as u32 as u64)
+        | ((size_tenths as u64) << 21)
+        | ((bold as u64) << 37)
+        | ((italic as u64) << 38)
+        | (((category as usize as u64) & 0x7) << 39)
+        | (1u64 << 42)
+}
+
+/// Resolve the first system face containing a non-zero glyph ID for `ch` matching
+/// `(category, bold, italic)`, returning `(slot, glyph_id, needs_synthetic_italic)`.
+fn select_font_with_glyph_styled(
+    ch: char,
+    category: font_env::FontCategory,
+    bold: bool,
+    italic: bool,
+) -> Option<(&'static SystemFaceSlot, GlyphId, bool)> {
+    let is_cjk = is_wide_cjk(ch);
+    let preferred_category = if is_cjk {
+        match category {
+            font_env::FontCategory::LatinSerif => font_env::FontCategory::CjkSerif,
+            font_env::FontCategory::LatinSans => font_env::FontCategory::CjkSans,
+            other => other,
+        }
+    } else if italic {
+        match category {
+            font_env::FontCategory::CjkSerif => font_env::FontCategory::LatinSerif,
+            font_env::FontCategory::CjkSans => font_env::FontCategory::LatinSans,
+            other => other,
+        }
+    } else {
+        category
+    };
+
+    let (primary, synth_italic) =
+        font_env::select_system_slot_styled(preferred_category, bold, italic);
+    if let Some(slot) = primary
+        && let Some(gid) = slot.face.glyph_index(ch)
+        && gid.0 != 0
+    {
+        return Some((slot, gid, synth_italic));
+    }
+
+    // If italic Latin slot missed a non-Latin/extended glyph, try the requested category directly.
+    if preferred_category != category {
+        let (alt_slot, alt_synth) = font_env::select_system_slot_styled(category, bold, italic);
+        if let Some(slot) = alt_slot
+            && let Some(gid) = slot.face.glyph_index(ch)
+            && gid.0 != 0
+        {
+            return Some((slot, gid, alt_synth));
+        }
+    }
+
+    // Fallback to broad glyph-aware chain (applying synthetic shear when italic).
+    select_font_with_glyph(ch, bold).map(|(slot, gid)| (slot, gid, italic))
+}
+
 /// Bit-packed 64-bit kerning pair cache key (collision-free across all Unicode pairs):
 /// - bits  0..21: `prev` Unicode scalar value
 /// - bits 21..42: `next` Unicode scalar value
@@ -826,6 +899,237 @@ fn get_or_build_outline(ch: char, size_tenths: u16, bold: bool) -> Arc<CachedOut
     entry
 }
 
+/// Measure a single character's horizontal advance in CSS px using the styled
+/// `(category, bold, italic)` face with bit-packed caching.
+pub(crate) fn measure_glyph_advance_styled_px(
+    ch: char,
+    category: font_env::FontCategory,
+    font_size_px: f64,
+    bold: bool,
+    italic: bool,
+) -> f64 {
+    let size_tenths = size_to_tenths(font_size_px);
+    let key = pack_styled_glyph_key(ch, size_tenths, category, bold, italic);
+    let c = caches();
+    if let Ok(guard) = c.advances.read()
+        && let Some(&adv) = guard.get(&key)
+    {
+        return adv;
+    }
+
+    let effective_size = f64::from(size_tenths) / 10.0;
+    let adv = if let Some((slot, gid, _)) =
+        select_font_with_glyph_styled(ch, category, bold, italic)
+        && let Some(raw_adv) = slot.face.glyph_hor_advance(gid)
+        && (raw_adv > 0 || ch.is_whitespace() || is_old_hangul_combining_jamo(ch))
+    {
+        let upem = f64::from(slot.metrics.units_per_em.max(1));
+        (f64::from(raw_adv) / upem) * effective_size
+    } else {
+        fallback_char_width_px(ch, effective_size, bold)
+    };
+    if let Ok(mut guard) = c.advances.write() {
+        guard.insert(key, adv);
+    }
+    adv
+}
+
+fn get_or_build_outline_styled(
+    ch: char,
+    size_tenths: u16,
+    category: font_env::FontCategory,
+    bold: bool,
+    italic: bool,
+) -> Arc<CachedOutline> {
+    let key = pack_styled_glyph_key(ch, size_tenths, category, bold, italic);
+    let c = caches();
+    if let Ok(guard) = c.outlines.read()
+        && let Some(entry) = guard.get(&key)
+    {
+        return Arc::clone(entry);
+    }
+
+    let font_size_px = f64::from(size_tenths) / 10.0;
+    let mut outlined = false;
+    let mut advance = fallback_char_width_px(ch, font_size_px, bold);
+    let mut cmds = Vec::new();
+    let mut needs_shear = italic;
+
+    if let Some((slot, gid, synth_italic)) =
+        select_font_with_glyph_styled(ch, category, bold, italic)
+    {
+        needs_shear = synth_italic;
+        let upem = f64::from(slot.metrics.units_per_em.max(1));
+        let scale = font_size_px / upem;
+        if let Some(adv) = slot.face.glyph_hor_advance(gid)
+            && (adv > 0 || ch.is_whitespace() || is_old_hangul_combining_jamo(ch))
+        {
+            advance = f64::from(adv) * scale;
+        }
+        let mut collector = RelativePathCollector {
+            scale,
+            cmds: Vec::with_capacity(24),
+        };
+        if slot.face.outline_glyph(gid, &mut collector).is_some() && !collector.cmds.is_empty() {
+            cmds = collector.cmds;
+            outlined = true;
+        }
+    }
+
+    if !outlined && !ch.is_whitespace() && !ch.is_control() {
+        if is_pua_char(ch) || is_old_hangul_jamo(ch) {
+            advance = advance.max(font_size_px * 0.9);
+        }
+        push_boxed_fallback_glyph(&mut cmds, advance, font_size_px);
+    }
+
+    if needs_shear && !cmds.is_empty() {
+        cmds = shear_path_cmds(&cmds, 0.0, 12.0);
+    }
+
+    let entry = Arc::new(CachedOutline { advance, cmds });
+    if let Ok(mut guard) = c.outlines.write() {
+        guard.insert(key, Arc::clone(&entry));
+    }
+    entry
+}
+
+/// Extract vector glyph outline commands for a string at `(x, baseline_y)` honoring
+/// `font_family` (serif/sans/monospace/CJK category), `bold`, `italic` (native italic face
+/// or deterministic 12° baseline shear), horizontal `ratio_percent`, and `spacing_percent`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn outline_text_run_with_font(
+    text: &str,
+    x: f64,
+    baseline_y: f64,
+    font_family: &str,
+    font_size_px: f64,
+    bold: bool,
+    italic: bool,
+    ratio_percent: u16,
+    spacing_percent: i16,
+) -> (Vec<PathCmd>, f64) {
+    let (_, category, _) = font_env::classify_hancom_alias(font_family);
+    outline_text_run_for_category(
+        text,
+        x,
+        baseline_y,
+        category,
+        font_size_px,
+        bold,
+        italic,
+        ratio_percent,
+        spacing_percent,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn outline_text_run_for_category(
+    text: &str,
+    x: f64,
+    baseline_y: f64,
+    category: font_env::FontCategory,
+    font_size_px: f64,
+    bold: bool,
+    italic: bool,
+    ratio_percent: u16,
+    spacing_percent: i16,
+) -> (Vec<PathCmd>, f64) {
+    let size_tenths = size_to_tenths(font_size_px);
+    let ratio = f64::from(ratio_percent.max(10)) / 100.0;
+    let spacing_mult = (1.0 + f64::from(spacing_percent) / 100.0).max(0.4);
+    let mut cmds = Vec::with_capacity(text.len() * 16);
+    let mut pen_x = x;
+    let mut prev: Option<char> = None;
+    let mut syllable_origin_x = x;
+    let mut in_hangul_syllable = false;
+
+    for ch in text.chars() {
+        let cached = get_or_build_outline_styled(ch, size_tenths, category, bold, italic);
+
+        let (draw_x, draw_y, advance_step) = if is_old_hangul_choseong(ch) {
+            if prev.is_some_and(is_old_hangul_choseong) {
+                (syllable_origin_x, baseline_y, 0.0)
+            } else {
+                syllable_origin_x = pen_x;
+                in_hangul_syllable = true;
+                let cell_adv = cached.advance.max(font_size_px * 0.85) * ratio * spacing_mult;
+                (pen_x, baseline_y, cell_adv)
+            }
+        } else if is_old_hangul_combining_jamo(ch) {
+            if in_hangul_syllable {
+                let y_off = if is_old_hangul_jongseong(ch) {
+                    font_size_px * 0.08
+                } else {
+                    0.0
+                };
+                (syllable_origin_x, baseline_y + y_off, 0.0)
+            } else {
+                syllable_origin_x = pen_x;
+                in_hangul_syllable = true;
+                let cell_adv = cached.advance.max(font_size_px * 0.85) * ratio * spacing_mult;
+                (pen_x, baseline_y, cell_adv)
+            }
+        } else {
+            in_hangul_syllable = false;
+            if let Some(p) = prev {
+                let kern = measure_kerning_for_category_px(p, ch, category, font_size_px, bold);
+                pen_x += kern * ratio;
+            }
+            let base_adv = if is_pua_char(ch) {
+                cached.advance.max(font_size_px * 0.85)
+            } else {
+                cached.advance
+            };
+            (pen_x, baseline_y, base_adv * ratio * spacing_mult)
+        };
+
+        for cmd in &cached.cmds {
+            cmds.push(match *cmd {
+                PathCmd::MoveTo { x: gx, y: gy } => PathCmd::MoveTo {
+                    x: draw_x + gx * ratio,
+                    y: draw_y + gy,
+                },
+                PathCmd::LineTo { x: gx, y: gy } => PathCmd::LineTo {
+                    x: draw_x + gx * ratio,
+                    y: draw_y + gy,
+                },
+                PathCmd::QuadTo {
+                    x1,
+                    y1,
+                    x: gx,
+                    y: gy,
+                } => PathCmd::QuadTo {
+                    x1: draw_x + x1 * ratio,
+                    y1: draw_y + y1,
+                    x: draw_x + gx * ratio,
+                    y: draw_y + gy,
+                },
+                PathCmd::CurveTo {
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    x: gx,
+                    y: gy,
+                } => PathCmd::CurveTo {
+                    x1: draw_x + x1 * ratio,
+                    y1: draw_y + y1,
+                    x2: draw_x + x2 * ratio,
+                    y2: draw_y + y2,
+                    x: draw_x + gx * ratio,
+                    y: draw_y + gy,
+                },
+                PathCmd::Close => PathCmd::Close,
+            });
+        }
+        pen_x += advance_step;
+        prev = Some(ch);
+    }
+
+    (cmds, pen_x - x)
+}
+
 /// Extract vector glyph outline commands for a string at `(x, baseline_y)`.
 /// Uses the bit-keyed outline cache to avoid repeated font parsing and outline extraction.
 /// Returns `(cmds, total_advance_px)`.
@@ -1272,5 +1576,117 @@ mod tests {
             warm_per_iter <= cold_elapsed + std::time::Duration::from_micros(50),
             "warm per-iter ({warm_per_iter:?}) should not exceed cold ({cold_elapsed:?})"
         );
+    }
+
+    #[test]
+    fn styled_glyph_keys_and_outlines_distinguish_family_and_italic() {
+        let size_t = size_to_tenths(16.0);
+        let legacy = pack_glyph_key('A', size_t, false);
+        let k_serif = pack_styled_glyph_key(
+            'A',
+            size_t,
+            font_env::FontCategory::LatinSerif,
+            false,
+            false,
+        );
+        let k_sans =
+            pack_styled_glyph_key('A', size_t, font_env::FontCategory::LatinSans, false, false);
+        let k_mono =
+            pack_styled_glyph_key('A', size_t, font_env::FontCategory::Monospace, false, false);
+        let k_italic =
+            pack_styled_glyph_key('A', size_t, font_env::FontCategory::LatinSerif, false, true);
+        let k_bold =
+            pack_styled_glyph_key('A', size_t, font_env::FontCategory::LatinSerif, true, false);
+
+        let keys = [legacy, k_serif, k_sans, k_mono, k_italic, k_bold];
+        for i in 0..keys.len() {
+            for j in (i + 1)..keys.len() {
+                assert_ne!(
+                    keys[i], keys[j],
+                    "glyph cache keys {i} and {j} must not collide"
+                );
+            }
+        }
+
+        let (serif_cmds, _) = outline_text_run_with_font(
+            "Hello",
+            10.0,
+            24.0,
+            "Times New Roman",
+            16.0,
+            false,
+            false,
+            100,
+            0,
+        );
+        let (sans_cmds, _) =
+            outline_text_run_with_font("Hello", 10.0, 24.0, "Arial", 16.0, false, false, 100, 0);
+        let (mono_cmds, _) =
+            outline_text_run_with_font("Hello", 10.0, 24.0, "D2Coding", 16.0, false, false, 100, 0);
+        let (italic_cmds, _) = outline_text_run_with_font(
+            "Hello",
+            10.0,
+            24.0,
+            "Times New Roman",
+            16.0,
+            false,
+            true,
+            100,
+            0,
+        );
+        assert!(!serif_cmds.is_empty());
+        assert!(!sans_cmds.is_empty());
+        assert!(!mono_cmds.is_empty());
+        assert!(!italic_cmds.is_empty());
+        assert_ne!(
+            serif_cmds, italic_cmds,
+            "italic outlines must differ from regular"
+        );
+
+        let cat = font_env::system_catalog();
+        if cat.latin_serif_regular().is_some()
+            && cat.latin_sans_regular().is_some()
+            && cat.mono_regular().is_some()
+        {
+            assert_ne!(
+                serif_cmds, sans_cmds,
+                "serif outlines must differ from sans"
+            );
+            assert_ne!(sans_cmds, mono_cmds, "sans outlines must differ from mono");
+        }
+
+        // Korean serif vs sans must also produce distinct outlines when distinct CJK faces exist.
+        let (kr_serif, _) = outline_text_run_with_font(
+            "한글",
+            10.0,
+            24.0,
+            "함초롬바탕",
+            16.0,
+            false,
+            false,
+            100,
+            0,
+        );
+        let (kr_sans, _) = outline_text_run_with_font(
+            "한글",
+            10.0,
+            24.0,
+            "함초롬돋움",
+            16.0,
+            false,
+            false,
+            100,
+            0,
+        );
+        assert!(!kr_serif.is_empty());
+        assert!(!kr_sans.is_empty());
+        if let (Some(cs), Some(cg)) = (cat.cjk_serif_regular(), cat.cjk_sans_regular())
+            && (cs.path, cs.face_index) != (cg.path, cg.face_index)
+        {
+            assert_ne!(
+                kr_serif, kr_sans,
+                "CJK serif and CJK sans outlines must differ"
+            );
+        }
     }
 }

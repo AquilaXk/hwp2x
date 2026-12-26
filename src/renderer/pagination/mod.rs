@@ -266,6 +266,7 @@ fn paginate_section(
     let mut page_footnotes: Vec<FootnoteObject> = Vec::new();
     let mut page_reserved_zones: Vec<ReservedZone> = Vec::new();
     let mut last_para_vpos: Option<f64> = None;
+    let mut page_started_by_overflow = false;
 
     let flush_footnotes = |page: &mut LayoutPage, fns: &mut Vec<FootnoteObject>| {
         if fns.is_empty() {
@@ -358,11 +359,17 @@ fn paginate_section(
         let in_square_wrap = seg_in_wrap_zone
             || layout::is_inside_square_wrap_zone(&page_reserved_zones, col_x_pre, col_w, cur_y);
 
-        let vpos_page_break = if let (Some(seg), Some(prev_v)) = (first_seg, last_para_vpos) {
+        let raw_vpos_reset = if let (Some(seg), Some(prev_v)) = (first_seg, last_para_vpos) {
             let v = seg.vpos.to_px();
             v + 4.0 < prev_v && !in_square_wrap && cur_y > content_y0
         } else {
             false
+        };
+        let vpos_page_break = if raw_vpos_reset && page_started_by_overflow {
+            page_started_by_overflow = false;
+            false
+        } else {
+            raw_vpos_reset
         };
 
         if (para.page_break || vpos_page_break) && cur_y > content_y0 {
@@ -372,6 +379,7 @@ fn paginate_section(
             cur_page_idx = start_new_page(pages);
             page_reserved_zones.clear();
             last_para_vpos = None;
+            page_started_by_overflow = false;
         } else if para.column_break && cur_y > content_y0 {
             advance_column_or_page(
                 &mut cur_col,
@@ -382,6 +390,7 @@ fn paginate_section(
                 &mut page_reserved_zones,
                 &mut last_para_vpos,
             );
+            page_started_by_overflow = false;
         }
 
         let ps = doc.doc_info.para_shape(para.para_shape_id);
@@ -452,6 +461,7 @@ fn paginate_section(
                     &mut page_reserved_zones,
                     &mut last_para_vpos,
                 );
+                page_started_by_overflow = true;
                 let new_col_x = content_x0 + (cur_col as f64) * (col_w + col_gap);
                 blk = layout::layout_paragraph_with_zones(
                     para,
@@ -559,6 +569,7 @@ fn paginate_section(
                         &mut page_reserved_zones,
                         &mut last_para_vpos,
                     );
+                    page_started_by_overflow = true;
                     let new_col_x = content_x0 + (cur_col as f64) * (col_w + col_gap);
                     blk = layout::layout_table_rows_with_profile(
                         tbl,
@@ -630,6 +641,7 @@ fn paginate_section(
                         &mut page_reserved_zones,
                         &mut last_para_vpos,
                     );
+                    page_started_by_overflow = true;
                     let nx = content_x0 + (cur_col as f64) * (col_w + col_gap);
                     blk = layout::layout_table_rows_with_profile(
                         tbl,
@@ -751,6 +763,7 @@ fn paginate_section(
                                 &mut page_reserved_zones,
                                 &mut last_para_vpos,
                             );
+                            page_started_by_overflow = true;
                         }
                         let fx = content_x0 + (cur_col as f64) * (col_w + col_gap);
                         let dx = fx - draw_x;
@@ -793,6 +806,7 @@ fn paginate_section(
                             &mut page_reserved_zones,
                             &mut last_para_vpos,
                         );
+                        page_started_by_overflow = true;
                     }
                     continue;
                 }
@@ -809,6 +823,7 @@ fn paginate_section(
                         &mut page_reserved_zones,
                         &mut last_para_vpos,
                     );
+                    page_started_by_overflow = true;
                     continue;
                 }
 
@@ -865,6 +880,7 @@ fn paginate_section(
                         &mut page_reserved_zones,
                         &mut last_para_vpos,
                     );
+                    page_started_by_overflow = true;
                 }
             }
             cur_y += tbl.outer_margin.bottom.to_px();

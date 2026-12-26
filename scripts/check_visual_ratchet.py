@@ -248,7 +248,16 @@ def compute_image_metrics(path_a: pathlib.Path, path_b: pathlib.Path) -> dict[st
         return {
             "width": 0,
             "height": 0,
+            "width_a": wa,
+            "height_a": ha,
+            "width_b": wb,
+            "height_b": hb,
+            "dim_match": wa == wb and ha == hb,
+            "is_blank": True,
             "mismatch_percent": 0.0,
+            "exact_0lsb_pct": 100.0,
+            "fg_exact_0lsb_pct": None,
+            "within16_pct": 100.0,
             "ssim": 1.0,
             "mae": 0.0,
             "fg_accuracy": 1.0,
@@ -260,6 +269,9 @@ def compute_image_metrics(path_a: pathlib.Path, path_b: pathlib.Path) -> dict[st
     lum_a = [255.0] * total
     lum_b = [255.0] * total
     mismatched = 0
+    exact_0lsb = 0
+    within16 = 0
+    fg_exact_0lsb = 0
     abs_err_sum = 0
     tp = fp = fn = 0
     ink_a = ink_b = 0
@@ -296,6 +308,11 @@ def compute_image_metrics(path_a: pathlib.Path, path_b: pathlib.Path) -> dict[st
             dr = abs(ra - rb)
             dg = abs(ga - gb)
             db = abs(ba - bb)
+            is_exact = dr == 0 and dg == 0 and db == 0
+            if is_exact:
+                exact_0lsb += 1
+            if dr <= 16 and dg <= 16 and db <= 16:
+                within16 += 1
             if dr > 4 or dg > 4 or db > 4:
                 mismatched += 1
             abs_err_sum += dr + dg + db
@@ -312,6 +329,9 @@ def compute_image_metrics(path_a: pathlib.Path, path_b: pathlib.Path) -> dict[st
                 ink_a += 1
             if fb:
                 ink_b += 1
+            if fa or fb:
+                if is_exact:
+                    fg_exact_0lsb += 1
             if fa and fb:
                 tp += 1
             elif fa and not fb:
@@ -355,9 +375,11 @@ def compute_image_metrics(path_a: pathlib.Path, path_b: pathlib.Path) -> dict[st
 
     ssim = ssim_sum / max(blocks, 1)
     union = tp + fp + fn
+    is_blank = ink_a == 0 and ink_b == 0
     ink_iou = 1.0 if union == 0 else (tp / union)
     fg_denom = 2 * tp + fp + fn
     fg_accuracy = 1.0 if fg_denom == 0 else ((2 * tp) / fg_denom)
+    fg_exact_0lsb_pct = None if union == 0 else round(fg_exact_0lsb * 100.0 / union, 4)
 
     return {
         "width": w,
@@ -366,7 +388,12 @@ def compute_image_metrics(path_a: pathlib.Path, path_b: pathlib.Path) -> dict[st
         "height_a": ha,
         "width_b": wb,
         "height_b": hb,
+        "dim_match": wa == wb and ha == hb,
+        "is_blank": is_blank,
         "mismatch_percent": round(mismatched * 100.0 / total, 4),
+        "exact_0lsb_pct": round(exact_0lsb * 100.0 / total, 4),
+        "fg_exact_0lsb_pct": fg_exact_0lsb_pct,
+        "within16_pct": round(within16 * 100.0 / total, 4),
         "ssim": round(ssim, 5),
         "mae": round(abs_err_sum / (total * 3.0), 4),
         "fg_accuracy": round(fg_accuracy, 5),
@@ -513,8 +540,14 @@ def evaluate_all(
             jobs = [(str(pa), str(pb), i) for i, (pa, pb) in enumerate(zip(pngs_hwp, pngs_hwpx))]
             page_metrics = [m for _, m in sorted(pool.map(_compute_metrics_worker, jobs))]
             for m in page_metrics:
+                fg0_str = (
+                    "BLANK"
+                    if m["is_blank"]
+                    else f"{m['fg_exact_0lsb_pct']:6.2f}%"
+                )
                 print(
                     f"  {stem} p{m['page']}: mismatch={m['mismatch_percent']:6.3f}%  "
+                    f"exact0={m['exact_0lsb_pct']:6.2f}%  fg0={fg0_str}  "
                     f"SSIM={m['ssim']:.5f}  FG={m['fg_accuracy']:.4f}  IoU={m['ink_iou']:.4f}  MAE={m['mae']:.3f}"
                 )
             hwp5_hwpx_pairs[stem] = {
@@ -565,9 +598,18 @@ def evaluate_all(
             for rel, n_dir, n_pop, s_idx, e_idx in slices:
                 page_metrics = [m for _, m in all_metrics[s_idx:e_idx]]
                 for m in page_metrics:
+                    blank_tag = " [BLANK]" if m["is_blank"] else ""
+                    fg0_str = (
+                        "  BLANK"
+                        if m["is_blank"]
+                        else f"{m['fg_exact_0lsb_pct']:6.2f}%"
+                    )
+                    dim_tag = "" if m["dim_match"] else f" [DIM {m['width_a']}x{m['height_a']}!={m['width_b']}x{m['height_b']}]"
                     print(
                         f"  {rel:<42} p{m['page']}: mismatch={m['mismatch_percent']:6.3f}%  "
-                        f"SSIM={m['ssim']:.5f}  FG={m['fg_accuracy']:.4f}  IoU={m['ink_iou']:.4f}  MAE={m['mae']:.3f}"
+                        f"exact0={m['exact_0lsb_pct']:6.2f}%  fg0={fg0_str}  "
+                        f"SSIM={m['ssim']:.5f}  FG={m['fg_accuracy']:.4f}  IoU={m['ink_iou']:.4f}  "
+                        f"MAE={m['mae']:.3f}{blank_tag}{dim_tag}"
                     )
                 pdf_cross_check[rel] = {
                     "direct_pages": n_dir,
@@ -743,10 +785,21 @@ def evaluate_all(
                 edit_tag = ""
                 if "edit_marker_found" in entry:
                     edit_tag = f"  edit_ok={entry['edit_marker_found']}"
+                dim_tag = (
+                    ""
+                    if m0["dim_match"]
+                    else f" [DIM {m0['width_a']}x{m0['height_a']}!={m0['width_b']}x{m0['height_b']}]"
+                )
+                fg0_str = (
+                    "BLANK"
+                    if m0["is_blank"]
+                    else f"{m0['fg_exact_0lsb_pct']:5.2f}%"
+                )
                 print(
                     f"  {case_key:<52} pages={entry['direct_pages']}/{entry['office_pages']}  "
-                    f"txt={text_recall:.3f}  SSIM={m0['ssim']:.5f}  FG={m0['fg_accuracy']:.4f}  "
-                    f"IoU={m0['ink_iou']:.4f}  ink={m0['ink_pixels_a']}/{m0['ink_pixels_b']}{edit_tag}"
+                    f"txt={text_recall:.3f}  exact0={m0['exact_0lsb_pct']:6.2f}%  fg0={fg0_str}  "
+                    f"SSIM={m0['ssim']:.5f}  FG={m0['fg_accuracy']:.4f}  "
+                    f"IoU={m0['ink_iou']:.4f}  ink={m0['ink_pixels_a']}/{m0['ink_pixels_b']}{edit_tag}{dim_tag}"
                 )
         else:
             print(
@@ -773,15 +826,20 @@ def evaluate_all(
             check=True,
             stdout=subprocess.DEVNULL,
         )
-        p_orig = export_hwp2x_pngs(binary, rt_src, out_dir / "pdf_rt" / f"{tag}_orig", dpi)[0]
-        p_re = export_hwp2x_pngs(binary, rt_hwpx, out_dir / "pdf_rt" / f"{tag}_re", dpi)[0]
-        m = compute_image_metrics(p_orig, p_re)
+        orig_pngs = export_hwp2x_pngs(binary, rt_src, out_dir / "pdf_rt" / f"{tag}_orig", dpi)
+        re_pngs = export_hwp2x_pngs(binary, rt_hwpx, out_dir / "pdf_rt" / f"{tag}_re", dpi)
+        m = compute_image_metrics(orig_pngs[0], re_pngs[0])
         m["page"] = 0
+        m["orig_pages"] = len(orig_pngs)
+        m["re_pages"] = len(re_pngs)
+        m["page_count_match"] = len(orig_pngs) == len(re_pngs)
         m["calibrated_on_platform"] = True
         pdf_roundtrip[rt_name] = m
+        fg0_str = "BLANK" if m["is_blank"] else f"{m['fg_exact_0lsb_pct']:5.2f}%"
         print(
-            f"  {rt_name:<30} -> PDF -> HWPX: mismatch={m['mismatch_percent']:6.3f}%  "
-            f"SSIM={m['ssim']:.5f}  FG={m['fg_accuracy']:.4f}  IoU={m['ink_iou']:.4f}"
+            f"  {rt_name:<30} -> PDF -> HWPX: pages={m['orig_pages']}/{m['re_pages']}  "
+            f"mismatch={m['mismatch_percent']:6.3f}%  exact0={m['exact_0lsb_pct']:6.2f}%  "
+            f"fg0={fg0_str}  SSIM={m['ssim']:.5f}  FG={m['fg_accuracy']:.4f}  IoU={m['ink_iou']:.4f}"
         )
 
     ruled_pdf = CORPUS_DIR / "valid" / "ruled_table_doc.pdf"
@@ -850,7 +908,13 @@ def evaluate_all(
         )
 
     n_self_pages = sum(len(v["pages"]) for v in hwp5_hwpx_pairs.values()) + len(pdf_roundtrip)
-    n_poppler_pages = sum(len(v["pages"]) for v in pdf_cross_check.values())
+    poppler_pages = [p for v in pdf_cross_check.values() for p in v["pages"]]
+    n_poppler_pages = len(poppler_pages)
+    poppler_blank = [p for p in poppler_pages if p.get("is_blank")]
+    poppler_non_blank = [p for p in poppler_pages if not p.get("is_blank")]
+    poppler_dim_mismatches = sum(1 for p in poppler_pages if not p.get("dim_match", True))
+    office_pages_p0 = [v["page0"] for v in office_cross_check.values()]
+    office_dim_mismatches = sum(1 for p in office_pages_p0 if not p.get("dim_match", True))
     n_office_cases = len(office_cross_check)
     n_ext_checks = n_poppler_pages + n_office_cases
     n_total_visual = n_self_pages + n_ext_checks
@@ -863,7 +927,38 @@ def evaluate_all(
             "self_comparison_checks": n_self_pages,
             "independent_poppler_docs": len(pdf_cross_check),
             "independent_poppler_pages": n_poppler_pages,
+            "poppler_non_blank_pages": len(poppler_non_blank),
+            "poppler_blank_pages": len(poppler_blank),
+            "poppler_dim_mismatches": poppler_dim_mismatches,
+            "poppler_non_blank_exact0_avg": round(
+                sum(p["exact_0lsb_pct"] for p in poppler_non_blank) / max(len(poppler_non_blank), 1),
+                4,
+            )
+            if poppler_non_blank
+            else None,
+            "poppler_non_blank_fg_exact0_avg": round(
+                sum(
+                    p["fg_exact_0lsb_pct"]
+                    for p in poppler_non_blank
+                    if p.get("fg_exact_0lsb_pct") is not None
+                )
+                / max(len(poppler_non_blank), 1),
+                4,
+            )
+            if poppler_non_blank
+            else None,
             "independent_office_cases": n_office_cases,
+            "office_dim_mismatches": office_dim_mismatches,
+            "office_fg_avg": round(
+                sum(p["fg_accuracy"] for p in office_pages_p0) / max(len(office_pages_p0), 1), 5
+            )
+            if office_pages_p0
+            else None,
+            "office_iou_avg": round(
+                sum(p["ink_iou"] for p in office_pages_p0) / max(len(office_pages_p0), 1), 5
+            )
+            if office_pages_p0
+            else None,
             "independent_oracle_total": n_ext_checks,
             "independent_oracle_share_percent": ext_share,
         },
@@ -898,6 +993,12 @@ def check_monotonic_update(
     regressions: list[str] = []
 
     def check_page_mono(label: str, cur: dict[str, Any], prev: dict[str, Any]) -> None:
+        # Transitioning a previously blank (0-ink) page to real rendered ink is an improvement,
+        # not a regression against the vacuously 100% blank-page metrics.
+        prev_blank = prev.get("ink_pixels_a", 0) == 0 and prev.get("ink_pixels_b", 0) == 0
+        cur_has_ink = cur.get("ink_pixels_a", 0) > 0 and cur.get("ink_pixels_b", 0) > 0
+        if prev_blank and cur_has_ink:
+            return
         if cur["mismatch_percent"] > prev["mismatch_percent"] + 0.05:
             regressions.append(
                 f"{label}: mismatch worsened {prev['mismatch_percent']:.4f}% -> {cur['mismatch_percent']:.4f}%"
@@ -1023,6 +1124,10 @@ def check_ratchet(
             )
         if cur["ssim"] < min_ssim:
             failures.append(f"{label}: SSIM {cur['ssim']:.5f} < hard floor {min_ssim:.4f}")
+        base_blank = base.get("ink_pixels_a", 0) == 0 and base.get("ink_pixels_b", 0) == 0
+        cur_has_ink = cur.get("ink_pixels_a", 0) > 0 and cur.get("ink_pixels_b", 0) > 0
+        if base_blank and cur_has_ink:
+            return
         if cur["mismatch_percent"] > base["mismatch_percent"] + e_mm:
             failures.append(
                 f"{label}: mismatch regressed {cur['mismatch_percent']:.4f}% > "
@@ -1141,6 +1246,11 @@ def check_ratchet(
         if not cur_m:
             failures.append(f"pdf_roundtrip.{rt_name}: missing")
             continue
+        if not cur_m.get("page_count_match", True):
+            failures.append(
+                f"pdf_roundtrip.{rt_name}: page count mismatch "
+                f"orig={cur_m.get('orig_pages')} vs re={cur_m.get('re_pages')}"
+            )
         calibrated = bool(base_m.get("calibrated_on_platform", True))
         cmp_page(f"pdf_rt:{rt_name}:p0", cur_m, base_m, rt_max_mm, rt_min_ssim, calibrated)
 

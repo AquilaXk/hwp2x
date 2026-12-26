@@ -534,18 +534,22 @@ pub(crate) fn populate_text_ir_v2(tree: &mut PageLayerTree) {
                     x,
                     y,
                     text,
+                    font_family,
                     font_size_px,
                     bold,
+                    italic,
                     color,
                     ..
                 } => {
                     let (ratio_pct, spacing_pct) = pending_style.take().unwrap_or((100, 0));
-                    let (cmds, _) = crate::renderer::font_metrics::outline_text_run_styled(
+                    let (cmds, _) = crate::renderer::font_metrics::outline_text_run_with_font(
                         text,
                         *x,
                         *y,
+                        font_family,
                         *font_size_px,
                         *bold,
+                        *italic,
                         ratio_pct,
                         spacing_pct,
                     );
@@ -562,19 +566,23 @@ pub(crate) fn populate_text_ir_v2(tree: &mut PageLayerTree) {
                     x,
                     y,
                     text,
+                    font_family,
                     font_size_px,
                     bold,
+                    italic,
                     color,
                     angle_deg,
                     ..
                 } => {
                     let (ratio_pct, spacing_pct) = pending_style.take().unwrap_or((100, 0));
-                    let (raw_cmds, _) = crate::renderer::font_metrics::outline_text_run_styled(
+                    let (raw_cmds, _) = crate::renderer::font_metrics::outline_text_run_with_font(
                         text,
                         *x,
                         *y,
+                        font_family,
                         *font_size_px,
                         *bold,
+                        *italic,
                         ratio_pct,
                         spacing_pct,
                     );

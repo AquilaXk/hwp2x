@@ -6,6 +6,9 @@
 
 > **External Reference Oracle Boundary (Honest Scope Disclosure):**  
 > Automated CI and local verification use open, reproducible external reference engines: **Poppler (`pdftoppm` / `pdftotext`)** for independent PDF cross-rasterization and text extraction, and a **headless office suite (`soffice`)** for native HWP 3.x import, ODT/DOCX interop layout verification, and post-edit document reopen. **Proprietary desktop viewers are not part of the automated CI oracle**; cross-engine differences in font substitution, line-leading conventions, and proprietary viewer heuristics are tracked explicitly in [`docs/QUALITY_QUEUE.md`](QUALITY_QUEUE.md).
+>
+> **Strict 0-LSB, Blank-Page, and Dimension Transparency:**  
+> `scripts/check_visual_ratchet.py` explicitly separates **internal self-consistency** (`HWP5 <-> HWPX`, `PDF round-trip`) from **independent rasterizer cross-checks** (Poppler `pdftoppm`) and **independent layout engines** (`soffice`). Every page now reports strict **0-LSB exact match (`exact_0lsb_pct`)**, **foreground-only 0-LSB exact match (`fg_exact_0lsb_pct`, `null`/`BLANK` on 0-ink pages)**, **`within16_pct`**, **`dim_match`**, and **`is_blank`** so blank pages are never counted as `100%` parity. At 96 DPI, ISO A4 (`595.28 x 841.88 pt`, `793.71 x 1122.51 px`) rounds via `.ceil()` to **`794 x 1123 px`**, matching Poppler `pdftoppm` and `soffice` with **`0 / 106` dimension mismatches** (whereas legacy truncated-height PDF printers emit `794 x 1122 px`, a 1-px vertical rounding trade-off).
 
 ---
 
@@ -17,8 +20,8 @@
 | **Static Analysis & MSRV `1.88.0`** | **PASS** — `0` warnings (stable, MSRV `1.88.0`, `--no-default-features`, `--all-features`, `wasm32`) | **PASS** — `0` warnings across all feature & target combinations |
 | **Public API & Non-Bypass SemVer** | **PASS** — **2,370** expanded symbols (`reexport=0`), non-bypass `scripts/check_semver.sh` (rejects same-commit / in-place same-version advances; requires `### Breaking Changes` on breaking bumps) | **PASS** — identical `v0.4.0` SemVer compatibility |
 | **Independent Oracle Share** | **91.4%** external oracle (`106 / 116` checks: **60 docs / 76 pages** Poppler + **30** headless `soffice` cases vs `10` self-comparison checks) | **91.4%** external oracle (`106 / 116` checks) |
-| **Poppler `pdftoppm` Cross-Check (96 DPI)** | **60 docs / 76 pages PASS** (Ubuntu CI calibrated: SSIM **`0.95930–1.00000`**, external tables **SSIM `0.9963–1.0000` / FG `0.950–0.996` / IoU `0.904–0.992`**) | **60 docs / 76 pages PASS** — SSIM **`0.96922–1.00000`**, external tables **SSIM `0.9960–1.0000` / FG `0.950–0.996` / IoU `0.905–0.993`** |
-| **Headless `soffice` + `pdftotext` Cross-Check** | **30 / 30 cases** calibrated on Ubuntu CI (SSIM **`0.6218–0.9953`**, `22 / 30` exact pages, **4 / 4 post-edit `edit_ok=True`**, `soffice` math module wired for DOCX `<m:oMath>`) | **30 / 30 PASS** — SSIM **`0.6966–0.9953`**, `pdftotext` recall **`0.963–1.000`** across all 29 ODT/DOCX cases, **4 / 4 post-edit `edit_ok=True`** |
+| **Poppler `pdftoppm` Cross-Check (96 DPI)** | **60 docs / 76 pages PASS** (Ubuntu CI calibrated: SSIM **`0.95930–1.00000`**, external tables **SSIM `0.9963–1.0000` / FG `0.950–0.996` / IoU `0.904–0.992`**) | **60 docs / 76 pages PASS** (**63** non-blank + **13** flagged blank, **`0`** dim mismatches) — non-blank avg **`exact0 98.63%`**, **`fg_exact0 35.14%`**, SSIM **`0.95908–1.00000`**, embedded JPEG (`hwpxlib_simple_picture.hwpx`) rendered (**SSIM `0.99577` / FG `0.9517`**) |
+| **Headless `soffice` + `pdftotext` Cross-Check** | **30 / 30 cases** calibrated on Ubuntu CI (SSIM **`0.6218–0.9953`**, `22 / 30` exact pages, **4 / 4 post-edit `edit_ok=True`**, `soffice` math module wired for DOCX `<m:oMath>`) | **30 / 30 PASS** (**`0`** dim mismatches) — SSIM **`0.6910–0.9953`**, avg **FG `0.1245`** / **IoU `0.0688`**, `pdftotext` recall **`0.963–1.000`** across all 29 ODT/DOCX cases, **4 / 4 post-edit `edit_ok=True`** |
 | **Tracked HWP5 ↔ HWPX Pairs (96 DPI)** | **8 / 8 pages PASS** — exact **`0.000%`** mismatch, **SSIM `1.00000`**, **FG `1.0000`**, **Ink IoU `1.0000`** | **8 / 8 pages PASS** — exact **`0.000%`** mismatch, **SSIM `1.00000`** |
 | **Feature × Sample Matrix** | **PASS** — **15 / 15** tightened positive gates across all **74** fixtures (`docs/CORPUS_FEATURE_MATRIX.md`) | **PASS** — **15 / 15** gates PASS |
 | **Monotonic Baseline & Quality Queue** | Enforced via `scripts/check_visual_ratchet.py --update-baseline` (refuses silent lowering/dropping without `--allow-regression --reason`) + [`docs/QUALITY_QUEUE.md`](QUALITY_QUEUE.md) | Enforced identically |
@@ -76,11 +79,19 @@ All **30** independent headless `soffice` cases (1 native HWP 3.x + 25 ODT/DOCX 
 
 ### 3.3 Tracked HWP 5.0 ↔ HWPX Cross-Format Parity (Self-Comparison, All Pages @ 96 DPI)
 
-| Fixture Stem | Pages | Mismatch % | 8×8 SSIM | FG Accuracy | Ink IoU | MAE | Gate |
-| :--- | :---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| `multipage_report` (p0–p4) | 5 / 5 | **`0.000%`** | **1.00000** | **1.0000** | **1.0000** | 0.000 | **PASS** |
-| `sample_demo` (p0) | 1 / 1 | **`0.000%`** | **1.00000** | **1.0000** | **1.0000** | 0.000 | **PASS** |
-| `typography_math` (p0–p1) | 2 / 2 | **`0.000%`** | **1.00000** | **1.0000** | **1.0000** | 0.000 | **PASS** |
+| Fixture Stem | Pages | Mismatch % | 0-LSB Exact % | FG 0-LSB % | 8×8 SSIM | FG Accuracy | Ink IoU | MAE | Gate |
+| :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| `multipage_report` (p0–p4) | 5 / 5 | **`0.000%`** | **`100.00%`** | **`100.00%`** | **1.00000** | **1.0000** | **1.0000** | 0.000 | **PASS** |
+| `sample_demo` (p0) | 1 / 1 | **`0.000%`** | **`100.00%`** | **`100.00%`** | **1.00000** | **1.0000** | **1.0000** | 0.000 | **PASS** |
+| `typography_math` (p0–p1) | 2 / 2 | **`0.000%`** | **`100.00%`** | **`100.00%`** | **1.00000** | **1.0000** | **1.0000** | 0.000 | **PASS** |
+
+### 3.4 External Open-Source Cross-Engine Reference Check (Ad-Hoc Local Benchmark @ 96 DPI)
+
+To distinguish true cross-engine layout parity from same-engine PDF rasterization, `hwp2x` PNG output was compared directly against an independent open-source Rust HWP/HWPX reference engine (`export-pdf` → `pdftoppm -r 96`) on 14 fixtures (13 tracked corpus fixtures + 1 external 35-page specification document):
+
+- **Tracked corpus (13 fixtures):** **`13 / 13`** exact page-count matches; highlights include `external/hwpxlib_simple_table.hwpx` (**`exact0 99.88%`**, **`fg0 45.01%`**, **SSIM `0.99425`**, **FG `0.6341`**, **IoU `0.4642`**), `external/hwplib_merging_cell.hwp` (**`exact0 98.47%`**, **SSIM `0.94086`**, **FG `0.4276`**), and `external/hwpxlib_simple_picture.hwpx` (**`11,852`** rendered JPEG ink pixels vs `0` prior to pure-Rust JPEG wiring, **SSIM `0.95836`**, **FG `0.2491`**).
+- **External 35-page spec document:** Page count dropped from **`67` → `41` pages** (vs `35` reference pages) after eliminating overflow+`LineSeg` double page breaks and honoring compact table row heights/zero cell margins. Cover page (`p1`) reached **SSIM `0.94915`**, **FG `0.5942`**, **IoU `0.4227`**, **`fg0 36.61%`** vs the external reference engine (**SSIM `0.94240`**, **FG `0.5859`**, **`fg0 35.40%`** vs reference 2022 PDF).
+- **Aggregate across all 14 fixtures vs external reference engine:** **`13 / 14`** exact page counts, avg **`exact0 91.84%`**, avg **SSIM `0.87057`**, avg **FG `0.3273`**, avg **IoU `0.2072`**. Remaining gap to 1:1 pixel identity stems from system-font metric substitution (`AppleMyungjo`/`AppleSDGothicNeo` vs proprietary Korean faces), rasterizer AA differences, and `794x1123` (`.ceil()`) vs `794x1122` (`.floor()`) A4 rounding.
 
 ---
 
