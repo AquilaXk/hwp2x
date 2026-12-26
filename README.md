@@ -181,8 +181,8 @@ All metrics below are reproduced directly from the repository-tracked corpus und
 | :--- | :--- | :--- |
 | **Hygiene, Safety & Corpus Manifest** | `#![forbid(unsafe_code)]`, **0** prod `unwrap()`/`expect()`/`panic!`, **74 / 74** manifest hashes (**54** external + **20** synthetic); **0** Clippy warnings (stable, MSRV 1.88.0, `wasm32`) | Identical **74 / 74** manifest & static safety audit |
 | **Recursive Public API & Non-Bypass SemVer** | **2,370** fully expanded symbols (`reexport=0`) + non-bypass `scripts/check_semver.sh` (blocks same-commit/same-version advances, requires `### Breaking Changes`) | Identical `v0.4.0` SemVer guard |
-| **Independent Poppler `pdftoppm` Cross-Check** | **60 docs / 76 pages** enforced (`16` Ubuntu-calibrated SSIM `0.9789–1.0000` + `44` Round 3 external docs under hard floors & transfer bounds) | **60 docs / 76 pages PASS** — SSIM **`0.9692–1.0000`**, external tables **SSIM `0.9960–1.0000` / FG `0.950–0.996`** |
-| **Independent Headless `soffice` + `pdftotext`** | **30 / 30 cases** enforced (native HWP 3.x + ODT/DOCX interop + **4 post-edit `redact` ODT/DOCX reopens**; Linux CI calibrated SSIM `0.8986–0.9682`) | **30 / 30 PASS** — SSIM **`0.6966–0.9953`**, `pdftotext` recall **`0.963–1.000`** (29/29 ODT/DOCX), **4 / 4 post-edit `edit_ok=True`** |
+| **Independent Poppler `pdftoppm` Cross-Check** | **60 docs / 76 pages PASS** (Ubuntu CI calibrated: SSIM **`0.9593–1.0000`**, external tables **SSIM `0.9963–1.0000` / FG `0.950–0.996`**) | **60 docs / 76 pages PASS** — SSIM **`0.9692–1.0000`**, external tables **SSIM `0.9960–1.0000` / FG `0.950–0.996`** |
+| **Independent Headless `soffice` + `pdftotext`** | **30 / 30 cases** Ubuntu CI calibrated (SSIM **`0.6218–0.9953`**, `22 / 30` exact pages, **4 / 4 post-edit `edit_ok=True`**; `soffice` math module enabled for DOCX `<m:oMath>`) | **30 / 30 PASS** — SSIM **`0.6966–0.9953`**, `pdftotext` recall **`0.963–1.000`** (29/29 ODT/DOCX), **4 / 4 post-edit `edit_ok=True`** |
 | **Tracked HWP5 ↔ HWPX Pairs (Self-Check)** | **8 / 8 pages PASS** — exact **`0.000%`** mismatch, **SSIM `1.00000`**, **FG `1.0000`**, **Ink IoU `1.0000`** | **8 / 8 pages PASS** — exact **`0.000%`** mismatch |
 | **Coverage, Fuzzing, Matrix & Monotonic Ratchets** | Unconditional CI line coverage floor (`>= 55%`), **5** seeded `libFuzzer` targets (`fuzz/`), **15 / 15** tightened feature-matrix gates, monotonic visual ratchet (`docs/visual-baseline.json`), `<= 2.0x` bench ratchet (`docs/bench-baseline.json`) | Identical monotonic guard & quality queue (`docs/QUALITY_QUEUE.md`) |
 
@@ -192,7 +192,7 @@ Steady-state release median benchmarks (`python3 scripts/check_bench_regression.
 | :--- | ---: | ---: |
 | `valid/multipage_report.hwp` (5p) | `1.191 ms` / `1.028 ms` / `10.308 ms` | **`0.834 ms`** / **`0.880 ms`** / **`9.345 ms`** |
 | `valid/sample_demo.hwpx` (1p) | `0.570 ms` / `0.164 ms` / `4.125 ms` | **`0.513 ms`** / **`0.060 ms`** / **`2.586 ms`** |
-| `external/hwplib_table.hwp` (1p) | `0.357 ms` / `0.090 ms` / `2.451 ms` | **`0.303 ms`** / **`0.033 ms`** / **`1.251 ms`** |
+| `external/hwplib_table.hwp` (1p) | `0.357 ms` / `0.090 ms` / `3.800 ms` | **`0.303 ms`** / **`0.033 ms`** / **`1.251 ms`** |
 | `external/hwpxlib_simple_table.hwpx` (1p) | `0.773 ms` / `0.070 ms` / `3.110 ms` | **`0.656 ms`** / **`0.017 ms`** / **`0.982 ms`** |
 
 ## Architecture

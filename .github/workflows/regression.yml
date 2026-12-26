@@ -68,7 +68,7 @@ jobs:
       - name: Install Poppler (pdftoppm), Headless Office Engine (soffice), and CJK Fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils libreoffice-writer fonts-noto-cjk
+          sudo apt-get install -y --no-install-recommends poppler-utils libreoffice-writer libreoffice-math fonts-opensymbol fonts-noto-cjk
 
       - name: Build release hwp2x CLI
         run: cargo build --release --bin hwp2x

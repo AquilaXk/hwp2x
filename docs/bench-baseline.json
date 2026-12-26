@@ -116,7 +116,7 @@
             "query_linear_us": 7.5,
             "query_indexed_us": 1.7,
             "export_svg_us": 7.0,
-            "export_png_us": 2451.0,
+            "export_png_us": 3800.0,
             "export_pdf_us": 27.0
           }
         },

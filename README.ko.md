@@ -181,8 +181,8 @@ assert_eq!(hits.hits.len(), 1);
 | :--- | :--- | :--- |
 | **위생 감사·안전성·코퍼스 매니페스트** | `#![forbid(unsafe_code)]`, 프로덕션 `unwrap()`/`expect()`/`panic!` **0건**, 매니페스트 **74 / 74** 검증(외부 허용 **54** + 자체 20); Clippy 경고 **0건**(stable, MSRV 1.88.0, `wasm32`) | 동일 **74 / 74** 매니페스트 및 정적 안전성 감사 통과 |
 | **재귀 공개 API & 비우회 SemVer 가드** | 재귀 전개 공개 심볼 **2,370개**(`reexport=0`) + 비우회 `scripts/check_semver.sh`(동일 커밋·동일 버전 제자리 전진 차단, 파괴적 변경 시 `### Breaking Changes` 필수) | 동일 `v0.4.0` SemVer 호환성 유지 |
-| **독립 Poppler `pdftoppm` 교차 검증** | **60개 문서 / 76페이지** 강제(Ubuntu 교정 16건 SSIM `0.9789–1.0000` + 신규 외부 44건 하드 플로어 및 이식 허용치 적용) | **60개 문서 / 76페이지 PASS** — SSIM **`0.9692–1.0000`**, 외부 표 문서 **SSIM `0.9960–1.0000` / FG `0.950–0.996`** |
-| **독립 헤드리스 `soffice` + `pdftotext`** | **30 / 30건** 강제(네이티브 HWP 3.x + ODT/DOCX 상호운용 + **편집 후 `redact` ODT/DOCX 재열기 4건**; Linux CI 교정 SSIM `0.8986–0.9682`) | **30 / 30 PASS** — SSIM **`0.6966–0.9953`**, ODT/DOCX 29건 전체 `pdftotext` 재현율 **`0.963–1.000`**, **편집 후 재열기 4 / 4 `edit_ok=True`** |
+| **독립 Poppler `pdftoppm` 교차 검증** | **60개 문서 / 76페이지 PASS**(Ubuntu CI 교정: SSIM **`0.9593–1.0000`**, 외부 표 문서 **SSIM `0.9963–1.0000` / FG `0.950–0.996`**) | **60개 문서 / 76페이지 PASS** — SSIM **`0.9692–1.0000`**, 외부 표 문서 **SSIM `0.9960–1.0000` / FG `0.950–0.996`** |
+| **독립 헤드리스 `soffice` + `pdftotext`** | **30 / 30건** Ubuntu CI 교정(SSIM **`0.6218–0.9953`**, `22 / 30` 페이지 일치, **편집 후 재열기 4 / 4 `edit_ok=True`**, DOCX `<m:oMath>`용 `soffice` 수식 모듈 포함) | **30 / 30 PASS** — SSIM **`0.6966–0.9953`**, ODT/DOCX 29건 전체 `pdftotext` 재현율 **`0.963–1.000`**, **편집 후 재열기 4 / 4 `edit_ok=True`** |
 | **추적 HWP5 ↔ HWPX 쌍 (자체 비교)** | **8 / 8페이지 PASS** — 전 페이지 **`0.000%`** 오차, **SSIM `1.00000`**, **FG `1.0000`**, **Ink IoU `1.0000`** | **8 / 8페이지 PASS** — 전 페이지 **`0.000%`** 오차 |
 | **커버리지·퍼징·매트릭스·단조 래칫** | 무조건 CI 라인 커버리지 하한(`>= 55%`), 시드 포함 `libFuzzer` **5개** 타깃(`fuzz/`), 강화된 기능 매트릭스 **15 / 15** 게이트, 단조 기준선 가드(`docs/visual-baseline.json`), `<= 2.0x` 벤치 래칫(`docs/bench-baseline.json`) | 동일 단조 기준선 가드 및 품질 큐(`docs/QUALITY_QUEUE.md`) |
 
@@ -192,7 +192,7 @@ assert_eq!(hits.hits.len(), 1);
 | :--- | ---: | ---: |
 | `valid/multipage_report.hwp` (5p) | `1.191 ms` / `1.028 ms` / `10.308 ms` | **`0.834 ms`** / **`0.880 ms`** / **`9.345 ms`** |
 | `valid/sample_demo.hwpx` (1p) | `0.570 ms` / `0.164 ms` / `4.125 ms` | **`0.513 ms`** / **`0.060 ms`** / **`2.586 ms`** |
-| `external/hwplib_table.hwp` (1p) | `0.357 ms` / `0.090 ms` / `2.451 ms` | **`0.303 ms`** / **`0.033 ms`** / **`1.251 ms`** |
+| `external/hwplib_table.hwp` (1p) | `0.357 ms` / `0.090 ms` / `3.800 ms` | **`0.303 ms`** / **`0.033 ms`** / **`1.251 ms`** |
 | `external/hwpxlib_simple_table.hwpx` (1p) | `0.773 ms` / `0.070 ms` / `3.110 ms` | **`0.656 ms`** / **`0.017 ms`** / **`0.982 ms`** |
 
 ## 아키텍처

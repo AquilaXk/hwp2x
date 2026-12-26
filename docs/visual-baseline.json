@@ -2773,8 +2773,8 @@
               "mae": 0.0,
               "fg_accuracy": 1.0,
               "ink_iou": 1.0,
-              "ink_pixels_a": 78101,
-              "ink_pixels_b": 78101,
+              "ink_pixels_a": 69189,
+              "ink_pixels_b": 69189,
               "page": 0
             },
             {
@@ -2789,8 +2789,8 @@
               "mae": 0.0,
               "fg_accuracy": 1.0,
               "ink_iou": 1.0,
-              "ink_pixels_a": 84225,
-              "ink_pixels_b": 84225,
+              "ink_pixels_a": 67994,
+              "ink_pixels_b": 67994,
               "page": 1
             },
             {
@@ -2805,8 +2805,8 @@
               "mae": 0.0,
               "fg_accuracy": 1.0,
               "ink_iou": 1.0,
-              "ink_pixels_a": 73617,
-              "ink_pixels_b": 73617,
+              "ink_pixels_a": 63081,
+              "ink_pixels_b": 63081,
               "page": 2
             },
             {
@@ -2821,8 +2821,8 @@
               "mae": 0.0,
               "fg_accuracy": 1.0,
               "ink_iou": 1.0,
-              "ink_pixels_a": 75656,
-              "ink_pixels_b": 75656,
+              "ink_pixels_a": 62447,
+              "ink_pixels_b": 62447,
               "page": 3
             },
             {
@@ -2837,11 +2837,12 @@
               "mae": 0.0,
               "fg_accuracy": 1.0,
               "ink_iou": 1.0,
-              "ink_pixels_a": 25287,
-              "ink_pixels_b": 25287,
+              "ink_pixels_a": 20957,
+              "ink_pixels_b": 20957,
               "page": 4
             }
-          ]
+          ],
+          "calibrated_on_platform": true
         },
         "sample_demo": {
           "hwp_pages": 1,
@@ -2860,11 +2861,12 @@
               "mae": 0.0,
               "fg_accuracy": 1.0,
               "ink_iou": 1.0,
-              "ink_pixels_a": 15404,
-              "ink_pixels_b": 15404,
+              "ink_pixels_a": 13559,
+              "ink_pixels_b": 13559,
               "page": 0
             }
-          ]
+          ],
+          "calibrated_on_platform": true
         },
         "typography_math": {
           "hwp_pages": 2,
@@ -2883,8 +2885,8 @@
               "mae": 0.0,
               "fg_accuracy": 1.0,
               "ink_iou": 1.0,
-              "ink_pixels_a": 18593,
-              "ink_pixels_b": 18593,
+              "ink_pixels_a": 16392,
+              "ink_pixels_b": 16392,
               "page": 0
             },
             {
@@ -2899,11 +2901,12 @@
               "mae": 0.0,
               "fg_accuracy": 1.0,
               "ink_iou": 1.0,
-              "ink_pixels_a": 5642,
-              "ink_pixels_b": 5642,
+              "ink_pixels_a": 5120,
+              "ink_pixels_b": 5120,
               "page": 1
             }
-          ]
+          ],
+          "calibrated_on_platform": true
         }
       },
       "pdf_rasterizer_cross_check": {
@@ -2919,16 +2922,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 1.577,
-              "ssim": 0.99187,
-              "mae": 0.723,
-              "fg_accuracy": 0.9014,
-              "ink_iou": 0.8206,
-              "ink_pixels_a": 15404,
-              "ink_pixels_b": 15934,
+              "mismatch_percent": 1.2598,
+              "ssim": 0.99781,
+              "mae": 0.4017,
+              "fg_accuracy": 0.94643,
+              "ink_iou": 0.89831,
+              "ink_pixels_a": 13559,
+              "ink_pixels_b": 14815,
               "page": 0
             }
-          ]
+          ],
+          "calibrated_on_platform": true
         },
         "valid/multipage_report.hwp": {
           "direct_pages": 5,
@@ -2942,13 +2946,13 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 7.147,
-              "ssim": 0.98496,
-              "mae": 2.479,
-              "fg_accuracy": 0.9355,
-              "ink_iou": 0.8788,
-              "ink_pixels_a": 78101,
-              "ink_pixels_b": 85237,
+              "mismatch_percent": 6.8176,
+              "ssim": 0.9921,
+              "mae": 2.0756,
+              "fg_accuracy": 0.945,
+              "ink_iou": 0.89574,
+              "ink_pixels_a": 69189,
+              "ink_pixels_b": 75107,
               "page": 0
             },
             {
@@ -2958,13 +2962,13 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 7.267,
-              "ssim": 0.98682,
-              "mae": 2.431,
-              "fg_accuracy": 0.9372,
-              "ink_iou": 0.8818,
-              "ink_pixels_a": 84225,
-              "ink_pixels_b": 95484,
+              "mismatch_percent": 6.9995,
+              "ssim": 0.99101,
+              "mae": 2.1397,
+              "fg_accuracy": 0.94321,
+              "ink_iou": 0.89252,
+              "ink_pixels_a": 67994,
+              "ink_pixels_b": 73913,
               "page": 1
             },
             {
@@ -2974,13 +2978,13 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 6.858,
-              "ssim": 0.9867,
-              "mae": 2.361,
-              "fg_accuracy": 0.9327,
-              "ink_iou": 0.8739,
-              "ink_pixels_a": 73617,
-              "ink_pixels_b": 83423,
+              "mismatch_percent": 6.5276,
+              "ssim": 0.99152,
+              "mae": 2.0434,
+              "fg_accuracy": 0.9431,
+              "ink_iou": 0.89233,
+              "ink_pixels_a": 63081,
+              "ink_pixels_b": 68750,
               "page": 2
             },
             {
@@ -2990,13 +2994,13 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 6.805,
-              "ssim": 0.98541,
-              "mae": 2.375,
-              "fg_accuracy": 0.9312,
-              "ink_iou": 0.8712,
-              "ink_pixels_a": 75656,
-              "ink_pixels_b": 85265,
+              "mismatch_percent": 6.4754,
+              "ssim": 0.99132,
+              "mae": 2.0134,
+              "fg_accuracy": 0.94163,
+              "ink_iou": 0.8897,
+              "ink_pixels_a": 62447,
+              "ink_pixels_b": 68158,
               "page": 3
             },
             {
@@ -3006,16 +3010,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 2.384,
-              "ssim": 0.99406,
-              "mae": 0.877,
-              "fg_accuracy": 0.9344,
-              "ink_iou": 0.8769,
-              "ink_pixels_a": 25287,
-              "ink_pixels_b": 28589,
+              "mismatch_percent": 2.098,
+              "ssim": 0.9973,
+              "mae": 0.6457,
+              "fg_accuracy": 0.94966,
+              "ink_iou": 0.90414,
+              "ink_pixels_a": 20957,
+              "ink_pixels_b": 22625,
               "page": 4
             }
-          ]
+          ],
+          "calibrated_on_platform": true
         },
         "valid/typography_math.hwp": {
           "direct_pages": 2,
@@ -3029,13 +3034,13 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 1.625,
-              "ssim": 0.9979,
-              "mae": 0.508,
-              "fg_accuracy": 0.9471,
-              "ink_iou": 0.8996,
-              "ink_pixels_a": 18593,
-              "ink_pixels_b": 19302,
+              "mismatch_percent": 1.5855,
+              "ssim": 0.99802,
+              "mae": 0.4883,
+              "fg_accuracy": 0.95215,
+              "ink_iou": 0.90867,
+              "ink_pixels_a": 16392,
+              "ink_pixels_b": 17653,
               "page": 0
             },
             {
@@ -3045,16 +3050,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.443,
+              "mismatch_percent": 0.4428,
               "ssim": 0.99944,
-              "mae": 0.134,
+              "mae": 0.1338,
               "fg_accuracy": 0.9518,
-              "ink_iou": 0.908,
-              "ink_pixels_a": 5642,
-              "ink_pixels_b": 6138,
+              "ink_iou": 0.90803,
+              "ink_pixels_a": 5120,
+              "ink_pixels_b": 5481,
               "page": 1
             }
-          ]
+          ],
+          "calibrated_on_platform": true
         },
         "valid/legacy_johab.hwp": {
           "direct_pages": 1,
@@ -3068,16 +3074,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 1.315,
-              "ssim": 0.9874,
-              "mae": 0.771,
-              "fg_accuracy": 0.8497,
-              "ink_iou": 0.7387,
-              "ink_pixels_a": 12157,
-              "ink_pixels_b": 11372,
+              "mismatch_percent": 0.7485,
+              "ssim": 0.99905,
+              "mae": 0.2379,
+              "fg_accuracy": 0.95977,
+              "ink_iou": 0.92266,
+              "ink_pixels_a": 9423,
+              "ink_pixels_b": 10042,
               "page": 0
             }
-          ]
+          ],
+          "calibrated_on_platform": true
         },
         "valid/distribution_viewtext.hwp": {
           "direct_pages": 1,
@@ -3091,16 +3098,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.371,
+              "mismatch_percent": 0.3709,
               "ssim": 0.99923,
-              "mae": 0.114,
-              "fg_accuracy": 0.9312,
-              "ink_iou": 0.8712,
-              "ink_pixels_a": 4214,
-              "ink_pixels_b": 5510,
+              "mae": 0.1135,
+              "fg_accuracy": 0.93118,
+              "ink_iou": 0.87123,
+              "ink_pixels_a": 3364,
+              "ink_pixels_b": 3771,
               "page": 0
             }
-          ]
+          ],
+          "calibrated_on_platform": true
         },
         "valid/chart_shape.hwpx": {
           "direct_pages": 1,
@@ -3114,262 +3122,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 2.311,
-              "ssim": 0.98281,
-              "mae": 0.93,
-              "fg_accuracy": 0.9648,
-              "ink_iou": 0.9319,
-              "ink_pixels_a": 67431,
-              "ink_pixels_b": 66016,
+              "mismatch_percent": 0.9902,
+              "ssim": 0.99457,
+              "mae": 0.3402,
+              "fg_accuracy": 0.99183,
+              "ink_iou": 0.9838,
+              "ink_pixels_a": 65356,
+              "ink_pixels_b": 65686,
               "page": 0
             }
-          ]
-        },
-        "external/hwplib_table.hwp": {
-          "direct_pages": 1,
-          "poppler_pages": 1,
-          "page_count_match": true,
-          "pages": [
-            {
-              "width": 794,
-              "height": 1123,
-              "width_a": 794,
-              "height_a": 1123,
-              "width_b": 794,
-              "height_b": 1123,
-              "mismatch_percent": 0.997,
-              "ssim": 0.98203,
-              "mae": 0.855,
-              "fg_accuracy": 0.7211,
-              "ink_iou": 0.5638,
-              "ink_pixels_a": 9189,
-              "ink_pixels_b": 5721,
-              "page": 0
-            }
-          ]
-        },
-        "external/hwplib_equation.hwp": {
-          "direct_pages": 1,
-          "poppler_pages": 1,
-          "page_count_match": true,
-          "pages": [
-            {
-              "width": 794,
-              "height": 1123,
-              "width_a": 794,
-              "height_a": 1123,
-              "width_b": 794,
-              "height_b": 1123,
-              "mismatch_percent": 0.058,
-              "ssim": 0.99977,
-              "mae": 0.018,
-              "fg_accuracy": 0.9229,
-              "ink_iou": 0.8569,
-              "ink_pixels_a": 776,
-              "ink_pixels_b": 971,
-              "page": 0
-            }
-          ]
-        },
-        "external/hwplib_header_footer.hwp": {
-          "direct_pages": 2,
-          "poppler_pages": 2,
-          "page_count_match": true,
-          "pages": [
-            {
-              "width": 794,
-              "height": 1123,
-              "width_a": 794,
-              "height_a": 1123,
-              "width_b": 794,
-              "height_b": 1123,
-              "mismatch_percent": 0.848,
-              "ssim": 0.99742,
-              "mae": 0.254,
-              "fg_accuracy": 0.9425,
-              "ink_iou": 0.8913,
-              "ink_pixels_a": 10966,
-              "ink_pixels_b": 13476,
-              "page": 0
-            },
-            {
-              "width": 794,
-              "height": 1123,
-              "width_a": 794,
-              "height_a": 1123,
-              "width_b": 794,
-              "height_b": 1123,
-              "mismatch_percent": 0.072,
-              "ssim": 0.99973,
-              "mae": 0.023,
-              "fg_accuracy": 0.946,
-              "ink_iou": 0.8975,
-              "ink_pixels_a": 752,
-              "ink_pixels_b": 969,
-              "page": 1
-            }
-          ]
-        },
-        "external/hwplib_merging_cell.hwp": {
-          "direct_pages": 1,
-          "poppler_pages": 1,
-          "page_count_match": true,
-          "pages": [
-            {
-              "width": 794,
-              "height": 1123,
-              "width_a": 794,
-              "height_a": 1123,
-              "width_b": 794,
-              "height_b": 1123,
-              "mismatch_percent": 1.973,
-              "ssim": 0.97889,
-              "mae": 1.537,
-              "fg_accuracy": 0.7664,
-              "ink_iou": 0.6212,
-              "ink_pixels_a": 20622,
-              "ink_pixels_b": 14933,
-              "page": 0
-            }
-          ]
-        },
-        "external/hwplib_footnote_endnote.hwp": {
-          "direct_pages": 1,
-          "poppler_pages": 1,
-          "page_count_match": true,
-          "pages": [
-            {
-              "width": 794,
-              "height": 1123,
-              "width_a": 794,
-              "height_a": 1123,
-              "width_b": 794,
-              "height_b": 1123,
-              "mismatch_percent": 0.082,
-              "ssim": 0.99931,
-              "mae": 0.056,
-              "fg_accuracy": 0.8037,
-              "ink_iou": 0.6718,
-              "ink_pixels_a": 832,
-              "ink_pixels_b": 755,
-              "page": 0
-            }
-          ]
-        },
-        "external/hwpxlib_simple_table.hwpx": {
-          "direct_pages": 1,
-          "poppler_pages": 1,
-          "page_count_match": true,
-          "pages": [
-            {
-              "width": 794,
-              "height": 1123,
-              "width_a": 794,
-              "height_a": 1123,
-              "width_b": 794,
-              "height_b": 1123,
-              "mismatch_percent": 0.278,
-              "ssim": 0.99454,
-              "mae": 0.263,
-              "fg_accuracy": 0.7651,
-              "ink_iou": 0.6196,
-              "ink_pixels_a": 2303,
-              "ink_pixels_b": 1505,
-              "page": 0
-            }
-          ]
-        },
-        "external/hwpxlib_simple_equation.hwpx": {
-          "direct_pages": 1,
-          "poppler_pages": 1,
-          "page_count_match": true,
-          "pages": [
-            {
-              "width": 794,
-              "height": 1123,
-              "width_a": 794,
-              "height_a": 1123,
-              "width_b": 794,
-              "height_b": 1123,
-              "mismatch_percent": 0.094,
-              "ssim": 0.9999,
-              "mae": 0.029,
-              "fg_accuracy": 0.8797,
-              "ink_iou": 0.7852,
-              "ink_pixels_a": 946,
-              "ink_pixels_b": 929,
-              "page": 0
-            }
-          ]
-        },
-        "external/hwpxlib_header_footer.hwpx": {
-          "direct_pages": 1,
-          "poppler_pages": 1,
-          "page_count_match": true,
-          "pages": [
-            {
-              "width": 794,
-              "height": 1123,
-              "width_a": 794,
-              "height_a": 1123,
-              "width_b": 794,
-              "height_b": 1123,
-              "mismatch_percent": 0.064,
-              "ssim": 0.9999,
-              "mae": 0.021,
-              "fg_accuracy": 0.9312,
-              "ink_iou": 0.8712,
-              "ink_pixels_a": 540,
-              "ink_pixels_b": 624,
-              "page": 0
-            }
-          ]
-        },
-        "external/hwpxlib_pagesize_margin.hwpx": {
-          "direct_pages": 1,
-          "poppler_pages": 1,
-          "page_count_match": true,
-          "pages": [
-            {
-              "width": 1376,
-              "height": 972,
-              "width_a": 1376,
-              "height_a": 972,
-              "width_b": 1376,
-              "height_b": 972,
-              "mismatch_percent": 0.0,
-              "ssim": 1.0,
-              "mae": 0.0,
-              "fg_accuracy": 1.0,
-              "ink_iou": 1.0,
-              "ink_pixels_a": 0,
-              "ink_pixels_b": 0,
-              "page": 0
-            }
-          ]
-        },
-        "external/hwpxlib_change_track.hwpx": {
-          "direct_pages": 1,
-          "poppler_pages": 1,
-          "page_count_match": true,
-          "pages": [
-            {
-              "width": 794,
-              "height": 1123,
-              "width_a": 794,
-              "height_a": 1123,
-              "width_b": 794,
-              "height_b": 1123,
-              "mismatch_percent": 0.058,
-              "ssim": 0.99991,
-              "mae": 0.019,
-              "fg_accuracy": 0.9361,
-              "ink_iou": 0.8798,
-              "ink_pixels_a": 464,
-              "ink_pixels_b": 590,
-              "page": 0
-            }
-          ]
+          ],
+          "calibrated_on_platform": true
         },
         "external/hwplib_arc_curve.hwp": {
           "direct_pages": 2,
@@ -3409,7 +3172,7 @@
               "page": 1
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_bookmark.hwp": {
           "direct_pages": 1,
@@ -3433,7 +3196,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_caption.hwp": {
           "direct_pages": 1,
@@ -3457,7 +3220,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_chart.hwp": {
           "direct_pages": 1,
@@ -3471,17 +3234,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.2305,
-              "ssim": 0.9996,
-              "mae": 0.0499,
-              "fg_accuracy": 0.97717,
-              "ink_iou": 0.95536,
-              "ink_pixels_a": 5679,
-              "ink_pixels_b": 5535,
+              "mismatch_percent": 0.2251,
+              "ssim": 0.99957,
+              "mae": 0.0487,
+              "fg_accuracy": 0.97503,
+              "ink_iou": 0.95128,
+              "ink_pixels_a": 5609,
+              "ink_pixels_b": 5486,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_clickhere_field.hwp": {
           "direct_pages": 2,
@@ -3495,13 +3258,13 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 1.3054,
-              "ssim": 0.99832,
-              "mae": 0.4406,
-              "fg_accuracy": 0.94689,
-              "ink_iou": 0.89913,
-              "ink_pixels_a": 12845,
-              "ink_pixels_b": 14136,
+              "mismatch_percent": 1.3192,
+              "ssim": 0.99799,
+              "mae": 0.4338,
+              "fg_accuracy": 0.95377,
+              "ink_iou": 0.91163,
+              "ink_pixels_a": 13516,
+              "ink_pixels_b": 14650,
               "page": 0
             },
             {
@@ -3511,17 +3274,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 20.3463,
-              "ssim": 0.97401,
-              "mae": 7.0594,
-              "fg_accuracy": 0.94086,
-              "ink_iou": 0.88832,
-              "ink_pixels_a": 172928,
-              "ink_pixels_b": 192844,
+              "mismatch_percent": 19.8547,
+              "ssim": 0.9593,
+              "mae": 6.6513,
+              "fg_accuracy": 0.93632,
+              "ink_iou": 0.88026,
+              "ink_pixels_a": 174561,
+              "ink_pixels_b": 196566,
               "page": 1
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_compose_char.hwp": {
           "direct_pages": 1,
@@ -3545,7 +3308,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_distribution.hwp": {
           "direct_pages": 2,
@@ -3559,13 +3322,13 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 7.265,
-              "ssim": 0.9916,
-              "mae": 2.3098,
-              "fg_accuracy": 0.94066,
-              "ink_iou": 0.88797,
-              "ink_pixels_a": 69124,
-              "ink_pixels_b": 76121,
+              "mismatch_percent": 7.4271,
+              "ssim": 0.98886,
+              "mae": 2.3959,
+              "fg_accuracy": 0.92665,
+              "ink_iou": 0.86333,
+              "ink_pixels_a": 71491,
+              "ink_pixels_b": 80905,
               "page": 0
             },
             {
@@ -3575,17 +3338,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 6.9191,
-              "ssim": 0.99023,
-              "mae": 2.2847,
-              "fg_accuracy": 0.94097,
-              "ink_iou": 0.88852,
-              "ink_pixels_a": 66636,
-              "ink_pixels_b": 73479,
+              "mismatch_percent": 7.1058,
+              "ssim": 0.98993,
+              "mae": 2.3534,
+              "fg_accuracy": 0.94319,
+              "ink_iou": 0.89249,
+              "ink_pixels_a": 71064,
+              "ink_pixels_b": 78062,
               "page": 1
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_dutmal.hwp": {
           "direct_pages": 1,
@@ -3609,7 +3372,31 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
+        },
+        "external/hwplib_equation.hwp": {
+          "direct_pages": 1,
+          "poppler_pages": 1,
+          "page_count_match": true,
+          "pages": [
+            {
+              "width": 794,
+              "height": 1123,
+              "width_a": 794,
+              "height_a": 1123,
+              "width_b": 794,
+              "height_b": 1123,
+              "mismatch_percent": 0.0579,
+              "ssim": 0.99977,
+              "mae": 0.0179,
+              "fg_accuracy": 0.92293,
+              "ink_iou": 0.85689,
+              "ink_pixels_a": 499,
+              "ink_pixels_b": 565,
+              "page": 0
+            }
+          ],
+          "calibrated_on_platform": true
         },
         "external/hwplib_fields.hwp": {
           "direct_pages": 1,
@@ -3623,17 +3410,41 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.0219,
-              "ssim": 0.99996,
-              "mae": 0.0071,
-              "fg_accuracy": 0.95035,
-              "ink_iou": 0.90541,
-              "ink_pixels_a": 204,
-              "ink_pixels_b": 219,
+              "mismatch_percent": 0.0246,
+              "ssim": 0.99997,
+              "mae": 0.0081,
+              "fg_accuracy": 0.91466,
+              "ink_iou": 0.84274,
+              "ink_pixels_a": 211,
+              "ink_pixels_b": 246,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
+        },
+        "external/hwplib_footnote_endnote.hwp": {
+          "direct_pages": 1,
+          "poppler_pages": 1,
+          "page_count_match": true,
+          "pages": [
+            {
+              "width": 794,
+              "height": 1123,
+              "width_a": 794,
+              "height_a": 1123,
+              "width_b": 794,
+              "height_b": 1123,
+              "mismatch_percent": 0.0373,
+              "ssim": 0.9999,
+              "mae": 0.0089,
+              "fg_accuracy": 0.94842,
+              "ink_iou": 0.90189,
+              "ink_pixels_a": 540,
+              "ink_pixels_b": 565,
+              "page": 0
+            }
+          ],
+          "calibrated_on_platform": true
         },
         "external/hwplib_grouped_shapes.hwp": {
           "direct_pages": 1,
@@ -3657,7 +3468,47 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
+        },
+        "external/hwplib_header_footer.hwp": {
+          "direct_pages": 2,
+          "poppler_pages": 2,
+          "page_count_match": true,
+          "pages": [
+            {
+              "width": 794,
+              "height": 1123,
+              "width_a": 794,
+              "height_a": 1123,
+              "width_b": 794,
+              "height_b": 1123,
+              "mismatch_percent": 0.8476,
+              "ssim": 0.99742,
+              "mae": 0.2538,
+              "fg_accuracy": 0.94251,
+              "ink_iou": 0.89126,
+              "ink_pixels_a": 8027,
+              "ink_pixels_b": 8688,
+              "page": 0
+            },
+            {
+              "width": 794,
+              "height": 1123,
+              "width_a": 794,
+              "height_a": 1123,
+              "width_b": 794,
+              "height_b": 1123,
+              "mismatch_percent": 0.072,
+              "ssim": 0.99973,
+              "mae": 0.0228,
+              "fg_accuracy": 0.946,
+              "ink_iou": 0.89754,
+              "ink_pixels_a": 667,
+              "ink_pixels_b": 722,
+              "page": 1
+            }
+          ],
+          "calibrated_on_platform": true
         },
         "external/hwplib_hidden_comment.hwp": {
           "direct_pages": 1,
@@ -3681,7 +3532,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_line_rect_ellipse.hwp": {
           "direct_pages": 1,
@@ -3705,7 +3556,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_master_page.hwp": {
           "direct_pages": 1,
@@ -3719,17 +3570,41 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.0391,
-              "ssim": 0.99992,
-              "mae": 0.0143,
-              "fg_accuracy": 0.93605,
-              "ink_iou": 0.87978,
-              "ink_pixels_a": 324,
-              "ink_pixels_b": 364,
+              "mismatch_percent": 0.0381,
+              "ssim": 0.99994,
+              "mae": 0.0131,
+              "fg_accuracy": 0.91907,
+              "ink_iou": 0.85025,
+              "ink_pixels_a": 343,
+              "ink_pixels_b": 386,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
+        },
+        "external/hwplib_merging_cell.hwp": {
+          "direct_pages": 1,
+          "poppler_pages": 1,
+          "page_count_match": true,
+          "pages": [
+            {
+              "width": 794,
+              "height": 1123,
+              "width_a": 794,
+              "height_a": 1123,
+              "width_b": 794,
+              "height_b": 1123,
+              "mismatch_percent": 0.5563,
+              "ssim": 0.99629,
+              "mae": 0.3301,
+              "fg_accuracy": 0.94979,
+              "ink_iou": 0.90439,
+              "ink_pixels_a": 11366,
+              "ink_pixels_b": 11679,
+              "page": 0
+            }
+          ],
+          "calibrated_on_platform": true
         },
         "external/hwplib_new_number.hwp": {
           "direct_pages": 2,
@@ -3769,7 +3644,7 @@
               "page": 1
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_numbering_levels.hwp": {
           "direct_pages": 1,
@@ -3783,17 +3658,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.3449,
-              "ssim": 0.99947,
-              "mae": 0.1195,
-              "fg_accuracy": 0.92629,
-              "ink_iou": 0.8627,
-              "ink_pixels_a": 2955,
-              "ink_pixels_b": 3367,
+              "mismatch_percent": 0.3625,
+              "ssim": 0.99951,
+              "mae": 0.1224,
+              "fg_accuracy": 0.92608,
+              "ink_iou": 0.86234,
+              "ink_pixels_a": 3146,
+              "ink_pixels_b": 3564,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_page_hiding.hwp": {
           "direct_pages": 2,
@@ -3807,13 +3682,13 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.0151,
-              "ssim": 0.99999,
-              "mae": 0.0044,
-              "fg_accuracy": 0.97161,
-              "ink_iou": 0.94479,
-              "ink_pixels_a": 156,
-              "ink_pixels_b": 161,
+              "mismatch_percent": 0.0156,
+              "ssim": 0.99992,
+              "mae": 0.0045,
+              "fg_accuracy": 0.93811,
+              "ink_iou": 0.88344,
+              "ink_pixels_a": 144,
+              "ink_pixels_b": 163,
               "page": 0
             },
             {
@@ -3833,7 +3708,7 @@
               "page": 1
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_para_head.hwp": {
           "direct_pages": 3,
@@ -3847,13 +3722,13 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.7812,
-              "ssim": 0.99615,
-              "mae": 0.3751,
-              "fg_accuracy": 0.92455,
-              "ink_iou": 0.85968,
-              "ink_pixels_a": 8248,
-              "ink_pixels_b": 8703,
+              "mismatch_percent": 0.8031,
+              "ssim": 0.99454,
+              "mae": 0.3994,
+              "fg_accuracy": 0.91962,
+              "ink_iou": 0.8512,
+              "ink_pixels_a": 8229,
+              "ink_pixels_b": 8728,
               "page": 0
             },
             {
@@ -3863,13 +3738,13 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.7453,
-              "ssim": 0.99913,
-              "mae": 0.2028,
-              "fg_accuracy": 0.96013,
-              "ink_iou": 0.92331,
-              "ink_pixels_a": 7299,
-              "ink_pixels_b": 7624,
+              "mismatch_percent": 0.7402,
+              "ssim": 0.99786,
+              "mae": 0.2248,
+              "fg_accuracy": 0.95205,
+              "ink_iou": 0.90849,
+              "ink_pixels_a": 7003,
+              "ink_pixels_b": 7450,
               "page": 1
             },
             {
@@ -3879,17 +3754,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.4473,
-              "ssim": 0.99949,
-              "mae": 0.1199,
-              "fg_accuracy": 0.96456,
-              "ink_iou": 0.93156,
-              "ink_pixels_a": 5640,
-              "ink_pixels_b": 5874,
+              "mismatch_percent": 0.4502,
+              "ssim": 0.99897,
+              "mae": 0.1347,
+              "fg_accuracy": 0.95985,
+              "ink_iou": 0.92281,
+              "ink_pixels_a": 5591,
+              "ink_pixels_b": 5842,
               "page": 2
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_picture.hwp": {
           "direct_pages": 1,
@@ -3913,7 +3788,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_polygon.hwp": {
           "direct_pages": 1,
@@ -3937,7 +3812,31 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
+        },
+        "external/hwplib_table.hwp": {
+          "direct_pages": 1,
+          "poppler_pages": 1,
+          "page_count_match": true,
+          "pages": [
+            {
+              "width": 794,
+              "height": 1123,
+              "width_a": 794,
+              "height_a": 1123,
+              "width_b": 794,
+              "height_b": 1123,
+              "mismatch_percent": 0.1467,
+              "ssim": 0.99981,
+              "mae": 0.0453,
+              "fg_accuracy": 0.98332,
+              "ink_iou": 0.96719,
+              "ink_pixels_a": 5153,
+              "ink_pixels_b": 5279,
+              "page": 0
+            }
+          ],
+          "calibrated_on_platform": true
         },
         "external/hwplib_textbox.hwp": {
           "direct_pages": 1,
@@ -3951,17 +3850,65 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.0695,
+              "mismatch_percent": 0.0681,
               "ssim": 0.99945,
-              "mae": 0.0431,
-              "fg_accuracy": 0.90741,
-              "ink_iou": 0.83051,
-              "ink_pixels_a": 785,
-              "ink_pixels_b": 835,
+              "mae": 0.0426,
+              "fg_accuracy": 0.89925,
+              "ink_iou": 0.81695,
+              "ink_pixels_a": 772,
+              "ink_pixels_b": 836,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
+        },
+        "external/hwpxlib_change_track.hwpx": {
+          "direct_pages": 1,
+          "poppler_pages": 1,
+          "page_count_match": true,
+          "pages": [
+            {
+              "width": 794,
+              "height": 1123,
+              "width_a": 794,
+              "height_a": 1123,
+              "width_b": 794,
+              "height_b": 1123,
+              "mismatch_percent": 0.0579,
+              "ssim": 0.99991,
+              "mae": 0.0194,
+              "fg_accuracy": 0.93605,
+              "ink_iou": 0.87979,
+              "ink_pixels_a": 516,
+              "ink_pixels_b": 563,
+              "page": 0
+            }
+          ],
+          "calibrated_on_platform": true
+        },
+        "external/hwpxlib_header_footer.hwpx": {
+          "direct_pages": 1,
+          "poppler_pages": 1,
+          "page_count_match": true,
+          "pages": [
+            {
+              "width": 794,
+              "height": 1123,
+              "width_a": 794,
+              "height_a": 1123,
+              "width_b": 794,
+              "height_b": 1123,
+              "mismatch_percent": 0.064,
+              "ssim": 0.9999,
+              "mae": 0.0208,
+              "fg_accuracy": 0.93118,
+              "ink_iou": 0.87122,
+              "ink_pixels_a": 549,
+              "ink_pixels_b": 628,
+              "page": 0
+            }
+          ],
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_highlighted_table.hwpx": {
           "direct_pages": 1,
@@ -3975,17 +3922,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.3812,
-              "ssim": 0.99966,
-              "mae": 0.122,
-              "fg_accuracy": 0.95573,
-              "ink_iou": 0.91522,
-              "ink_pixels_a": 5746,
-              "ink_pixels_b": 6182,
+              "mismatch_percent": 0.401,
+              "ssim": 0.99963,
+              "mae": 0.1334,
+              "fg_accuracy": 0.96163,
+              "ink_iou": 0.9261,
+              "ink_pixels_a": 5942,
+              "ink_pixels_b": 6281,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_multi_column.hwpx": {
           "direct_pages": 3,
@@ -3999,13 +3946,13 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.1887,
-              "ssim": 0.9996,
-              "mae": 0.0529,
-              "fg_accuracy": 0.95974,
-              "ink_iou": 0.9226,
-              "ink_pixels_a": 1820,
-              "ink_pixels_b": 1906,
+              "mismatch_percent": 0.1834,
+              "ssim": 0.99931,
+              "mae": 0.0533,
+              "fg_accuracy": 0.93659,
+              "ink_iou": 0.88074,
+              "ink_pixels_a": 1753,
+              "ink_pixels_b": 1890,
               "page": 0
             },
             {
@@ -4015,13 +3962,13 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.192,
-              "ssim": 0.99964,
-              "mae": 0.0547,
-              "fg_accuracy": 0.96843,
-              "ink_iou": 0.93879,
-              "ink_pixels_a": 1859,
-              "ink_pixels_b": 1910,
+              "mismatch_percent": 0.1859,
+              "ssim": 0.99926,
+              "mae": 0.0537,
+              "fg_accuracy": 0.95099,
+              "ink_iou": 0.90656,
+              "ink_pixels_a": 1843,
+              "ink_pixels_b": 1993,
               "page": 1
             },
             {
@@ -4031,17 +3978,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.2102,
-              "ssim": 0.99957,
-              "mae": 0.059,
-              "fg_accuracy": 0.96646,
-              "ink_iou": 0.9351,
-              "ink_pixels_a": 2060,
-              "ink_pixels_b": 2114,
+              "mismatch_percent": 0.2027,
+              "ssim": 0.99928,
+              "mae": 0.0612,
+              "fg_accuracy": 0.95096,
+              "ink_iou": 0.9065,
+              "ink_pixels_a": 1960,
+              "ink_pixels_b": 2118,
               "page": 2
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_multipara.hwpx": {
           "direct_pages": 1,
@@ -4055,17 +4002,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 6.3038,
-              "ssim": 0.98999,
-              "mae": 2.0883,
-              "fg_accuracy": 0.93276,
-              "ink_iou": 0.874,
-              "ink_pixels_a": 54665,
-              "ink_pixels_b": 61225,
+              "mismatch_percent": 6.5948,
+              "ssim": 0.98972,
+              "mae": 2.2081,
+              "fg_accuracy": 0.93425,
+              "ink_iou": 0.87662,
+              "ink_pixels_a": 58363,
+              "ink_pixels_b": 65139,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_nested_rect.hwpx": {
           "direct_pages": 1,
@@ -4079,17 +4026,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.1899,
-              "ssim": 0.9997,
-              "mae": 0.064,
-              "fg_accuracy": 0.97848,
-              "ink_iou": 0.95786,
-              "ink_pixels_a": 3567,
-              "ink_pixels_b": 3681,
+              "mismatch_percent": 0.1933,
+              "ssim": 0.99974,
+              "mae": 0.067,
+              "fg_accuracy": 0.97044,
+              "ink_iou": 0.94257,
+              "ink_pixels_a": 3630,
+              "ink_pixels_b": 3812,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_nested_table.hwpx": {
           "direct_pages": 1,
@@ -4103,17 +4050,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.4134,
+              "mismatch_percent": 0.4188,
               "ssim": 0.99905,
-              "mae": 0.1118,
-              "fg_accuracy": 0.99406,
-              "ink_iou": 0.98819,
-              "ink_pixels_a": 34337,
-              "ink_pixels_b": 34367,
+              "mae": 0.116,
+              "fg_accuracy": 0.99178,
+              "ink_iou": 0.98369,
+              "ink_pixels_a": 34274,
+              "ink_pixels_b": 34423,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_page_functions.hwpx": {
           "direct_pages": 1,
@@ -4127,17 +4074,41 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.0665,
+              "mismatch_percent": 0.0694,
               "ssim": 0.99989,
-              "mae": 0.0241,
-              "fg_accuracy": 0.91702,
-              "ink_iou": 0.84676,
-              "ink_pixels_a": 543,
-              "ink_pixels_b": 626,
+              "mae": 0.0249,
+              "fg_accuracy": 0.90643,
+              "ink_iou": 0.82887,
+              "ink_pixels_a": 561,
+              "ink_pixels_b": 668,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
+        },
+        "external/hwpxlib_pagesize_margin.hwpx": {
+          "direct_pages": 1,
+          "poppler_pages": 1,
+          "page_count_match": true,
+          "pages": [
+            {
+              "width": 1376,
+              "height": 972,
+              "width_a": 1376,
+              "height_a": 972,
+              "width_b": 1376,
+              "height_b": 972,
+              "mismatch_percent": 0.0,
+              "ssim": 1.0,
+              "mae": 0.0,
+              "fg_accuracy": 1.0,
+              "ink_iou": 1.0,
+              "ink_pixels_a": 0,
+              "ink_pixels_b": 0,
+              "page": 0
+            }
+          ],
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_para_head.hwpx": {
           "direct_pages": 1,
@@ -4151,17 +4122,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.7155,
-              "ssim": 0.999,
-              "mae": 0.2317,
-              "fg_accuracy": 0.93896,
-              "ink_iou": 0.88493,
-              "ink_pixels_a": 6362,
-              "ink_pixels_b": 7038,
+              "mismatch_percent": 0.73,
+              "ssim": 0.99825,
+              "mae": 0.2284,
+              "fg_accuracy": 0.92282,
+              "ink_iou": 0.85669,
+              "ink_pixels_a": 6582,
+              "ink_pixels_b": 7540,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_project_plan.hwpx": {
           "direct_pages": 2,
@@ -4175,13 +4146,13 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 1.6524,
-              "ssim": 0.96922,
-              "mae": 0.676,
-              "fg_accuracy": 0.80855,
-              "ink_iou": 0.67863,
-              "ink_pixels_a": 23099,
-              "ink_pixels_b": 18264,
+              "mismatch_percent": 1.6818,
+              "ssim": 0.96768,
+              "mae": 0.7106,
+              "fg_accuracy": 0.80737,
+              "ink_iou": 0.67697,
+              "ink_pixels_a": 23532,
+              "ink_pixels_b": 18508,
               "page": 0
             },
             {
@@ -4191,17 +4162,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.011,
-              "ssim": 0.99998,
-              "mae": 0.0026,
-              "fg_accuracy": 0.93694,
-              "ink_iou": 0.88136,
-              "ink_pixels_a": 106,
-              "ink_pixels_b": 116,
+              "mismatch_percent": 0.0101,
+              "ssim": 0.99999,
+              "mae": 0.0025,
+              "fg_accuracy": 0.94222,
+              "ink_iou": 0.89076,
+              "ink_pixels_a": 107,
+              "ink_pixels_b": 118,
               "page": 1
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_sample1.hwpx": {
           "direct_pages": 1,
@@ -4215,17 +4186,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.141,
-              "ssim": 0.99795,
-              "mae": 0.1102,
-              "fg_accuracy": 0.80522,
-              "ink_iou": 0.67395,
-              "ink_pixels_a": 1501,
-              "ink_pixels_b": 1333,
+              "mismatch_percent": 0.1438,
+              "ssim": 0.99788,
+              "mae": 0.1117,
+              "fg_accuracy": 0.80206,
+              "ink_iou": 0.66954,
+              "ink_pixels_a": 1541,
+              "ink_pixels_b": 1369,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_arc.hwpx": {
           "direct_pages": 1,
@@ -4239,17 +4210,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.1244,
-              "ssim": 0.9996,
-              "mae": 0.0408,
-              "fg_accuracy": 0.99728,
-              "ink_iou": 0.99457,
-              "ink_pixels_a": 20141,
-              "ink_pixels_b": 20245,
+              "mismatch_percent": 0.1257,
+              "ssim": 0.99949,
+              "mae": 0.0416,
+              "fg_accuracy": 0.997,
+              "ink_iou": 0.99402,
+              "ink_pixels_a": 20134,
+              "ink_pixels_b": 20247,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_buttons.hwpx": {
           "direct_pages": 1,
@@ -4273,7 +4244,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_combobox.hwpx": {
           "direct_pages": 1,
@@ -4297,7 +4268,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_compose.hwpx": {
           "direct_pages": 1,
@@ -4321,7 +4292,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_connectline.hwpx": {
           "direct_pages": 1,
@@ -4345,7 +4316,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_container.hwpx": {
           "direct_pages": 1,
@@ -4369,7 +4340,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_curve.hwpx": {
           "direct_pages": 1,
@@ -4393,7 +4364,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_dutmal.hwpx": {
           "direct_pages": 1,
@@ -4407,17 +4378,17 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.0451,
+              "mismatch_percent": 0.0445,
               "ssim": 0.99993,
-              "mae": 0.0142,
-              "fg_accuracy": 0.97185,
-              "ink_iou": 0.94524,
-              "ink_pixels_a": 400,
-              "ink_pixels_b": 417,
+              "mae": 0.0155,
+              "fg_accuracy": 0.95778,
+              "ink_iou": 0.91898,
+              "ink_pixels_a": 397,
+              "ink_pixels_b": 432,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_edit.hwpx": {
           "direct_pages": 1,
@@ -4441,7 +4412,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_ellipse.hwpx": {
           "direct_pages": 1,
@@ -4465,7 +4436,31 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
+        },
+        "external/hwpxlib_simple_equation.hwpx": {
+          "direct_pages": 1,
+          "poppler_pages": 1,
+          "page_count_match": true,
+          "pages": [
+            {
+              "width": 794,
+              "height": 1123,
+              "width_a": 794,
+              "height_a": 1123,
+              "width_b": 794,
+              "height_b": 1123,
+              "mismatch_percent": 0.0682,
+              "ssim": 0.99993,
+              "mae": 0.0193,
+              "fg_accuracy": 0.94437,
+              "ink_iou": 0.8946,
+              "ink_pixels_a": 725,
+              "ink_pixels_b": 785,
+              "page": 0
+            }
+          ],
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_line.hwpx": {
           "direct_pages": 1,
@@ -4489,7 +4484,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_picture.hwpx": {
           "direct_pages": 1,
@@ -4513,7 +4508,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_polygon.hwpx": {
           "direct_pages": 1,
@@ -4537,7 +4532,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_rectangle.hwpx": {
           "direct_pages": 1,
@@ -4551,17 +4546,41 @@
               "height_a": 1123,
               "width_b": 794,
               "height_b": 1123,
-              "mismatch_percent": 0.0156,
+              "mismatch_percent": 0.016,
               "ssim": 0.99998,
               "mae": 0.0047,
-              "fg_accuracy": 0.99589,
-              "ink_iou": 0.99181,
-              "ink_pixels_a": 1092,
-              "ink_pixels_b": 1097,
+              "fg_accuracy": 0.99128,
+              "ink_iou": 0.98271,
+              "ink_pixels_a": 1080,
+              "ink_pixels_b": 1099,
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
+        },
+        "external/hwpxlib_simple_table.hwpx": {
+          "direct_pages": 1,
+          "poppler_pages": 1,
+          "page_count_match": true,
+          "pages": [
+            {
+              "width": 794,
+              "height": 1123,
+              "width_a": 794,
+              "height_a": 1123,
+              "width_b": 794,
+              "height_b": 1123,
+              "mismatch_percent": 0.0225,
+              "ssim": 0.99997,
+              "mae": 0.0072,
+              "fg_accuracy": 0.99606,
+              "ink_iou": 0.99215,
+              "ink_pixels_a": 1394,
+              "ink_pixels_b": 1399,
+              "page": 0
+            }
+          ],
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_textart.hwpx": {
           "direct_pages": 1,
@@ -4585,7 +4604,7 @@
               "page": 0
             }
           ],
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         }
       },
       "office_engine_cross_check": {
@@ -4593,6 +4612,9 @@
           "direct_pages": 1,
           "office_pages": 1,
           "page_count_match": true,
+          "text_recall": 0.6538,
+          "ref_tokens": 26,
+          "office_text_chars": 95,
           "page0": {
             "width": 794,
             "height": 1123,
@@ -4600,23 +4622,24 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 6.452,
-            "ssim": 0.94547,
-            "mae": 6.1416,
-            "fg_accuracy": 0.2,
-            "ink_iou": 0.1111,
-            "ink_pixels_a": 11944,
+            "mismatch_percent": 6.2842,
+            "ssim": 0.94929,
+            "mae": 6.4095,
+            "fg_accuracy": 0.16936,
+            "ink_iou": 0.09251,
+            "ink_pixels_a": 9423,
             "ink_pixels_b": 51784,
             "page": 0
           },
-          "text_recall": 0.6538,
-          "ref_tokens": 26,
-          "office_text_chars": 95
+          "calibrated_on_platform": true
         },
         "valid/sample_demo.hwp::odt": {
           "direct_pages": 1,
           "office_pages": 1,
           "page_count_match": true,
+          "text_recall": 1.0,
+          "ref_tokens": 56,
+          "office_text_chars": 181,
           "page0": {
             "width": 794,
             "height": 1123,
@@ -4624,23 +4647,24 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 2.2518,
-            "ssim": 0.89863,
-            "mae": 3.1352,
-            "fg_accuracy": 0.123,
-            "ink_iou": 0.0655,
-            "ink_pixels_a": 14975,
-            "ink_pixels_b": 15020,
+            "mismatch_percent": 2.9665,
+            "ssim": 0.90317,
+            "mae": 4.2583,
+            "fg_accuracy": 0.16124,
+            "ink_iou": 0.08769,
+            "ink_pixels_a": 13559,
+            "ink_pixels_b": 15019,
             "page": 0
           },
-          "text_recall": 1.0,
-          "ref_tokens": 56,
-          "office_text_chars": 181
+          "calibrated_on_platform": true
         },
         "valid/sample_demo.hwp::docx": {
           "direct_pages": 1,
           "office_pages": 1,
           "page_count_match": true,
+          "text_recall": 0.8929,
+          "ref_tokens": 56,
+          "office_text_chars": 164,
           "page0": {
             "width": 794,
             "height": 1123,
@@ -4648,74 +4672,24 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 2.2659,
-            "ssim": 0.90389,
-            "mae": 3.1925,
-            "fg_accuracy": 0.0964,
-            "ink_iou": 0.0506,
-            "ink_pixels_a": 14975,
+            "mismatch_percent": 2.9674,
+            "ssim": 0.9008,
+            "mae": 4.3221,
+            "fg_accuracy": 0.08403,
+            "ink_iou": 0.04386,
+            "ink_pixels_a": 13559,
             "ink_pixels_b": 13692,
             "page": 0
           },
-          "text_recall": 0.9643,
-          "ref_tokens": 56,
-          "office_text_chars": 173
-        },
-        "external/hwplib_table.hwp::odt": {
-          "direct_pages": 1,
-          "office_pages": 1,
-          "page_count_match": true,
-          "page0": {
-            "width": 794,
-            "height": 1123,
-            "width_a": 794,
-            "height_a": 1123,
-            "width_b": 794,
-            "height_b": 1123,
-            "mismatch_percent": 1.6388,
-            "ssim": 0.9287,
-            "mae": 2.4037,
-            "fg_accuracy": 0.0555,
-            "ink_iou": 0.0285,
-            "ink_pixels_a": 8947,
-            "ink_pixels_b": 6691,
-            "page": 0
-          },
-          "text_recall": 1.0,
-          "ref_tokens": 10,
-          "office_text_chars": 30
-        },
-        "external/hwpxlib_simple_table.hwpx::odt": {
-          "direct_pages": 1,
-          "office_pages": 1,
-          "page_count_match": true,
-          "page0": {
-            "width": 794,
-            "height": 1123,
-            "width_a": 794,
-            "height_a": 1123,
-            "width_b": 794,
-            "height_b": 1123,
-            "mismatch_percent": 0.6284,
-            "ssim": 0.96824,
-            "mae": 1.1085,
-            "fg_accuracy": 0.0284,
-            "ink_iou": 0.0144,
-            "ink_pixels_a": 2237,
-            "ink_pixels_b": 2620,
-            "page": 0
-          },
-          "text_recall": 1.0,
-          "ref_tokens": 5,
-          "office_text_chars": 5
+          "calibrated_on_platform": true
         },
         "valid/multipage_report.hwp::odt": {
           "direct_pages": 5,
-          "office_pages": 5,
-          "page_count_match": true,
+          "office_pages": 6,
+          "page_count_match": false,
           "text_recall": 1.0,
           "ref_tokens": 1328,
-          "office_text_chars": 5194,
+          "office_text_chars": 5284,
           "page0": {
             "width": 794,
             "height": 1123,
@@ -4723,24 +4697,24 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 10.8463,
-            "ssim": 0.69659,
-            "mae": 14.4478,
-            "fg_accuracy": 0.11027,
-            "ink_iou": 0.05835,
-            "ink_pixels_a": 67774,
-            "ink_pixels_b": 32978,
+            "mismatch_percent": 14.0458,
+            "ssim": 0.6285,
+            "mae": 18.8089,
+            "fg_accuracy": 0.17882,
+            "ink_iou": 0.09819,
+            "ink_pixels_a": 69189,
+            "ink_pixels_b": 67226,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "valid/multipage_report.hwp::docx": {
           "direct_pages": 5,
-          "office_pages": 5,
-          "page_count_match": true,
+          "office_pages": 7,
+          "page_count_match": false,
           "text_recall": 1.0,
           "ref_tokens": 1328,
-          "office_text_chars": 5194,
+          "office_text_chars": 5374,
           "page0": {
             "width": 794,
             "height": 1123,
@@ -4748,16 +4722,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 10.3783,
-            "ssim": 0.71674,
-            "mae": 13.6829,
-            "fg_accuracy": 0.1317,
-            "ink_iou": 0.07049,
-            "ink_pixels_a": 67774,
-            "ink_pixels_b": 30390,
+            "mismatch_percent": 14.0579,
+            "ssim": 0.62181,
+            "mae": 18.6251,
+            "fg_accuracy": 0.14508,
+            "ink_iou": 0.07821,
+            "ink_pixels_a": 69189,
+            "ink_pixels_b": 64243,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "valid/typography_math.hwp::odt": {
           "direct_pages": 2,
@@ -4773,24 +4747,24 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 2.4571,
-            "ssim": 0.92621,
-            "mae": 3.2061,
-            "fg_accuracy": 0.0783,
-            "ink_iou": 0.04075,
-            "ink_pixels_a": 15745,
-            "ink_pixels_b": 6885,
+            "mismatch_percent": 3.6744,
+            "ssim": 0.89883,
+            "mae": 4.8048,
+            "fg_accuracy": 0.16262,
+            "ink_iou": 0.0885,
+            "ink_pixels_a": 16392,
+            "ink_pixels_b": 18955,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "valid/typography_math.hwp::docx": {
           "direct_pages": 2,
           "office_pages": 2,
           "page_count_match": true,
-          "text_recall": 0.9626,
+          "text_recall": 0.9252,
           "ref_tokens": 107,
-          "office_text_chars": 300,
+          "office_text_chars": 276,
           "page0": {
             "width": 794,
             "height": 1123,
@@ -4798,16 +4772,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 2.3569,
-            "ssim": 0.92874,
-            "mae": 3.0867,
-            "fg_accuracy": 0.07957,
-            "ink_iou": 0.04143,
-            "ink_pixels_a": 15745,
-            "ink_pixels_b": 5997,
+            "mismatch_percent": 3.5215,
+            "ssim": 0.89392,
+            "mae": 4.6643,
+            "fg_accuracy": 0.09315,
+            "ink_iou": 0.04885,
+            "ink_pixels_a": 16392,
+            "ink_pixels_b": 16093,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "valid/distribution_viewtext.hwp::odt": {
           "direct_pages": 1,
@@ -4823,16 +4797,41 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 0.5216,
-            "ssim": 0.98743,
-            "mae": 0.6406,
-            "fg_accuracy": 0.30304,
-            "ink_iou": 0.17858,
-            "ink_pixels_a": 3448,
-            "ink_pixels_b": 1977,
+            "mismatch_percent": 0.7276,
+            "ssim": 0.98159,
+            "mae": 0.9307,
+            "fg_accuracy": 0.2047,
+            "ink_iou": 0.11402,
+            "ink_pixels_a": 3364,
+            "ink_pixels_b": 3749,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
+        },
+        "external/hwplib_table.hwp::odt": {
+          "direct_pages": 1,
+          "office_pages": 1,
+          "page_count_match": true,
+          "text_recall": 1.0,
+          "ref_tokens": 10,
+          "office_text_chars": 30,
+          "page0": {
+            "width": 794,
+            "height": 1123,
+            "width_a": 794,
+            "height_a": 1123,
+            "width_b": 794,
+            "height_b": 1123,
+            "mismatch_percent": 1.0206,
+            "ssim": 0.93774,
+            "mae": 2.252,
+            "fg_accuracy": 0.2342,
+            "ink_iou": 0.13263,
+            "ink_pixels_a": 5153,
+            "ink_pixels_b": 6205,
+            "page": 0
+          },
+          "calibrated_on_platform": true
         },
         "external/hwplib_table.hwp::docx": {
           "direct_pages": 1,
@@ -4848,16 +4847,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 1.0276,
-            "ssim": 0.93601,
-            "mae": 2.2884,
-            "fg_accuracy": 0.15053,
-            "ink_iou": 0.08139,
-            "ink_pixels_a": 5237,
-            "ink_pixels_b": 5007,
+            "mismatch_percent": 1.0542,
+            "ssim": 0.9354,
+            "mae": 2.3402,
+            "fg_accuracy": 0.1579,
+            "ink_iou": 0.08572,
+            "ink_pixels_a": 5153,
+            "ink_pixels_b": 5385,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_merging_cell.hwp::odt": {
           "direct_pages": 1,
@@ -4873,16 +4872,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 2.0112,
-            "ssim": 0.90058,
-            "mae": 4.0379,
-            "fg_accuracy": 0.22195,
-            "ink_iou": 0.12483,
-            "ink_pixels_a": 11382,
-            "ink_pixels_b": 10947,
+            "mismatch_percent": 2.4169,
+            "ssim": 0.89096,
+            "mae": 4.9338,
+            "fg_accuracy": 0.20615,
+            "ink_iou": 0.11492,
+            "ink_pixels_a": 11366,
+            "ink_pixels_b": 14828,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_merging_cell.hwp::docx": {
           "direct_pages": 1,
@@ -4898,16 +4897,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 1.9586,
-            "ssim": 0.90551,
-            "mae": 3.8928,
-            "fg_accuracy": 0.23877,
-            "ink_iou": 0.13557,
-            "ink_pixels_a": 11382,
-            "ink_pixels_b": 10371,
+            "mismatch_percent": 2.0938,
+            "ssim": 0.89931,
+            "mae": 4.0693,
+            "fg_accuracy": 0.24619,
+            "ink_iou": 0.14037,
+            "ink_pixels_a": 11366,
+            "ink_pixels_b": 11974,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_header_footer.hwp::odt": {
           "direct_pages": 2,
@@ -4923,16 +4922,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 1.2703,
-            "ssim": 0.95621,
-            "mae": 1.7518,
-            "fg_accuracy": 0.00713,
-            "ink_iou": 0.00358,
-            "ink_pixels_a": 7875,
-            "ink_pixels_b": 3352,
+            "mismatch_percent": 1.4953,
+            "ssim": 0.95097,
+            "mae": 2.2347,
+            "fg_accuracy": 0.02423,
+            "ink_iou": 0.01226,
+            "ink_pixels_a": 8027,
+            "ink_pixels_b": 5344,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_footnote_endnote.hwp::odt": {
           "direct_pages": 1,
@@ -4948,16 +4947,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 0.099,
+            "mismatch_percent": 0.0834,
             "ssim": 0.99527,
-            "mae": 0.1793,
-            "fg_accuracy": 0.05947,
-            "ink_iou": 0.03065,
-            "ink_pixels_a": 528,
-            "ink_pixels_b": 380,
+            "mae": 0.1371,
+            "fg_accuracy": 0.08752,
+            "ink_iou": 0.04576,
+            "ink_pixels_a": 540,
+            "ink_pixels_b": 237,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_numbering_levels.hwp::odt": {
           "direct_pages": 1,
@@ -4973,21 +4972,21 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 0.3447,
-            "ssim": 0.98863,
-            "mae": 0.4562,
-            "fg_accuracy": 0.0039,
-            "ink_iou": 0.00196,
-            "ink_pixels_a": 2955,
-            "ink_pixels_b": 119,
+            "mismatch_percent": 0.6914,
+            "ssim": 0.97992,
+            "mae": 0.9052,
+            "fg_accuracy": 0.07514,
+            "ink_iou": 0.03904,
+            "ink_pixels_a": 3146,
+            "ink_pixels_b": 3162,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_para_head.hwp::odt": {
           "direct_pages": 3,
-          "office_pages": 4,
-          "page_count_match": false,
+          "office_pages": 3,
+          "page_count_match": true,
           "text_recall": 1.0,
           "ref_tokens": 129,
           "office_text_chars": 236,
@@ -4998,21 +4997,21 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 1.276,
-            "ssim": 0.94927,
-            "mae": 1.9372,
-            "fg_accuracy": 0.01703,
-            "ink_iou": 0.00859,
-            "ink_pixels_a": 8248,
-            "ink_pixels_b": 3142,
+            "mismatch_percent": 1.4246,
+            "ssim": 0.94821,
+            "mae": 2.2944,
+            "fg_accuracy": 0.06441,
+            "ink_iou": 0.03328,
+            "ink_pixels_a": 8229,
+            "ink_pixels_b": 4844,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_clickhere_field.hwp::odt": {
           "direct_pages": 2,
-          "office_pages": 2,
-          "page_count_match": true,
+          "office_pages": 4,
+          "page_count_match": false,
           "text_recall": 1.0,
           "ref_tokens": 702,
           "office_text_chars": 2807,
@@ -5023,24 +5022,24 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 1.7372,
-            "ssim": 0.9383,
-            "mae": 2.7559,
-            "fg_accuracy": 0.06579,
-            "ink_iou": 0.03401,
-            "ink_pixels_a": 12845,
-            "ink_pixels_b": 3419,
+            "mismatch_percent": 8.1175,
+            "ssim": 0.78192,
+            "mae": 10.5606,
+            "fg_accuracy": 0.02908,
+            "ink_iou": 0.01475,
+            "ink_pixels_a": 13516,
+            "ink_pixels_b": 58638,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwplib_distribution.hwp::odt": {
           "direct_pages": 2,
           "office_pages": 3,
           "page_count_match": false,
-          "text_recall": 0.998,
+          "text_recall": 1.0,
           "ref_tokens": 504,
-          "office_text_chars": 1567,
+          "office_text_chars": 1570,
           "page0": {
             "width": 794,
             "height": 1123,
@@ -5048,16 +5047,41 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 8.3252,
-            "ssim": 0.7548,
-            "mae": 11.4258,
-            "fg_accuracy": 0.02295,
-            "ink_iou": 0.01161,
-            "ink_pixels_a": 69124,
-            "ink_pixels_b": 5736,
+            "mismatch_percent": 14.1274,
+            "ssim": 0.65388,
+            "mae": 19.6208,
+            "fg_accuracy": 0.13469,
+            "ink_iou": 0.07221,
+            "ink_pixels_a": 71491,
+            "ink_pixels_b": 61699,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
+        },
+        "external/hwpxlib_simple_table.hwpx::odt": {
+          "direct_pages": 1,
+          "office_pages": 1,
+          "page_count_match": true,
+          "text_recall": 1.0,
+          "ref_tokens": 5,
+          "office_text_chars": 5,
+          "page0": {
+            "width": 794,
+            "height": 1123,
+            "width_a": 794,
+            "height_a": 1123,
+            "width_b": 794,
+            "height_b": 1123,
+            "mismatch_percent": 0.3079,
+            "ssim": 0.98367,
+            "mae": 0.7312,
+            "fg_accuracy": 0.16206,
+            "ink_iou": 0.08818,
+            "ink_pixels_a": 1394,
+            "ink_pixels_b": 1827,
+            "page": 0
+          },
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_simple_table.hwpx::docx": {
           "direct_pages": 1,
@@ -5073,16 +5097,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 0.2271,
-            "ssim": 0.9855,
-            "mae": 0.5325,
-            "fg_accuracy": 0.29191,
-            "ink_iou": 0.1709,
-            "ink_pixels_a": 1397,
-            "ink_pixels_b": 1371,
+            "mismatch_percent": 0.2316,
+            "ssim": 0.98544,
+            "mae": 0.5348,
+            "fg_accuracy": 0.30775,
+            "ink_iou": 0.18186,
+            "ink_pixels_a": 1394,
+            "ink_pixels_b": 1446,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_nested_table.hwpx::odt": {
           "direct_pages": 1,
@@ -5098,16 +5122,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 9.1402,
-            "ssim": 0.91422,
-            "mae": 9.0413,
-            "fg_accuracy": 0.08011,
-            "ink_iou": 0.04173,
-            "ink_pixels_a": 34337,
-            "ink_pixels_b": 51093,
+            "mismatch_percent": 9.6081,
+            "ssim": 0.90583,
+            "mae": 9.8485,
+            "fg_accuracy": 0.09476,
+            "ink_iou": 0.04974,
+            "ink_pixels_a": 34274,
+            "ink_pixels_b": 55471,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_highlighted_table.hwpx::odt": {
           "direct_pages": 1,
@@ -5123,16 +5147,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 0.8593,
-            "ssim": 0.95957,
-            "mae": 1.6919,
-            "fg_accuracy": 0.05167,
-            "ink_iou": 0.02652,
-            "ink_pixels_a": 5746,
-            "ink_pixels_b": 2266,
+            "mismatch_percent": 1.2819,
+            "ssim": 0.94831,
+            "mae": 2.2415,
+            "fg_accuracy": 0.07156,
+            "ink_iou": 0.03711,
+            "ink_pixels_a": 5942,
+            "ink_pixels_b": 5992,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_multi_column.hwpx::odt": {
           "direct_pages": 3,
@@ -5148,16 +5172,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 0.3036,
-            "ssim": 0.99153,
-            "mae": 0.3717,
-            "fg_accuracy": 0.2164,
-            "ink_iou": 0.12133,
-            "ink_pixels_a": 1820,
-            "ink_pixels_b": 1156,
+            "mismatch_percent": 0.3426,
+            "ssim": 0.98848,
+            "mae": 0.4587,
+            "fg_accuracy": 0.23274,
+            "ink_iou": 0.13169,
+            "ink_pixels_a": 1753,
+            "ink_pixels_b": 1650,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_para_head.hwpx::odt": {
           "direct_pages": 1,
@@ -5173,21 +5197,21 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 0.903,
-            "ssim": 0.96605,
-            "mae": 1.188,
-            "fg_accuracy": 0.05035,
-            "ink_iou": 0.02582,
-            "ink_pixels_a": 6362,
-            "ink_pixels_b": 1821,
+            "mismatch_percent": 1.4425,
+            "ssim": 0.95252,
+            "mae": 2.0193,
+            "fg_accuracy": 0.04972,
+            "ink_iou": 0.02549,
+            "ink_pixels_a": 6582,
+            "ink_pixels_b": 6452,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_multipara.hwpx::odt": {
           "direct_pages": 1,
-          "office_pages": 1,
-          "page_count_match": true,
+          "office_pages": 2,
+          "page_count_match": false,
           "text_recall": 1.0,
           "ref_tokens": 256,
           "office_text_chars": 835,
@@ -5198,16 +5222,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 6.4236,
-            "ssim": 0.79036,
-            "mae": 8.3456,
-            "fg_accuracy": 0.03341,
-            "ink_iou": 0.01699,
-            "ink_pixels_a": 54665,
-            "ink_pixels_b": 3393,
+            "mismatch_percent": 12.1494,
+            "ssim": 0.66426,
+            "mae": 15.4246,
+            "fg_accuracy": 0.13853,
+            "ink_iou": 0.07442,
+            "ink_pixels_a": 58363,
+            "ink_pixels_b": 55809,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "external/hwpxlib_project_plan.hwpx::odt": {
           "direct_pages": 2,
@@ -5223,16 +5247,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 4.842,
-            "ssim": 0.79051,
-            "mae": 4.423,
-            "fg_accuracy": 0.04844,
-            "ink_iou": 0.02482,
-            "ink_pixels_a": 23099,
-            "ink_pixels_b": 21493,
+            "mismatch_percent": 7.0836,
+            "ssim": 0.72367,
+            "mae": 7.0052,
+            "fg_accuracy": 0.06765,
+            "ink_iou": 0.03501,
+            "ink_pixels_a": 23532,
+            "ink_pixels_b": 41482,
             "page": 0
           },
-          "calibrated_on_platform": false
+          "calibrated_on_platform": true
         },
         "valid/sample_demo.hwp::post_edit_odt": {
           "direct_pages": 1,
@@ -5248,16 +5272,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 2.252,
-            "ssim": 0.92073,
-            "mae": 3.2567,
-            "fg_accuracy": 0.1729,
-            "ink_iou": 0.09463,
-            "ink_pixels_a": 14748,
-            "ink_pixels_b": 7403,
+            "mismatch_percent": 3.2956,
+            "ssim": 0.89849,
+            "mae": 4.7803,
+            "fg_accuracy": 0.16451,
+            "ink_iou": 0.08963,
+            "ink_pixels_a": 15050,
+            "ink_pixels_b": 16888,
             "page": 0
           },
-          "calibrated_on_platform": false,
+          "calibrated_on_platform": true,
           "edit_marker_found": true,
           "edit_target_token": "\uacf5\uacf5"
         },
@@ -5265,9 +5289,9 @@
           "direct_pages": 1,
           "office_pages": 1,
           "page_count_match": true,
-          "text_recall": 0.9643,
+          "text_recall": 0.8929,
           "ref_tokens": 56,
-          "office_text_chars": 185,
+          "office_text_chars": 176,
           "page0": {
             "width": 794,
             "height": 1123,
@@ -5275,16 +5299,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 2.2339,
-            "ssim": 0.9195,
-            "mae": 3.2348,
-            "fg_accuracy": 0.1538,
-            "ink_iou": 0.0833,
-            "ink_pixels_a": 14748,
-            "ink_pixels_b": 6956,
+            "mismatch_percent": 3.3242,
+            "ssim": 0.89447,
+            "mae": 4.8725,
+            "fg_accuracy": 0.08714,
+            "ink_iou": 0.04556,
+            "ink_pixels_a": 15050,
+            "ink_pixels_b": 15589,
             "page": 0
           },
-          "calibrated_on_platform": false,
+          "calibrated_on_platform": true,
           "edit_marker_found": true,
           "edit_target_token": "\uacf5\uacf5"
         },
@@ -5302,16 +5326,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 1.2608,
-            "ssim": 0.93241,
-            "mae": 2.7752,
-            "fg_accuracy": 0.14504,
-            "ink_iou": 0.07819,
-            "ink_pixels_a": 5646,
-            "ink_pixels_b": 6847,
+            "mismatch_percent": 1.0847,
+            "ssim": 0.9376,
+            "mae": 2.3145,
+            "fg_accuracy": 0.26794,
+            "ink_iou": 0.15469,
+            "ink_pixels_a": 5599,
+            "ink_pixels_b": 6650,
             "page": 0
           },
-          "calibrated_on_platform": false,
+          "calibrated_on_platform": true,
           "edit_marker_found": true,
           "edit_target_token": "ABC"
         },
@@ -5329,16 +5353,16 @@
             "height_a": 1123,
             "width_b": 794,
             "height_b": 1123,
-            "mismatch_percent": 0.32,
-            "ssim": 0.98367,
-            "mae": 0.6598,
-            "fg_accuracy": 0.31026,
-            "ink_iou": 0.18362,
-            "ink_pixels_a": 1914,
-            "ink_pixels_b": 1857,
+            "mismatch_percent": 0.3385,
+            "ssim": 0.98352,
+            "mae": 0.6694,
+            "fg_accuracy": 0.34075,
+            "ink_iou": 0.20537,
+            "ink_pixels_a": 1972,
+            "ink_pixels_b": 2072,
             "page": 0
           },
-          "calibrated_on_platform": false,
+          "calibrated_on_platform": true,
           "edit_marker_found": true,
           "edit_target_token": "1"
         }
@@ -5351,14 +5375,15 @@
           "height_a": 1123,
           "width_b": 794,
           "height_b": 1123,
-          "mismatch_percent": 0.611,
-          "ssim": 0.98401,
-          "mae": 1.2968,
-          "fg_accuracy": 0.301,
-          "ink_iou": 0.1772,
-          "ink_pixels_a": 4214,
-          "ink_pixels_b": 1918,
-          "page": 0
+          "mismatch_percent": 0.4452,
+          "ssim": 0.98507,
+          "mae": 0.6543,
+          "fg_accuracy": 0.45799,
+          "ink_iou": 0.29701,
+          "ink_pixels_a": 3364,
+          "ink_pixels_b": 2361,
+          "page": 0,
+          "calibrated_on_platform": true
         },
         "legacy_johab.hwp": {
           "width": 794,
@@ -5367,14 +5392,15 @@
           "height_a": 1123,
           "width_b": 794,
           "height_b": 1123,
-          "mismatch_percent": 2.156,
-          "ssim": 0.92181,
-          "mae": 2.2225,
-          "fg_accuracy": 0.0048,
-          "ink_iou": 0.0024,
-          "ink_pixels_a": 12157,
-          "ink_pixels_b": 1934,
-          "page": 0
+          "mismatch_percent": 1.3382,
+          "ssim": 0.94085,
+          "mae": 2.4415,
+          "fg_accuracy": 0.13638,
+          "ink_iou": 0.07318,
+          "ink_pixels_a": 9423,
+          "ink_pixels_b": 3673,
+          "page": 0,
+          "calibrated_on_platform": true
         }
       },
       "ruled_table_import": {
@@ -5391,7 +5417,7 @@
       },
       "deterministic_pdf": {
         "source": "valid/sample_demo.hwp",
-        "bytes": 27870,
+        "bytes": 101404,
         "byte_identical": true
       },
       "malformed_checks": [
