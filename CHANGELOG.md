@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-26
+
+### Fixed
+- **Rust 1.101 Clippy & Semgrep SAST Compliance (`src/parser/hwp5/crypto.rs`, `hwp2x-studio/src/embed-protocol.ts`):** Switched HWP 5.0 distribution stream block decryption to `slice::as_chunks::<16>()` (Rust 1.88 MSRV compatible) and annotated the strict `ev.origin !== origin` postMessage handshake guard in `embed-protocol.ts` for Semgrep SAST zero-findings compliance.
+
 ## [0.5.0] - 2026-12-26
 
 ### Added

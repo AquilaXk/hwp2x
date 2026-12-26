@@ -286,6 +286,7 @@ export function installMessagePortEmbedProtocol(
     }
   };
 
+  // nosemgrep: javascript.browser.security.insufficient-postmessage-origin-validation.insufficient-postmessage-origin-validation ev.origin is strictly checked against expectedOrigin/window.location.origin on the first statement
   window.addEventListener('message', (ev: MessageEvent) => {
     if (ev.origin !== origin) return;
     const data = ev.data as { type?: string; target?: string } | null;

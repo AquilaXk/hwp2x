@@ -77,11 +77,9 @@ pub fn decrypt_distribution_stream(raw: &[u8]) -> Result<Vec<u8>> {
 
     let header_bytes = 4 + first.data.len();
     let encrypted = &raw[header_bytes..];
-    let block_count = encrypted.len() / 16;
-    let mut out = Vec::with_capacity(block_count * 16);
-    for chunk in encrypted.chunks_exact(16) {
-        let mut arr = [0u8; 16];
-        arr.copy_from_slice(chunk);
+    let (chunks, _) = encrypted.as_chunks::<16>();
+    let mut out = Vec::with_capacity(chunks.len() * 16);
+    for &arr in chunks {
         let mut block = aes::Block::from(arr);
         cipher.decrypt_block(&mut block);
         out.extend_from_slice(&block);
