@@ -173,25 +173,27 @@ Key CLI subcommands (**42 total**):
 
 ## Benchmarks & Visual Parity
 
-All metrics below are reproduced directly from the repository-tracked corpus under `fixtures/samples/` (**30** `Apache-2.0` fixtures, `319,252 B` total: 14 synthetic valid + 10 pinned external permissive fixtures from `neolord0/hwplib` and `neolord0/hwpxlib` + 6 malformed adversarial inputs, SHA-256 pinned in `fixtures/samples/MANIFEST.sha256.tsv`). Full tables are in [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) and [docs/CORPUS_FEATURE_MATRIX.md](docs/CORPUS_FEATURE_MATRIX.md).
+All metrics below are reproduced directly from the repository-tracked corpus under `fixtures/samples/` (**74** `Apache-2.0` fixtures, `1,417,516 B` / `1.35 MiB` total: **54** pinned external permissive real-world fixtures from `neolord0/hwplib` [25 HWP 5.0] and `neolord0/hwpxlib` [29 HWPX] + **14** synthetic valid + **6** malformed adversarial inputs, SHA-256 pinned in `fixtures/samples/MANIFEST.sha256.tsv`). Full dual-platform tables and known gaps are in [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md), [docs/QUALITY_QUEUE.md](docs/QUALITY_QUEUE.md), and [docs/CORPUS_FEATURE_MATRIX.md](docs/CORPUS_FEATURE_MATRIX.md).
 
-| Verification Suite | Result |
-| :--- | :--- |
-| **Hygiene, Safety & Corpus Manifest** | `#![forbid(unsafe_code)]`, **0** prod `unwrap()`/`expect()`/`panic!`, **30 / 30** manifest hashes verified (`20` synthetic + `10` external permissive); **0** Clippy warnings (stable, MSRV 1.88.0, `wasm32`) |
-| **Recursive Public API & SemVer Guards** | **2,370** fully expanded public symbols (`reexport=0`, down **-52.9%** from `5,030`) enforced by `scripts/check_public_api.sh` + CHANGELOG-gated `scripts/check_semver.sh` (`v0.4.0`) |
-| **Tracked HWP5 ↔ HWPX All-Page Parity (96 DPI)** | **8 / 8 pages PASS** — exact **`0.000%`** mismatch, **SSIM `1.00000`**, **FG `1.0000`**, **Ink IoU `1.0000`** across `multipage_report` (5p), `sample_demo` (1p), and `typography_math` (2p) |
-| **Independent Poppler `pdftoppm` Cross-Check** | **22 / 22 pages PASS** across 16 synthetic & external fixtures — **SSIM `0.97887 – 1.00000`** (`0.000% – 2.192%` mismatch on all 10 external Apache-2.0 fixtures) |
-| **Independent Headless `soffice` Cross-Check** | **5 / 5 PASS** (native HWP 3.x + ODT/DOCX interop) — matching `1/1` page counts, **SSIM `0.91598 – 0.96817`** |
-| **Coverage, Fuzzing, Matrix & Ratchets** | Unconditional CI line coverage floor (`>= 55%`), **5** seeded `libFuzzer` targets (`fuzz/`), **15 / 15** feature-matrix gates PASS, per-page visual ratchet (`docs/visual-baseline.json`), and `<= 2.0x` median bench ratchet (`docs/bench-baseline.json`) |
+> **Oracle scope:** Automated verification uses open independent reference engines (**Poppler `pdftoppm`/`pdftotext`** and a **headless office suite `soffice`**) accounting for **91.4%** of all visual checks (`106 / 116`). Proprietary desktop viewers are outside the automated CI oracle.
+
+| Verification Suite | Linux CI Enforced (`ubuntu-latest`) | macOS Local (`aarch64`) |
+| :--- | :--- | :--- |
+| **Hygiene, Safety & Corpus Manifest** | `#![forbid(unsafe_code)]`, **0** prod `unwrap()`/`expect()`/`panic!`, **74 / 74** manifest hashes (**54** external + **20** synthetic); **0** Clippy warnings (stable, MSRV 1.88.0, `wasm32`) | Identical **74 / 74** manifest & static safety audit |
+| **Recursive Public API & Non-Bypass SemVer** | **2,370** fully expanded symbols (`reexport=0`) + non-bypass `scripts/check_semver.sh` (blocks same-commit/same-version advances, requires `### Breaking Changes`) | Identical `v0.4.0` SemVer guard |
+| **Independent Poppler `pdftoppm` Cross-Check** | **60 docs / 76 pages** enforced (`16` Ubuntu-calibrated SSIM `0.9789–1.0000` + `44` Round 3 external docs under hard floors & transfer bounds) | **60 docs / 76 pages PASS** — SSIM **`0.9692–1.0000`**, external tables **SSIM `0.9960–1.0000` / FG `0.950–0.996`** |
+| **Independent Headless `soffice` + `pdftotext`** | **30 / 30 cases** enforced (native HWP 3.x + ODT/DOCX interop + **4 post-edit `redact` ODT/DOCX reopens**; Linux CI calibrated SSIM `0.8986–0.9682`) | **30 / 30 PASS** — SSIM **`0.6966–0.9953`**, `pdftotext` recall **`0.963–1.000`** (29/29 ODT/DOCX), **4 / 4 post-edit `edit_ok=True`** |
+| **Tracked HWP5 ↔ HWPX Pairs (Self-Check)** | **8 / 8 pages PASS** — exact **`0.000%`** mismatch, **SSIM `1.00000`**, **FG `1.0000`**, **Ink IoU `1.0000`** | **8 / 8 pages PASS** — exact **`0.000%`** mismatch |
+| **Coverage, Fuzzing, Matrix & Monotonic Ratchets** | Unconditional CI line coverage floor (`>= 55%`), **5** seeded `libFuzzer` targets (`fuzz/`), **15 / 15** tightened feature-matrix gates, monotonic visual ratchet (`docs/visual-baseline.json`), `<= 2.0x` bench ratchet (`docs/bench-baseline.json`) | Identical monotonic guard & quality queue (`docs/QUALITY_QUEUE.md`) |
 
 Steady-state release median benchmarks (`python3 scripts/check_bench_regression.py --check`, warm-up + median of 5 runs × 10 iterations, enforced `<= 2.0x` in CI):
 
-| Fixture | Parse | Layout (Cold) | SVG (p0) | PNG 96 DPI (p0) | PDF (Full) |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| `valid/multipage_report.hwp` (5p) | **`1.177 ms`** | **`0.781 ms`** | **`0.015 ms`** | **`4.037 ms`** | **`0.583 ms`** |
-| `valid/sample_demo.hwpx` (1p) | **`0.804 ms`** | **`0.074 ms`** | **`0.007 ms`** | **`1.530 ms`** | **`0.038 ms`** |
-| `external/hwplib_table.hwp` (1p) | **`0.662 ms`** | **`0.042 ms`** | **`0.004 ms`** | **`1.104 ms`** | **`0.005 ms`** |
-| `external/hwpxlib_simple_table.hwpx` (1p) | **`0.604 ms`** | **`0.022 ms`** | **`0.002 ms`** | **`0.991 ms`** | **`0.003 ms`** |
+| Fixture | Linux CI (`x86_64`) Parse / Layout / PNG p0 | macOS (`aarch64`) Parse / Layout / PNG p0 |
+| :--- | ---: | ---: |
+| `valid/multipage_report.hwp` (5p) | `2.211 ms` / `1.899 ms` / `11.769 ms` | **`1.177 ms`** / **`0.781 ms`** / **`4.037 ms`** |
+| `valid/sample_demo.hwpx` (1p) | `1.859 ms` / `0.172 ms` / `4.158 ms` | **`0.804 ms`** / **`0.074 ms`** / **`1.530 ms`** |
+| `external/hwplib_table.hwp` (1p) | `1.497 ms` / `0.102 ms` / `3.520 ms` | **`0.662 ms`** / **`0.042 ms`** / **`1.104 ms`** |
+| `external/hwpxlib_simple_table.hwpx` (1p) | `1.547 ms` / `0.052 ms` / `2.598 ms` | **`0.604 ms`** / **`0.022 ms`** / **`0.991 ms`** |
 
 ## Architecture
 
@@ -247,8 +249,9 @@ This repository uses **GitHub Issues strictly for reproducible bug reports** and
 
 ## Documentation
 
-- [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — Independent reference visual parity, per-page quality ratchets & release benchmarks
-- [docs/CORPUS_FEATURE_MATRIX.md](docs/CORPUS_FEATURE_MATRIX.md) — Tracked Feature × Sample coverage matrix (30 fixtures, 15 dimensions)
+- [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — Dual-platform (Linux CI & macOS) visual parity, independent external oracle results & release benchmarks
+- [docs/QUALITY_QUEUE.md](docs/QUALITY_QUEUE.md) — Tracked worst-case visual quality queue and resolved Round 3 defects
+- [docs/CORPUS_FEATURE_MATRIX.md](docs/CORPUS_FEATURE_MATRIX.md) — Tracked Feature × Sample coverage matrix (74 fixtures, 54 external, 15 dimensions)
 - [PROVENANCE.md](PROVENANCE.md) — Specification boundary & tracked sample corpus provenance
 - [CHANGELOG.md](CHANGELOG.md) — Release history and milestone summaries
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Contribution policy and local CI verification checklist

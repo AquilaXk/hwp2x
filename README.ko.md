@@ -173,25 +173,27 @@ assert_eq!(hits.hits.len(), 1);
 
 ## 벤치마크 및 시각 정합성
 
-아래 수치는 모두 저장소에 추적된 샘플 코퍼스(`fixtures/samples/`, `Apache-2.0` 픽스처 **30개**, 총 `319,252 B`: 자체 생성 정상 14건 + `neolord0/hwplib`·`neolord0/hwpxlib` 외부 허용 라이선스 실문서 10건 + 손상 입력 6건, `fixtures/samples/MANIFEST.sha256.tsv` SHA-256 고정)에서 `--release` 빌드로 직접 재현한 실측 결과입니다. 상세 표는 [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md)와 [docs/CORPUS_FEATURE_MATRIX.md](docs/CORPUS_FEATURE_MATRIX.md)에서 확인할 수 있습니다.
+아래 수치는 모두 저장소에 추적된 샘플 코퍼스(`fixtures/samples/`, `Apache-2.0` 픽스처 **74개**, 총 `1,417,516 B` / `1.35 MiB`: `neolord0/hwplib` 25건·`neolord0/hwpxlib` 29건 외부 허용 라이선스 실문서 **54건** + 자체 생성 정상 14건 + 손상 입력 6건, `fixtures/samples/MANIFEST.sha256.tsv` SHA-256 고정)에서 `--release` 빌드로 직접 재현한 실측 결과입니다. 플랫폼별 상세 표와 남은 과제는 [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md), [docs/QUALITY_QUEUE.md](docs/QUALITY_QUEUE.md), [docs/CORPUS_FEATURE_MATRIX.md](docs/CORPUS_FEATURE_MATRIX.md)에 정리되어 있습니다.
 
-| 검증 스위트 | 결과 |
-| :--- | :--- |
-| **위생 감사·안전성·코퍼스 매니페스트** | `#![forbid(unsafe_code)]`, 프로덕션 `unwrap()`/`expect()`/`panic!` **0건**, 매니페스트 **30 / 30** 검증(자체 20 + 외부 허용 10); Clippy 경고 **0건**(stable, MSRV 1.88.0, `wasm32`) |
-| **재귀 공개 API & SemVer 가드** | 재귀 전개 공개 심볼 **2,370개**(`reexport=0`, `5,030` 대비 **-52.9%**) `scripts/check_public_api.sh` 검증 + `CHANGELOG.md` 연동 `scripts/check_semver.sh` (`v0.4.0`) |
-| **추적 HWP5 ↔ HWPX 전 페이지 정합성 (96 DPI)** | **8 / 8 페이지 PASS** — `multipage_report`(5p), `sample_demo`(1p), `typography_math`(2p) 전 페이지 **`0.000%`** 오차, **SSIM `1.00000`**, **FG `1.0000`**, **Ink IoU `1.0000`** |
-| **독립 Poppler `pdftoppm` 교차 검증** | 합성·외부 16개 문서 **22 / 22 페이지 PASS** — **SSIM `0.97887 – 1.00000`** (외부 Apache-2.0 10개 문서 전체 오차 `0.000% – 2.192%`) |
-| **독립 헤드리스 `soffice` 교차 검증** | **5 / 5 PASS** (네이티브 HWP 3.x + ODT/DOCX 상호운용) — 페이지 수 `1/1` 일치, **SSIM `0.91598 – 0.96817`** |
-| **커버리지·퍼징·기능 매트릭스·래칫** | 무조건 CI 라인 커버리지 하한(`>= 55%`), 시드 포함 `libFuzzer` **5개** 타깃(`fuzz/`), 기능 매트릭스 **15 / 15** 게이트 통과, 페이지별 시각 래칫(`docs/visual-baseline.json`), `<= 2.0x` 중앙값 벤치 래칫(`docs/bench-baseline.json`) |
+> **외부 참조 오라클 경계:** 자동 검증은 개방형 독립 참조 엔진(**Poppler `pdftoppm`/`pdftotext`** 및 **헤드리스 오피스 스위트 `soffice`**)을 사용하며 전체 시각 검증의 **91.4%**(`106 / 116`)를 차지합니다. 상용 데스크톱 뷰어는 자동 CI 오라클 범위에 포함되지 않습니다.
+
+| 검증 스위트 | Linux CI 강제 기준 (`ubuntu-latest`) | macOS 로컬 실측 (`aarch64`) |
+| :--- | :--- | :--- |
+| **위생 감사·안전성·코퍼스 매니페스트** | `#![forbid(unsafe_code)]`, 프로덕션 `unwrap()`/`expect()`/`panic!` **0건**, 매니페스트 **74 / 74** 검증(외부 허용 **54** + 자체 20); Clippy 경고 **0건**(stable, MSRV 1.88.0, `wasm32`) | 동일 **74 / 74** 매니페스트 및 정적 안전성 감사 통과 |
+| **재귀 공개 API & 비우회 SemVer 가드** | 재귀 전개 공개 심볼 **2,370개**(`reexport=0`) + 비우회 `scripts/check_semver.sh`(동일 커밋·동일 버전 제자리 전진 차단, 파괴적 변경 시 `### Breaking Changes` 필수) | 동일 `v0.4.0` SemVer 호환성 유지 |
+| **독립 Poppler `pdftoppm` 교차 검증** | **60개 문서 / 76페이지** 강제(Ubuntu 교정 16건 SSIM `0.9789–1.0000` + 신규 외부 44건 하드 플로어 및 이식 허용치 적용) | **60개 문서 / 76페이지 PASS** — SSIM **`0.9692–1.0000`**, 외부 표 문서 **SSIM `0.9960–1.0000` / FG `0.950–0.996`** |
+| **독립 헤드리스 `soffice` + `pdftotext`** | **30 / 30건** 강제(네이티브 HWP 3.x + ODT/DOCX 상호운용 + **편집 후 `redact` ODT/DOCX 재열기 4건**; Linux CI 교정 SSIM `0.8986–0.9682`) | **30 / 30 PASS** — SSIM **`0.6966–0.9953`**, ODT/DOCX 29건 전체 `pdftotext` 재현율 **`0.963–1.000`**, **편집 후 재열기 4 / 4 `edit_ok=True`** |
+| **추적 HWP5 ↔ HWPX 쌍 (자체 비교)** | **8 / 8페이지 PASS** — 전 페이지 **`0.000%`** 오차, **SSIM `1.00000`**, **FG `1.0000`**, **Ink IoU `1.0000`** | **8 / 8페이지 PASS** — 전 페이지 **`0.000%`** 오차 |
+| **커버리지·퍼징·매트릭스·단조 래칫** | 무조건 CI 라인 커버리지 하한(`>= 55%`), 시드 포함 `libFuzzer` **5개** 타깃(`fuzz/`), 강화된 기능 매트릭스 **15 / 15** 게이트, 단조 기준선 가드(`docs/visual-baseline.json`), `<= 2.0x` 벤치 래칫(`docs/bench-baseline.json`) | 동일 단조 기준선 가드 및 품질 큐(`docs/QUALITY_QUEUE.md`) |
 
 릴리스 중앙값 벤치마크 (`python3 scripts/check_bench_regression.py --check`, 워밍업 + 5회 중앙값 × 10반복, CI `<= 2.0x` 래칫):
 
-| 픽스처 | 파싱 | 콜드 레이아웃 | SVG (p0) | PNG 96 DPI (p0) | PDF (전체) |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| `valid/multipage_report.hwp` (5p) | **`1.177 ms`** | **`0.781 ms`** | **`0.015 ms`** | **`4.037 ms`** | **`0.583 ms`** |
-| `valid/sample_demo.hwpx` (1p) | **`0.804 ms`** | **`0.074 ms`** | **`0.007 ms`** | **`1.530 ms`** | **`0.038 ms`** |
-| `external/hwplib_table.hwp` (1p) | **`0.662 ms`** | **`0.042 ms`** | **`0.004 ms`** | **`1.104 ms`** | **`0.005 ms`** |
-| `external/hwpxlib_simple_table.hwpx` (1p) | **`0.604 ms`** | **`0.022 ms`** | **`0.002 ms`** | **`0.991 ms`** | **`0.003 ms`** |
+| 픽스처 | Linux CI (`x86_64`) 파싱 / 레이아웃 / PNG p0 | macOS (`aarch64`) 파싱 / 레이아웃 / PNG p0 |
+| :--- | ---: | ---: |
+| `valid/multipage_report.hwp` (5p) | `2.211 ms` / `1.899 ms` / `11.769 ms` | **`1.177 ms`** / **`0.781 ms`** / **`4.037 ms`** |
+| `valid/sample_demo.hwpx` (1p) | `1.859 ms` / `0.172 ms` / `4.158 ms` | **`0.804 ms`** / **`0.074 ms`** / **`1.530 ms`** |
+| `external/hwplib_table.hwp` (1p) | `1.497 ms` / `0.102 ms` / `3.520 ms` | **`0.662 ms`** / **`0.042 ms`** / **`1.104 ms`** |
+| `external/hwpxlib_simple_table.hwpx` (1p) | `1.547 ms` / `0.052 ms` / `2.598 ms` | **`0.604 ms`** / **`0.022 ms`** / **`0.991 ms`** |
 
 ## 아키텍처
 
@@ -247,8 +249,9 @@ flowchart LR
 
 ## 문서
 
-- [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — 독립 참조 시각 정합성, 페이지별 품질 래칫 및 릴리스 벤치마크
-- [docs/CORPUS_FEATURE_MATRIX.md](docs/CORPUS_FEATURE_MATRIX.md) — 추적 코퍼스 기능 × 샘플 커버리지 매트릭스 (30개 픽스처, 15개 차원)
+- [docs/PIXEL_PARITY_REPORT.md](docs/PIXEL_PARITY_REPORT.md) — Linux CI 및 macOS 양 플랫폼 시각 정합성, 독립 외부 오라클 결과 및 릴리스 벤치마크
+- [docs/QUALITY_QUEUE.md](docs/QUALITY_QUEUE.md) — 최하위 시각 품질 개선 큐 및 Round 3 해결 이력
+- [docs/CORPUS_FEATURE_MATRIX.md](docs/CORPUS_FEATURE_MATRIX.md) — 추적 코퍼스 기능 × 샘플 커버리지 매트릭스 (74개 픽스처, 외부 54건, 15개 차원)
 - [PROVENANCE.md](PROVENANCE.md) — 공개 명세 경계 및 추적 샘플 코퍼스 출처 고지
 - [CHANGELOG.md](CHANGELOG.md) — 릴리스 변경 이력
 - [CONTRIBUTING.md](CONTRIBUTING.md) — 기여 규칙 및 로컬 CI 검증 체크리스트
