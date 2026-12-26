@@ -190,10 +190,10 @@ assert_eq!(hits.hits.len(), 1);
 
 | 픽스처 | Linux CI (`x86_64`) 파싱 / 레이아웃 / PNG p0 | macOS (`aarch64`) 파싱 / 레이아웃 / PNG p0 |
 | :--- | ---: | ---: |
-| `valid/multipage_report.hwp` (5p) | `2.211 ms` / `1.899 ms` / `11.769 ms` | **`1.177 ms`** / **`0.781 ms`** / **`4.037 ms`** |
-| `valid/sample_demo.hwpx` (1p) | `1.859 ms` / `0.172 ms` / `4.158 ms` | **`0.804 ms`** / **`0.074 ms`** / **`1.530 ms`** |
-| `external/hwplib_table.hwp` (1p) | `1.497 ms` / `0.102 ms` / `3.520 ms` | **`0.662 ms`** / **`0.042 ms`** / **`1.104 ms`** |
-| `external/hwpxlib_simple_table.hwpx` (1p) | `1.547 ms` / `0.052 ms` / `2.598 ms` | **`0.604 ms`** / **`0.022 ms`** / **`0.991 ms`** |
+| `valid/multipage_report.hwp` (5p) | `1.191 ms` / `1.028 ms` / `10.308 ms` | **`0.834 ms`** / **`0.880 ms`** / **`9.345 ms`** |
+| `valid/sample_demo.hwpx` (1p) | `0.570 ms` / `0.164 ms` / `4.125 ms` | **`0.513 ms`** / **`0.060 ms`** / **`2.586 ms`** |
+| `external/hwplib_table.hwp` (1p) | `0.357 ms` / `0.090 ms` / `2.451 ms` | **`0.303 ms`** / **`0.033 ms`** / **`1.251 ms`** |
+| `external/hwpxlib_simple_table.hwpx` (1p) | `0.773 ms` / `0.070 ms` / `3.110 ms` | **`0.656 ms`** / **`0.017 ms`** / **`0.982 ms`** |
 
 ## 아키텍처
 
