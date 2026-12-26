@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
+### Added
+- **Host Integration & Concurrency (`src/document_core/`, `src/renderer/font_env.rs`):** Made `DocumentCore: Send + Sync` via `RwLock` caches, added `SharedFontDb: Send + Sync` with zero-disk-probe `FontEnvironment::isolated()` host font injection, and wired Paint IR v2 `EmbeddedSubset` TrueType + `/ToUnicode` PDF export as the default native and WASM PDF pipeline.
+- **Interactive Editing & Embed Protocol (`src/document_core/interactive_ops.rs`, `src/wasm_api.rs`, `hwp2x-studio/src/embed-protocol.ts`):** Added Korean collation block sorting, character overlap (`-8..=+5`), column definition breaks, `%dte`/`%pat` code fields, in-place character conversion, outline numbering rebuild, distribution-to-editable conversion, encrypted WASM open/export, page-level `<svg font-family>` hoisting, and the `hwp2x-connect` `MessagePort` host embed protocol.
+
+### Changed
+- **Dependency Alignment & Dead Code Pruning (`Cargo.toml`, `src/zip_util.rs`):** Removed `zip/deflate` in favor of a pure-Rust `flate2` adapter (`zip` compiled with zero features), upgraded `quick-xml 0.42`, `aes 0.9`, `base64 0.23`, `cfb 0.16` (removing 10 ICU4X 1.5 transitive crates), and `getrandom 0.4`, and pruned 89.9k LOC of unwired dead modules (reducing the `.crate` archive to 553 files / 4.8 MiB).
+
+### Security
+- **Fail-Closed Parser & Crypto Hardening (`src/parser/`, `src/zip_util.rs`, `src/serializer/patch/crypto_write.rs`):** Enforced Fail-Closed `Event::DocType` rejection across all HWPX XML parts, ZIP `100:1` ratio/traversal/case-insensitive duplicate/LFH-CD overlap verification, container-wide CFB FAT+MiniFAT sector ownership checks on both strict and lenient paths, PBKDF2 `<= 1_000_000` cap, and OS CSPRNG (`getrandom::fill`) salt/IV generation for encrypted writes.
+
 ## [0.4.0] - 2026-12-26
 
 ### Changed (Breaking — Pre-1.0 Public API Encapsulation)
