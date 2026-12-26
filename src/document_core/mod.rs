@@ -1,5 +1,4 @@
 pub mod builder;
-pub mod collab;
 pub mod commands;
 pub mod doclang;
 pub mod editing;
@@ -9,7 +8,6 @@ pub mod hit_test;
 pub mod hwpctl;
 pub mod layout_cache;
 pub mod merge;
-pub mod pipeline;
 pub mod queries;
 pub mod query_opt;
 pub mod query_optimizer;
@@ -17,9 +15,7 @@ pub mod rag;
 pub mod render_diff;
 pub mod scripting;
 pub mod security;
-pub mod storage;
 pub mod table_calc;
-pub mod workflow;
 
 pub use builder::{DocumentBuilder, ParagraphStyle};
 pub use commands::{

@@ -792,237 +792,6 @@ mod section_01_shaping_fonts {
 }
 
 // ============================================================================
-// SECTION 2: LayoutV2, Knuth-Plass, GridComposer, 12-Plane Compositor, FlowPro & BookPro
-// ============================================================================
-
-mod section_02_layout_v2 {
-    use super::build_rich_sample_document;
-    use crate::model::PageBinding;
-    use crate::paint::{PaintBrush, PaintColor, PaintCommand, validate_paint_document};
-    use crate::renderer::layout_v2::compositor::{
-        CompositionPlane, PageCompositionSpec, PageCompositor, PlaneCommandBatch,
-        PlaneVisibilityMask,
-    };
-    use crate::renderer::layout_v2::grid_composer::{
-        BindingDirection, BleedBoxSpec, BookletSpreadConfig, CreepMode, FrameId, FrameInsets,
-        LinkedFrameSpec, ThreadedBlock, build_facing_spreads, build_saddle_stitch_imposition,
-        compose_thread, generate_crop_mark_commands, mm_to_px,
-    };
-    use crate::renderer::layout_v2::solver::{
-        FitnessClass, KnuthPlassConfig, LineWidthProfile, break_lines_greedy,
-        items_from_hyphenated_words, items_from_word_widths, solve_knuth_plass,
-    };
-    use crate::renderer::layout_v2::{CompatFlags, LayoutEngineV2, LayoutV2Options};
-    use crate::units::RectPx;
-
-    #[test]
-    fn test_s02_01_layout_v2_engine_compat_flags_and_knuth_plass_optimality() {
-        let doc = build_rich_sample_document();
-        let out = LayoutEngineV2::layout_document(&doc, &LayoutV2Options::default());
-        assert!(out.paint_document.page_count() >= 1);
-        assert_eq!(out.checkpoints.len(), out.paint_document.page_count());
-        assert_eq!(std::mem::size_of::<CompatFlags>(), 20);
-        let report = validate_paint_document(&out.paint_document);
-        assert!(
-            report.is_valid(),
-            "LayoutV2 PaintDocument invalid: {:?}",
-            report.issues
-        );
-
-        // Knuth-Plass total-fit optimality property: strictly beats greedy total demerits
-        let words = [30.0, 28.0, 32.0, 24.0, 24.0, 48.0, 42.0];
-        let items = items_from_word_widths(&words, 6.0, 3.0, 2.0);
-        let widths = LineWidthProfile::Uniform(100.0);
-        let kp_cfg = KnuthPlassConfig {
-            pretolerance: 0.0,
-            tolerance: 5.0,
-            ..KnuthPlassConfig::default()
-        };
-        let kp_sol = solve_knuth_plass(&items, &widths, &kp_cfg);
-        let greedy_sol = break_lines_greedy(&items, &widths, &kp_cfg);
-        assert!(!kp_sol.lines.is_empty());
-        assert!(kp_sol.total_demerits < greedy_sol.total_demerits);
-        assert!(kp_sol.lines.iter().all(|l| !l.is_overfull));
-
-        // Consecutive flagged hyphen demerit avoidance
-        let hyph_words: [&[f64]; 5] = [&[38.0], &[32.0, 32.0], &[30.0], &[32.0, 32.0], &[40.0]];
-        let hyph_items = items_from_hyphenated_words(&hyph_words, 6.0, 8.0, 2.0, 4.0, 50.0);
-        let hyph_cfg = KnuthPlassConfig {
-            pretolerance: 0.0,
-            tolerance: 5.0,
-            double_hyphen_demerits: 25_000.0,
-            ..KnuthPlassConfig::default()
-        };
-        let hyph_sol = solve_knuth_plass(&hyph_items, &LineWidthProfile::Uniform(90.0), &hyph_cfg);
-        assert!(
-            !hyph_sol
-                .lines
-                .windows(2)
-                .any(|w| w[0].flagged && w[1].flagged)
-        );
-        assert_eq!(FitnessClass::Tight.delta(FitnessClass::VeryLoose), 3);
-    }
-
-    #[test]
-    fn test_s02_02_grid_composer_linked_frame_threading_and_booklet_spreads() {
-        // Non-sequential magazine threading: Frame A (p0) -> Frame B (p3) -> Frame C (p1)
-        let fa = LinkedFrameSpec::new(
-            FrameId::new(1),
-            0,
-            RectPx {
-                x: 20.0,
-                y: 30.0,
-                width: 220.0,
-                height: 120.0,
-            },
-        )
-        .with_insets(FrameInsets::uniform(10.0))
-        .linked_to(FrameId::new(2));
-
-        let fb = LinkedFrameSpec::new(
-            FrameId::new(2),
-            3,
-            RectPx {
-                x: 40.0,
-                y: 50.0,
-                width: 240.0,
-                height: 100.0,
-            },
-        )
-        .with_insets(FrameInsets::new(10.0, 10.0, 10.0, 10.0))
-        .linked_to(FrameId::new(3));
-
-        let fc = LinkedFrameSpec::new(
-            FrameId::new(3),
-            1,
-            RectPx {
-                x: 60.0,
-                y: 40.0,
-                width: 200.0,
-                height: 120.0,
-            },
-        )
-        .with_insets(FrameInsets::uniform(10.0));
-
-        let blocks = vec![
-            ThreadedBlock::from_line_heights(10, &[20.0; 5]),
-            ThreadedBlock::from_line_heights(11, &[20.0; 4]),
-            ThreadedBlock::from_line_heights(12, &[20.0; 4]),
-        ];
-        let thread_res = compose_thread(&[fc, fa, fb], FrameId::new(1), &blocks);
-        assert!(!thread_res.cycle_detected);
-        assert!(!thread_res.has_overflow());
-        assert_eq!(thread_res.total_lines_placed, 13);
-        assert_eq!(thread_res.frames.len(), 3);
-        assert_eq!(thread_res.frames[1].page_index, 3);
-        assert_eq!(thread_res.frames[2].page_index, 1);
-
-        // 16-page saddle-stitch booklet with 3mm bleed + creep compensation + crop marks
-        let booklet_cfg = BookletSpreadConfig {
-            page_width_px: 450.0,
-            page_height_px: 640.0,
-            top_margin_px: 36.0,
-            bottom_margin_px: 36.0,
-            inside_margin_px: 32.0,
-            outside_margin_px: 48.0,
-            header_margin_px: 0.0,
-            footer_margin_px: 0.0,
-            binding_gutter_px: 14.0,
-            binding: PageBinding::DuplexSided,
-            binding_direction: BindingDirection::LeftToRight,
-            total_pages: 16,
-            paper_thickness_mm: 0.20,
-            creep_mode: CreepMode::InwardTowardSpine,
-            max_creep_override_px: None,
-            bleed: BleedBoxSpec::standard_3mm().with_slug_mm(4.0),
-            cover_starts_on_recto: true,
-        };
-        let spreads = build_facing_spreads(&booklet_cfg);
-        assert_eq!(spreads.len(), 9);
-        let center_spread = &spreads[4];
-        let verso = center_spread.left_page.expect("center verso");
-        let recto = center_spread.right_page.expect("center recto");
-        let expected_creep = mm_to_px(0.60); // 3 inner steps * 0.20mm
-        assert!((verso.creep_shift_x_px - expected_creep).abs() < 1e-5);
-        assert!((recto.creep_shift_x_px + expected_creep).abs() < 1e-5);
-
-        let sheets = build_saddle_stitch_imposition(&booklet_cfg);
-        assert_eq!(sheets.len(), 4);
-        assert_eq!(sheets[0].front_left_page, Some(15));
-        assert_eq!(sheets[0].front_right_page, Some(0));
-        assert!(sheets[3].creep_magnitude_px > sheets[0].creep_magnitude_px);
-
-        let marks = generate_crop_mark_commands(center_spread, 12.0, 4.0);
-        assert_eq!(marks.len(), 10);
-    }
-
-    #[test]
-    fn test_s02_03_twelve_plane_page_compositor_z_order_and_visibility_mask() {
-        let mut spec = PageCompositionSpec::a4(0);
-        spec.paper_color = PaintColor::TRANSPARENT;
-
-        // Submit all 12 planes in reversed order with plane index encoded in red channel
-        for &plane in CompositionPlane::ALL.iter().rev() {
-            let color = PaintColor::rgb(plane.index() as u8, 120, 210);
-            spec.add_plane_batch(PlaneCommandBatch::new(
-                format!("batch-{}", plane.label()),
-                plane,
-                vec![PaintCommand::FillRect {
-                    rect: RectPx {
-                        x: 80.0,
-                        y: 80.0,
-                        width: 50.0,
-                        height: 50.0,
-                    },
-                    brush: PaintBrush::Solid(color),
-                }],
-            ));
-        }
-
-        let composed_all = PageCompositor::new().compose(&spec);
-        assert_eq!(composed_all.stats.total_planes_evaluated, 12);
-        assert_eq!(composed_all.stats.visible_planes, 12);
-        assert!(composed_all.validate(None).is_valid());
-
-        let emitted_all: Vec<usize> = composed_all
-            .scene
-            .flatten_to_commands()
-            .iter()
-            .filter_map(|cmd| match cmd {
-                PaintCommand::FillRect {
-                    brush: PaintBrush::Solid(c),
-                    ..
-                } if c.g == 120 && c.b == 210 => Some(usize::from(c.r)),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(emitted_all, (0..12).collect::<Vec<_>>());
-
-        // Mask out WatermarkBehind (3), MarginAnnotations (9), and CropBleedMarks (11)
-        spec.visibility_mask = PlaneVisibilityMask::all()
-            .without(CompositionPlane::WatermarkBehind)
-            .without(CompositionPlane::MarginAnnotations)
-            .without(CompositionPlane::CropBleedMarks);
-        let composed_masked = PageCompositor::new().compose(&spec);
-        assert_eq!(composed_masked.stats.visible_planes, 9);
-        assert_eq!(composed_masked.stats.hidden_planes, 3);
-        let emitted_masked: Vec<usize> = composed_masked
-            .scene
-            .flatten_to_commands()
-            .iter()
-            .filter_map(|cmd| match cmd {
-                PaintCommand::FillRect {
-                    brush: PaintBrush::Solid(c),
-                    ..
-                } if c.g == 120 && c.b == 210 => Some(usize::from(c.r)),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(emitted_masked, vec![0, 1, 2, 4, 5, 6, 7, 8, 10]);
-        assert!(composed_masked.validate(None).is_valid());
-    }
-}
-
 // ============================================================================
 // SECTION 3: Table Layout Matrix, Nested/Split Adv & GridSolver Pro
 // ============================================================================
@@ -1822,111 +1591,6 @@ mod section_05_typeset {
 }
 
 // ============================================================================
-// SECTION 6: Vector Engine, Sweepline Boolean, Cubic Offset, Calligraphic Brush & Arc Dashing
-// ============================================================================
-
-mod section_06_vector_engine {
-    use crate::paint::{
-        FillRule, GradientStop, LineCap, LineJoin, PaintColor, StrokeStyle, VectorPath,
-    };
-    use crate::renderer::vector_engine::curves::{CubicBezier, Point2};
-    use crate::renderer::vector_engine::{
-        CoonsPatch, RgbaBuffer, rasterize_conical_gradient, stroke_to_fill_path, tessellate_path,
-    };
-    use crate::units::RectPx;
-
-    #[test]
-    fn test_s06_01_vector_engine_stroker_tessellator_and_gradient_mesh() {
-        let mut rect = VectorPath::new();
-        rect.move_to(10.0, 10.0)
-            .line_to(110.0, 10.0)
-            .line_to(110.0, 60.0)
-            .line_to(10.0, 60.0)
-            .close();
-        let mesh = tessellate_path(&rect, FillRule::NonZero, 0.25);
-        assert!(mesh.triangle_count() >= 2);
-        let mesh_area = mesh.total_area();
-        assert!(
-            (mesh_area - 5000.0).abs() < 1.0,
-            "expected area 5000, got {mesh_area}"
-        );
-
-        let style = StrokeStyle {
-            width: 6.0,
-            cap: LineCap::Round,
-            join: LineJoin::Miter,
-            miter_limit: 4.0,
-            dash_array: Vec::new(),
-            dash_offset: 0.0,
-        };
-        let outline = stroke_to_fill_path(&rect, &style);
-        assert!(!outline.is_empty());
-        let stroke_mesh = tessellate_path(&outline, FillRule::NonZero, 0.25);
-        assert!(stroke_mesh.triangle_count() >= 4);
-
-        // Coons patch evaluation & conical gradient rasterization
-        let patch = CoonsPatch {
-            top: CubicBezier::new(
-                Point2::new(0.0, 0.0),
-                Point2::new(30.0, 0.0),
-                Point2::new(70.0, 0.0),
-                Point2::new(100.0, 0.0),
-            ),
-            right: CubicBezier::new(
-                Point2::new(100.0, 0.0),
-                Point2::new(100.0, 30.0),
-                Point2::new(100.0, 70.0),
-                Point2::new(100.0, 100.0),
-            ),
-            bottom: CubicBezier::new(
-                Point2::new(100.0, 100.0),
-                Point2::new(70.0, 100.0),
-                Point2::new(30.0, 100.0),
-                Point2::new(0.0, 100.0),
-            ),
-            left: CubicBezier::new(
-                Point2::new(0.0, 100.0),
-                Point2::new(0.0, 70.0),
-                Point2::new(0.0, 30.0),
-                Point2::new(0.0, 0.0),
-            ),
-            colors: [
-                PaintColor::rgb(255, 0, 0),
-                PaintColor::rgb(0, 255, 0),
-                PaintColor::rgb(0, 0, 255),
-                PaintColor::rgb(255, 255, 0),
-            ],
-        };
-        let center = patch.eval_point(0.5, 0.5);
-        assert!((center.x - 50.0).abs() < 1e-4 && (center.y - 50.0).abs() < 1e-4);
-
-        let mut conical = RgbaBuffer::new(16, 16);
-        rasterize_conical_gradient(
-            &mut conical,
-            RectPx {
-                x: 0.0,
-                y: 0.0,
-                width: 16.0,
-                height: 16.0,
-            },
-            8.0,
-            8.0,
-            0.0,
-            &[
-                GradientStop {
-                    offset: 0.0,
-                    color: PaintColor::rgb(255, 0, 0),
-                },
-                GradientStop {
-                    offset: 1.0,
-                    color: PaintColor::rgb(0, 0, 255),
-                },
-            ],
-        );
-        assert_eq!(conical.data.len(), 16 * 16 * 4);
-    }
-}
-
 // ============================================================================
 // SECTION 7: Raster2D & ICC/3D LUT/Halftone/Prepress
 // ============================================================================
@@ -2730,7 +2394,7 @@ mod section_11_real_samples {
     use crate::renderer::html_export::epub_pro::{
         WebPublishConfig, WebPublishMode, WebPublisherPro, verify_epub3_ocf,
     };
-    use crate::renderer::layout_v2::{LayoutEngineV2, LayoutV2Options};
+    use crate::renderer::layout::{RenderProfile, layout_document_to_paint_document};
     use crate::renderer::pdf_pro::engine::{PdfEngineConfig, PdfEnginePro};
     use crate::renderer::png_pro::{PngProConfig, decode_png_pro, render_scene_to_png_pro};
     use crate::renderer::svg::render_paint_document_to_svg;
@@ -2744,9 +2408,9 @@ mod section_11_real_samples {
             return;
         };
         let doc = parse_file(&path).expect("parse real HWPX sample");
-        let layout = LayoutEngineV2::layout_document(&doc, &LayoutV2Options::default());
-        assert!(layout.paint_document.page_count() >= 1);
-        let val = validate_paint_document(&layout.paint_document);
+        let paint_doc = layout_document_to_paint_document(&doc, RenderProfile::default());
+        assert!(paint_doc.page_count() >= 1);
+        let val = validate_paint_document(&paint_doc);
         assert!(
             val.is_valid(),
             "real HWPX PaintDocument invalid: {:?}",
@@ -2754,17 +2418,17 @@ mod section_11_real_samples {
         );
 
         // 1. SVG renderer
-        let svgs = render_paint_document_to_svg(&layout.paint_document);
+        let svgs = render_paint_document_to_svg(&paint_doc);
         assert!(!svgs.is_empty());
         assert!(svgs[0].contains("<svg") && svgs[0].contains("</svg>"));
 
         // 2. Tile-Parallel PNG Pro on page 0 + RFC 2083 decode roundtrip
-        let p0 = &layout.paint_document.pages[0].tree;
+        let p0 = &paint_doc.pages[0].tree;
         let png_cfg = PngProConfig {
             dpi: 72.0,
             ..PngProConfig::default()
         };
-        let png_out = render_scene_to_png_pro(p0, Some(&layout.paint_document.resources), &png_cfg)
+        let png_out = render_scene_to_png_pro(p0, Some(&paint_doc.resources), &png_cfg)
             .expect("png render HWPX page 0");
         let decoded = decode_png_pro(&png_out.png_bytes).expect("decode HWPX png");
         assert_eq!(
@@ -2774,14 +2438,11 @@ mod section_11_real_samples {
 
         // 3. PDF Pro engine + pure-Rust parser check
         let pdf_out = PdfEnginePro::new(PdfEngineConfig::default())
-            .build_from_paint_document(&layout.paint_document)
+            .build_from_paint_document(&paint_doc)
             .expect("pdf render HWPX");
         let parsed_pdf = PdfDocument::parse(&pdf_out.pdf_bytes, &PdfResourceProfile::standard())
             .expect("parse rendered HWPX PDF");
-        assert_eq!(
-            parsed_pdf.total_page_count(),
-            layout.paint_document.page_count()
-        );
+        assert_eq!(parsed_pdf.total_page_count(), paint_doc.page_count());
 
         // 4. EPUB 3.3 OCF package + verifier
         let epub =
@@ -2825,27 +2486,16 @@ mod section_11_real_samples {
                 .unwrap_or_else(|e| panic!("failed to parse real HWP5 sample {name}: {e}"));
 
             // Render twice independently and verify strict byte-for-byte & SSIM=1.0 determinism!
-            let l1 = LayoutEngineV2::layout_document(&doc, &LayoutV2Options::default());
-            let l2 = LayoutEngineV2::layout_document(&doc, &LayoutV2Options::default());
-            assert_eq!(
-                l1.paint_document.page_count(),
-                l2.paint_document.page_count()
-            );
-            assert!(l1.paint_document.page_count() >= 1);
-            assert!(validate_paint_document(&l1.paint_document).is_valid());
+            let p1 = layout_document_to_paint_document(&doc, RenderProfile::default());
+            let p2 = layout_document_to_paint_document(&doc, RenderProfile::default());
+            assert_eq!(p1.page_count(), p2.page_count());
+            assert!(p1.page_count() >= 1);
+            assert!(validate_paint_document(&p1).is_valid());
 
-            let png1 = render_scene_to_png_pro(
-                &l1.paint_document.pages[0].tree,
-                Some(&l1.paint_document.resources),
-                &png_cfg,
-            )
-            .expect("render run 1");
-            let png2 = render_scene_to_png_pro(
-                &l2.paint_document.pages[0].tree,
-                Some(&l2.paint_document.resources),
-                &png_cfg,
-            )
-            .expect("render run 2");
+            let png1 = render_scene_to_png_pro(&p1.pages[0].tree, Some(&p1.resources), &png_cfg)
+                .expect("render run 1");
+            let png2 = render_scene_to_png_pro(&p2.pages[0].tree, Some(&p2.resources), &png_cfg)
+                .expect("render run 2");
 
             let rgba1 = png1.surface.to_rgba8();
             let rgba2 = png2.surface.to_rgba8();
@@ -2867,24 +2517,20 @@ mod section_11_real_samples {
     #[test]
     fn test_s11_03_synthetic_document_all_backends_determinism_without_external_files() {
         // Always runs even in sample-free CI environments: verifies complete synthetic Document
-        // determinism across LayoutV2 -> SVG, PNG Pro, PDF Pro, and EPUB 3.3.
+        // determinism across layout -> SVG, PNG Pro, PDF Pro, and EPUB 3.3.
         let doc = crate::model::Document::sample_demo();
-        let l1 = LayoutEngineV2::layout_document(&doc, &LayoutV2Options::default());
-        let l2 = LayoutEngineV2::layout_document(&doc, &LayoutV2Options::default());
-        assert!(validate_paint_document(&l1.paint_document).is_valid());
+        let p1 = layout_document_to_paint_document(&doc, RenderProfile::default());
+        let p2 = layout_document_to_paint_document(&doc, RenderProfile::default());
+        assert!(validate_paint_document(&p1).is_valid());
 
-        let svg1 = render_paint_document_to_svg(&l1.paint_document);
-        let svg2 = render_paint_document_to_svg(&l2.paint_document);
+        let svg1 = render_paint_document_to_svg(&p1);
+        let svg2 = render_paint_document_to_svg(&p2);
         assert!(!svg1.is_empty());
         assert_eq!(svg1, svg2);
 
         let pdf_engine = PdfEnginePro::new(PdfEngineConfig::default());
-        let pdf1 = pdf_engine
-            .build_from_paint_document(&l1.paint_document)
-            .expect("pdf1");
-        let pdf2 = pdf_engine
-            .build_from_paint_document(&l2.paint_document)
-            .expect("pdf2");
+        let pdf1 = pdf_engine.build_from_paint_document(&p1).expect("pdf1");
+        let pdf2 = pdf_engine.build_from_paint_document(&p2).expect("pdf2");
         assert_eq!(pdf1.pdf_bytes, pdf2.pdf_bytes);
 
         let epub_pub =

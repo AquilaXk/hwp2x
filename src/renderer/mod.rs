@@ -15,12 +15,8 @@ pub mod font_metrics;
 pub mod font_pro;
 #[doc(hidden)]
 pub mod font_subset;
-#[doc(hidden)]
-pub mod hancom_rules;
 pub mod html_export;
 pub mod layout;
-#[doc(hidden)]
-pub mod layout_v2;
 pub mod pagination;
 pub mod pdf;
 #[doc(hidden)]
@@ -39,6 +35,4 @@ pub mod svg;
 pub mod table_layout;
 #[doc(hidden)]
 pub mod typeset;
-#[doc(hidden)]
-pub mod vector_engine;
 pub mod visual_diff_pro;
