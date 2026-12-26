@@ -1,5 +1,5 @@
 use crate::paint::PathCmd;
-use crate::renderer::fast_fmt::write_f2;
+use crate::renderer::fast_fmt::{write_f2, write_f3};
 use crate::renderer::font_env::{self, SystemFaceSlot};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -10,6 +10,104 @@ use ttf_parser::{Face, GlyphId, OutlineBuilder, Tag};
 struct CachedOutline {
     advance: f64,
     cmds: Vec<PathCmd>,
+    /// Lazily pre-formatted PDF Y-up relative path string in points (`PX_TO_PT = 72/96`),
+    /// computed once per unique glyph so repeated PDF emission is a single `memcpy` + `cm`.
+    pdf_rel_path: OnceLock<String>,
+}
+
+impl CachedOutline {
+    fn pdf_rel_path(&self) -> &str {
+        self.pdf_rel_path.get_or_init(|| {
+            if self.cmds.is_empty() {
+                return String::new();
+            }
+            const PX_TO_PT: f64 = 72.0 / 96.0;
+            let mut out = String::with_capacity(self.cmds.len() * 24);
+            let mut cur_x = 0.0f64;
+            let mut cur_y = 0.0f64;
+            for cmd in &self.cmds {
+                match *cmd {
+                    PathCmd::MoveTo { x, y } => {
+                        let px = x * PX_TO_PT;
+                        let py = -y * PX_TO_PT;
+                        write_f3(&mut out, px);
+                        out.push(' ');
+                        write_f3(&mut out, py);
+                        out.push_str(" m ");
+                        cur_x = px;
+                        cur_y = py;
+                    }
+                    PathCmd::LineTo { x, y } => {
+                        let px = x * PX_TO_PT;
+                        let py = -y * PX_TO_PT;
+                        write_f3(&mut out, px);
+                        out.push(' ');
+                        write_f3(&mut out, py);
+                        out.push_str(" l ");
+                        cur_x = px;
+                        cur_y = py;
+                    }
+                    PathCmd::QuadTo { x1, y1, x, y } => {
+                        let qx = x1 * PX_TO_PT;
+                        let qy = -y1 * PX_TO_PT;
+                        let px = x * PX_TO_PT;
+                        let py = -y * PX_TO_PT;
+                        let c1x = cur_x + (2.0 / 3.0) * (qx - cur_x);
+                        let c1y = cur_y + (2.0 / 3.0) * (qy - cur_y);
+                        let c2x = px + (2.0 / 3.0) * (qx - px);
+                        let c2y = py + (2.0 / 3.0) * (qy - py);
+                        write_f3(&mut out, c1x);
+                        out.push(' ');
+                        write_f3(&mut out, c1y);
+                        out.push(' ');
+                        write_f3(&mut out, c2x);
+                        out.push(' ');
+                        write_f3(&mut out, c2y);
+                        out.push(' ');
+                        write_f3(&mut out, px);
+                        out.push(' ');
+                        write_f3(&mut out, py);
+                        out.push_str(" c ");
+                        cur_x = px;
+                        cur_y = py;
+                    }
+                    PathCmd::CurveTo {
+                        x1,
+                        y1,
+                        x2,
+                        y2,
+                        x,
+                        y,
+                    } => {
+                        let c1x = x1 * PX_TO_PT;
+                        let c1y = -y1 * PX_TO_PT;
+                        let c2x = x2 * PX_TO_PT;
+                        let c2y = -y2 * PX_TO_PT;
+                        let px = x * PX_TO_PT;
+                        let py = -y * PX_TO_PT;
+                        write_f3(&mut out, c1x);
+                        out.push(' ');
+                        write_f3(&mut out, c1y);
+                        out.push(' ');
+                        write_f3(&mut out, c2x);
+                        out.push(' ');
+                        write_f3(&mut out, c2y);
+                        out.push(' ');
+                        write_f3(&mut out, px);
+                        out.push(' ');
+                        write_f3(&mut out, py);
+                        out.push_str(" c ");
+                        cur_x = px;
+                        cur_y = py;
+                    }
+                    PathCmd::Close => {
+                        out.push_str("h ");
+                    }
+                }
+            }
+            out
+        })
+    }
 }
 
 type AsciiTable = Arc<[f64; 128]>;
@@ -71,8 +169,155 @@ static ASCII_KERN_BY_CAT: [[OnceLock<AsciiKernTable>; 2]; 5] =
     [const { [const { OnceLock::new() }; 2] }; 5];
 static CACHE_GENERATION: AtomicU64 = AtomicU64::new(1);
 
+const TL_DIRECT_CACHE_LEN: usize = 512;
+const TL_DIRECT_CACHE_MASK: usize = TL_DIRECT_CACHE_LEN - 1;
+
+struct TlF64Cache {
+    generation: u64,
+    keys: [u64; TL_DIRECT_CACHE_LEN],
+    vals: [f64; TL_DIRECT_CACHE_LEN],
+}
+
+impl TlF64Cache {
+    const fn new() -> Self {
+        Self {
+            generation: 0,
+            keys: [u64::MAX; TL_DIRECT_CACHE_LEN],
+            vals: [0.0; TL_DIRECT_CACHE_LEN],
+        }
+    }
+
+    #[inline(always)]
+    fn slot(key: u64) -> usize {
+        ((key ^ (key >> 13) ^ (key >> 27)) as usize) & TL_DIRECT_CACHE_MASK
+    }
+
+    #[inline]
+    fn get(&self, generation: u64, key: u64) -> Option<f64> {
+        if self.generation != generation {
+            return None;
+        }
+        let idx = Self::slot(key);
+        if self.keys[idx] == key {
+            Some(self.vals[idx])
+        } else {
+            None
+        }
+    }
+
+    #[inline]
+    fn insert(&mut self, generation: u64, key: u64, val: f64) {
+        if self.generation != generation {
+            self.keys.fill(u64::MAX);
+            self.generation = generation;
+        }
+        let idx = Self::slot(key);
+        self.keys[idx] = key;
+        self.vals[idx] = val;
+    }
+}
+
+struct TlKernUnitsCache {
+    generation: u64,
+    keys: [u64; TL_DIRECT_CACHE_LEN],
+    vals: [i16; TL_DIRECT_CACHE_LEN],
+    inv_upems: [f64; TL_DIRECT_CACHE_LEN],
+}
+
+impl TlKernUnitsCache {
+    const fn new() -> Self {
+        Self {
+            generation: 0,
+            keys: [u64::MAX; TL_DIRECT_CACHE_LEN],
+            vals: [0; TL_DIRECT_CACHE_LEN],
+            inv_upems: [0.0; TL_DIRECT_CACHE_LEN],
+        }
+    }
+
+    #[inline(always)]
+    fn slot(key: u64) -> usize {
+        ((key ^ (key >> 11) ^ (key >> 23)) as usize) & TL_DIRECT_CACHE_MASK
+    }
+
+    #[inline]
+    fn get(&self, generation: u64, key: u64) -> Option<(i16, f64)> {
+        if self.generation != generation {
+            return None;
+        }
+        let idx = Self::slot(key);
+        if self.keys[idx] == key {
+            Some((self.vals[idx], self.inv_upems[idx]))
+        } else {
+            None
+        }
+    }
+
+    #[inline]
+    fn insert(&mut self, generation: u64, key: u64, units: i16, inv_upem: f64) {
+        if self.generation != generation {
+            self.keys.fill(u64::MAX);
+            self.generation = generation;
+        }
+        let idx = Self::slot(key);
+        self.keys[idx] = key;
+        self.vals[idx] = units;
+        self.inv_upems[idx] = inv_upem;
+    }
+}
+
+type OutlineCacheSlot = Option<(u64, Arc<CachedOutline>)>;
+
+struct TlOutlineCache {
+    generation: u64,
+    entries: Box<[OutlineCacheSlot]>,
+}
+
+impl TlOutlineCache {
+    fn new() -> Self {
+        Self {
+            generation: 0,
+            entries: vec![None; TL_DIRECT_CACHE_LEN].into_boxed_slice(),
+        }
+    }
+
+    #[inline(always)]
+    fn slot(key: u64) -> usize {
+        ((key ^ (key >> 13) ^ (key >> 27)) as usize) & TL_DIRECT_CACHE_MASK
+    }
+
+    #[inline]
+    fn get(&self, generation: u64, key: u64) -> Option<Arc<CachedOutline>> {
+        if self.generation != generation {
+            return None;
+        }
+        let idx = Self::slot(key);
+        if let Some((k, ref arc)) = self.entries[idx]
+            && k == key
+        {
+            return Some(Arc::clone(arc));
+        }
+        None
+    }
+
+    #[inline]
+    fn insert(&mut self, generation: u64, key: u64, val: Arc<CachedOutline>) {
+        if self.generation != generation {
+            for slot in &mut self.entries {
+                *slot = None;
+            }
+            self.generation = generation;
+        }
+        let idx = Self::slot(key);
+        self.entries[idx] = Some((key, val));
+    }
+}
+
 thread_local! {
     static TL_ASCII_SLOT: RefCell<AsciiSlot> = const { RefCell::new(None) };
+    static TL_ADVANCE_CACHE: RefCell<TlF64Cache> = const { RefCell::new(TlF64Cache::new()) };
+    static TL_CAT_KERN_CACHE: RefCell<TlKernUnitsCache> =
+        const { RefCell::new(TlKernUnitsCache::new()) };
+    static TL_OUTLINE_CACHE: RefCell<TlOutlineCache> = RefCell::new(TlOutlineCache::new());
 }
 
 fn caches() -> &'static MetricsCaches {
@@ -786,19 +1031,39 @@ pub fn measure_kerning_for_category_px(
         };
     }
 
+    let generation = CACHE_GENERATION.load(Ordering::Acquire);
+    let pair_key = (p_code as u64)
+        | ((n_code as u64) << 21)
+        | (((category as usize as u64) & 0x7) << 42)
+        | ((bold as u64) << 45);
+    if let Some((units, inv_upem)) =
+        TL_CAT_KERN_CACHE.with(|c| c.borrow().get(generation, pair_key))
+    {
+        return if units == 0 {
+            0.0
+        } else {
+            (f64::from(units) * inv_upem) * font_size_px
+        };
+    }
+
     if let Some(slot) = font_env::select_system_slot(category, bold)
         && let (Some(g1), Some(g2)) = (slot.face.glyph_index(prev), slot.face.glyph_index(next))
         && g1.0 != 0
         && g2.0 != 0
     {
         let units = lookup_face_kerning_units(&slot.face, g1, g2);
+        let inv_upem = 1.0 / f64::from(slot.metrics.units_per_em.max(1));
+        TL_CAT_KERN_CACHE.with(|c| c.borrow_mut().insert(generation, pair_key, units, inv_upem));
         if units == 0 {
             return 0.0;
         }
-        let upem = f64::from(slot.metrics.units_per_em.max(1));
-        return (f64::from(units) / upem) * font_size_px;
+        return (f64::from(units) * inv_upem) * font_size_px;
     }
-    measure_kerning_px(prev, next, font_size_px, bold)
+    let fallback = measure_kerning_px(prev, next, font_size_px, bold);
+    if fallback == 0.0 {
+        TL_CAT_KERN_CACHE.with(|c| c.borrow_mut().insert(generation, pair_key, 0, 0.0));
+    }
+    fallback
 }
 
 pub fn is_wide_cjk(c: char) -> bool {
@@ -973,7 +1238,11 @@ fn get_or_build_outline(ch: char, size_tenths: u16, bold: bool) -> Arc<CachedOut
         push_boxed_fallback_glyph(&mut cmds, advance, font_size_px);
     }
 
-    let entry = Arc::new(CachedOutline { advance, cmds });
+    let entry = Arc::new(CachedOutline {
+        advance,
+        cmds,
+        pdf_rel_path: OnceLock::new(),
+    });
     if let Ok(mut guard) = c.outlines.write() {
         guard.insert(key, Arc::clone(&entry));
     }
@@ -1072,10 +1341,16 @@ pub(crate) fn measure_glyph_advance_styled_px(
     }
 
     let key = pack_styled_glyph_key(ch, size_tenths, category, bold, italic);
+    let generation = CACHE_GENERATION.load(Ordering::Acquire);
+    if let Some(adv) = TL_ADVANCE_CACHE.with(|c| c.borrow().get(generation, key)) {
+        return adv;
+    }
+
     let c = caches();
     if let Ok(guard) = c.advances.read()
         && let Some(&adv) = guard.get(&key)
     {
+        TL_ADVANCE_CACHE.with(|c| c.borrow_mut().insert(generation, key, adv));
         return adv;
     }
 
@@ -1084,6 +1359,7 @@ pub(crate) fn measure_glyph_advance_styled_px(
     if let Ok(mut guard) = c.advances.write() {
         guard.insert(key, adv);
     }
+    TL_ADVANCE_CACHE.with(|c| c.borrow_mut().insert(generation, key, adv));
     adv
 }
 
@@ -1095,11 +1371,18 @@ fn get_or_build_outline_styled(
     italic: bool,
 ) -> Arc<CachedOutline> {
     let key = pack_styled_glyph_key(ch, size_tenths, category, bold, italic);
+    let generation = CACHE_GENERATION.load(Ordering::Acquire);
+    if let Some(entry) = TL_OUTLINE_CACHE.with(|c| c.borrow().get(generation, key)) {
+        return entry;
+    }
+
     let c = caches();
     if let Ok(guard) = c.outlines.read()
         && let Some(entry) = guard.get(&key)
     {
-        return Arc::clone(entry);
+        let cloned = Arc::clone(entry);
+        TL_OUTLINE_CACHE.with(|c| c.borrow_mut().insert(generation, key, Arc::clone(&cloned)));
+        return cloned;
     }
 
     let font_size_px = f64::from(size_tenths) / 10.0;
@@ -1140,11 +1423,117 @@ fn get_or_build_outline_styled(
         cmds = shear_path_cmds(&cmds, 0.0, 12.0);
     }
 
-    let entry = Arc::new(CachedOutline { advance, cmds });
+    let entry = Arc::new(CachedOutline {
+        advance,
+        cmds,
+        pdf_rel_path: OnceLock::new(),
+    });
     if let Ok(mut guard) = c.outlines.write() {
         guard.insert(key, Arc::clone(&entry));
     }
+    TL_OUTLINE_CACHE.with(|c| c.borrow_mut().insert(generation, key, Arc::clone(&entry)));
     entry
+}
+
+/// Stream cached per-glyph PDF path strings directly into `out` using per-glyph `cm` translation,
+/// avoiding intermediate `Vec<PathCmd>` allocations and repeated `write_f2` formatting on dense CJK serif outlines.
+/// Returns `true` if at least one glyph path was emitted.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn write_text_run_pdf_paths(
+    out: &mut String,
+    text: &str,
+    x: f64,
+    baseline_y: f64,
+    font_family: &str,
+    font_size_px: f64,
+    bold: bool,
+    italic: bool,
+    ratio_percent: u16,
+    spacing_percent: i16,
+    color: crate::units::ColorRef,
+    page_h_pt: f64,
+) -> bool {
+    const PX_TO_PT: f64 = 72.0 / 96.0;
+    let (_, category, _) = font_env::classify_hancom_alias(font_family);
+    let size_tenths = size_to_tenths(font_size_px);
+    let ratio = f64::from(ratio_percent.max(10)) / 100.0;
+    let has_ratio = (ratio - 1.0).abs() > 1e-6;
+    let spacing_mult = (1.0 + f64::from(spacing_percent) / 100.0).max(0.4);
+    let mut pen_x = x;
+    let mut prev: Option<char> = None;
+    let mut syllable_origin_x = x;
+    let mut in_hangul_syllable = false;
+    let mut emitted_any = false;
+
+    for ch in text.chars() {
+        let cached = get_or_build_outline_styled(ch, size_tenths, category, bold, italic);
+        let (draw_x, draw_y, advance_step) = if is_old_hangul_choseong(ch) {
+            if prev.is_some_and(is_old_hangul_choseong) {
+                (syllable_origin_x, baseline_y, 0.0)
+            } else {
+                syllable_origin_x = pen_x;
+                in_hangul_syllable = true;
+                let cell_adv = cached.advance.max(font_size_px * 0.85) * ratio * spacing_mult;
+                (pen_x, baseline_y, cell_adv)
+            }
+        } else if is_old_hangul_combining_jamo(ch) {
+            if in_hangul_syllable {
+                let y_off = if is_old_hangul_jongseong(ch) {
+                    font_size_px * 0.08
+                } else {
+                    0.0
+                };
+                (syllable_origin_x, baseline_y + y_off, 0.0)
+            } else {
+                syllable_origin_x = pen_x;
+                in_hangul_syllable = true;
+                let cell_adv = cached.advance.max(font_size_px * 0.85) * ratio * spacing_mult;
+                (pen_x, baseline_y, cell_adv)
+            }
+        } else {
+            in_hangul_syllable = false;
+            if let Some(p) = prev {
+                let kern = measure_kerning_for_category_px(p, ch, category, font_size_px, bold);
+                pen_x += kern * ratio;
+            }
+            let base_adv = if is_pua_char(ch) {
+                cached.advance.max(font_size_px * 0.85)
+            } else {
+                cached.advance
+            };
+            (pen_x, baseline_y, base_adv * ratio * spacing_mult)
+        };
+
+        let rel_pdf = cached.pdf_rel_path();
+        if !rel_pdf.is_empty() {
+            if !emitted_any {
+                out.push_str("q ");
+                crate::renderer::fast_fmt::write_pdf_rgb(out, color);
+                out.push_str(" rg\n");
+                emitted_any = true;
+            }
+            out.push_str("q ");
+            if has_ratio {
+                write_f3(out, ratio);
+            } else {
+                out.push('1');
+            }
+            out.push_str(" 0 0 1 ");
+            write_f3(out, draw_x * PX_TO_PT);
+            out.push(' ');
+            write_f3(out, page_h_pt - draw_y * PX_TO_PT);
+            out.push_str(" cm ");
+            out.push_str(rel_pdf);
+            out.push_str("f Q\n");
+        }
+        pen_x += advance_step;
+        prev = Some(ch);
+    }
+
+    if emitted_any {
+        out.push_str("Q\n");
+    }
+    emitted_any
 }
 
 /// Extract vector glyph outline commands for a string at `(x, baseline_y)` honoring

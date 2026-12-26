@@ -870,28 +870,45 @@ fn emit_pdf_text_run(
     let has_rot = rot_deg.abs() > 1e-6;
 
     if text_as_paths || !text.is_ascii() {
-        let (raw_cmds, _) = font_metrics::outline_text_run_with_font(
-            text,
-            x,
-            y,
-            font_family,
-            font_size_px,
-            bold,
-            italic,
-            ratio_pct,
-            spacing_pct,
-        );
-        let cmds = if has_rot {
-            font_metrics::rotate_path_cmds(&raw_cmds, x, y, rot_deg)
+        if !has_rot && !text_as_paths {
+            drew_paths = font_metrics::write_text_run_pdf_paths(
+                s,
+                text,
+                x,
+                y,
+                font_family,
+                font_size_px,
+                bold,
+                italic,
+                ratio_pct,
+                spacing_pct,
+                color,
+                page_h_pt,
+            );
         } else {
-            raw_cmds
-        };
-        if !cmds.is_empty() {
-            write_pdf_rgb(s, color);
-            s.push_str(" rg ");
-            write_path_cmds_pdf(s, &cmds, page_h_pt);
-            s.push_str("f\n");
-            drew_paths = true;
+            let (raw_cmds, _) = font_metrics::outline_text_run_with_font(
+                text,
+                x,
+                y,
+                font_family,
+                font_size_px,
+                bold,
+                italic,
+                ratio_pct,
+                spacing_pct,
+            );
+            let cmds = if has_rot {
+                font_metrics::rotate_path_cmds(&raw_cmds, x, y, rot_deg)
+            } else {
+                raw_cmds
+            };
+            if !cmds.is_empty() {
+                write_pdf_rgb(s, color);
+                s.push_str(" rg ");
+                write_path_cmds_pdf(s, &cmds, page_h_pt);
+                s.push_str("f\n");
+                drew_paths = true;
+            }
         }
     }
 
