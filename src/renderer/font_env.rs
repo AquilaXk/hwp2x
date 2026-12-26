@@ -200,6 +200,10 @@ impl SystemFontCatalog {
                     ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", 0),
                     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
                     ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                    ("/System/Library/Fonts/Supplemental/AppleMyungjo.ttf", 0),
+                    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
+                    ("C:\\Windows\\Fonts\\batang.ttc", 0),
+                    ("C:\\Windows\\Fonts\\malgun.ttf", 0),
                 ])
             })
             .as_ref()
@@ -215,6 +219,10 @@ impl SystemFontCatalog {
                     ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 0),
                     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
                     ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 6),
+                    ("/System/Library/Fonts/Supplemental/AppleMyungjo.ttf", 0),
+                    ("C:\\Windows\\Fonts\\malgunbd.ttf", 0),
+                    ("C:\\Windows\\Fonts\\batang.ttc", 0),
                 ])
             })
             .as_ref()
@@ -230,6 +238,9 @@ impl SystemFontCatalog {
                     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
                     ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
                     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
+                    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
+                    ("/System/Library/Fonts/Supplemental/AppleMyungjo.ttf", 0),
+                    ("C:\\Windows\\Fonts\\malgun.ttf", 0),
                 ])
             })
             .as_ref()
@@ -244,6 +255,9 @@ impl SystemFontCatalog {
                     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
                     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 0),
                     ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 6),
+                    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
+                    ("C:\\Windows\\Fonts\\malgunbd.ttf", 0),
                 ])
             })
             .as_ref()
@@ -261,6 +275,9 @@ impl SystemFontCatalog {
                     ),
                     ("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 0),
                     ("/usr/share/fonts/truetype/freefont/FreeSerif.ttf", 0),
+                    ("/System/Library/Fonts/Supplemental/Times New Roman.ttf", 0),
+                    ("/System/Library/Fonts/Times.ttc", 0),
+                    ("C:\\Windows\\Fonts\\times.ttf", 0),
                 ])
             })
             .as_ref()
@@ -278,6 +295,12 @@ impl SystemFontCatalog {
                     ),
                     ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 0),
                     ("/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf", 0),
+                    (
+                        "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf",
+                        0,
+                    ),
+                    ("/System/Library/Fonts/Times.ttc", 1),
+                    ("C:\\Windows\\Fonts\\timesbd.ttf", 0),
                 ])
             })
             .as_ref()
@@ -295,6 +318,9 @@ impl SystemFontCatalog {
                     ),
                     ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
                     ("/usr/share/fonts/truetype/freefont/FreeSans.ttf", 0),
+                    ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
+                    ("/System/Library/Fonts/Helvetica.ttc", 0),
+                    ("C:\\Windows\\Fonts\\arial.ttf", 0),
                 ])
             })
             .as_ref()
@@ -312,6 +338,9 @@ impl SystemFontCatalog {
                     ),
                     ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
                     ("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf", 0),
+                    ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
+                    ("/System/Library/Fonts/Helvetica.ttc", 1),
+                    ("C:\\Windows\\Fonts\\arialbd.ttf", 0),
                 ])
             })
             .as_ref()
@@ -329,6 +358,9 @@ impl SystemFontCatalog {
                     ),
                     ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
                     ("/usr/share/fonts/truetype/freefont/FreeMono.ttf", 0),
+                    ("/System/Library/Fonts/Supplemental/Courier New.ttf", 0),
+                    ("/System/Library/Fonts/Menlo.ttc", 0),
+                    ("C:\\Windows\\Fonts\\consola.ttf", 0),
                 ])
             })
             .as_ref()
@@ -349,6 +381,9 @@ impl SystemFontCatalog {
                         0,
                     ),
                     ("/usr/share/fonts/truetype/freefont/FreeMonoBold.ttf", 0),
+                    ("/System/Library/Fonts/Supplemental/Courier New Bold.ttf", 0),
+                    ("/System/Library/Fonts/Menlo.ttc", 1),
+                    ("C:\\Windows\\Fonts\\consolab.ttf", 0),
                 ])
             })
             .as_ref()
@@ -363,6 +398,8 @@ impl SystemFontCatalog {
                 load_first_slot(&[
                     ("/usr/share/fonts/opentype/unifont/unifont.otf", 0),
                     ("/usr/share/fonts/opentype/unifont/unifont_csur.otf", 0),
+                    ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
+                    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
                 ])
             })
             .as_ref()

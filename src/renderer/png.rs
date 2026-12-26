@@ -565,15 +565,38 @@ fn rasterize_op(
             color,
             style,
         } => {
+            // Snap axis-aligned hairlines (<= 1 dev px) onto integer pixel centers at 1.0 dev px
+            // width so thin table borders render as crisp 1px lines matching PDF §6.5.2 / Poppler
+            // instead of 2-pixel blurred gray anti-aliased bands.
+            let scale_x = f64::from(transform.sx).abs().max(1e-6);
+            let scale_y = f64::from(transform.sy).abs().max(1e-6);
+            let is_axis_aligned_tf = transform.kx.abs() < 1e-6 && transform.ky.abs() < 1e-6;
+            let is_horiz = (y1 - y2).abs() < 1e-4;
+            let is_vert = (x1 - x2).abs() < 1e-4;
+            let (sx1, sy1, sx2, sy2, eff_width) =
+                if is_axis_aligned_tf && (is_horiz || is_vert) && *width * scale_x <= 1.0 {
+                    if is_horiz {
+                        let dev_y = (*y1 * scale_y + 0.2).floor() + 0.5;
+                        let snap_y = dev_y / scale_y;
+                        (*x1, snap_y, *x2, snap_y, 1.0 / scale_y)
+                    } else {
+                        let dev_x = (*x1 * scale_x + 0.2).floor() + 0.5;
+                        let snap_x = dev_x / scale_x;
+                        (snap_x, *y1, snap_x, *y2, 1.0 / scale_x)
+                    }
+                } else {
+                    (*x1, *y1, *x2, *y2, width.max(0.5))
+                };
+
             let mut pb = PathBuilder::new();
-            pb.move_to(*x1 as f32, *y1 as f32);
-            pb.line_to(*x2 as f32, *y2 as f32);
+            pb.move_to(sx1 as f32, sy1 as f32);
+            pb.line_to(sx2 as f32, sy2 as f32);
             if let Some(path) = pb.finish() {
                 let mut paint = Paint::default();
                 paint.set_color(to_skia_color(*color));
                 paint.anti_alias = true;
                 let mut stroke = Stroke {
-                    width: (*width as f32).max(0.5),
+                    width: eff_width as f32,
                     line_cap: LineCap::Butt,
                     line_join: LineJoin::Miter,
                     ..Stroke::default()
@@ -637,12 +660,46 @@ fn rasterize_op(
             }
         }
         PaintOp::StrokePath { cmds, width, color } => {
-            if let Some(path) = build_skia_path(cmds) {
+            let scale_x = f64::from(transform.sx).abs().max(1e-6);
+            let scale_y = f64::from(transform.sy).abs().max(1e-6);
+            let is_axis_aligned_tf = transform.kx.abs() < 1e-6 && transform.ky.abs() < 1e-6;
+            let is_rectilinear_hairline = is_axis_aligned_tf
+                && *width * scale_x <= 1.0
+                && !cmds.is_empty()
+                && cmds.iter().all(|c| {
+                    matches!(
+                        c,
+                        PathCmd::MoveTo { .. } | PathCmd::LineTo { .. } | PathCmd::Close
+                    )
+                });
+            let (path_opt, eff_width) = if is_rectilinear_hairline {
+                let mut pb = PathBuilder::new();
+                for cmd in cmds {
+                    match *cmd {
+                        PathCmd::MoveTo { x, y } => {
+                            let sx = ((x * scale_x + 0.2).floor() + 0.5) / scale_x;
+                            let sy = ((y * scale_y + 0.2).floor() + 0.5) / scale_y;
+                            pb.move_to(sx as f32, sy as f32);
+                        }
+                        PathCmd::LineTo { x, y } => {
+                            let sx = ((x * scale_x + 0.2).floor() + 0.5) / scale_x;
+                            let sy = ((y * scale_y + 0.2).floor() + 0.5) / scale_y;
+                            pb.line_to(sx as f32, sy as f32);
+                        }
+                        PathCmd::Close => pb.close(),
+                        _ => {}
+                    }
+                }
+                (pb.finish(), (1.0 / scale_x.min(scale_y)) as f32)
+            } else {
+                (build_skia_path(cmds), (*width as f32).max(0.5))
+            };
+            if let Some(path) = path_opt {
                 let mut paint = Paint::default();
                 paint.set_color(to_skia_color(*color));
                 paint.anti_alias = true;
                 let stroke = Stroke {
-                    width: (*width as f32).max(0.5),
+                    width: eff_width,
                     ..Stroke::default()
                 };
                 pixmap.stroke_path(&path, &paint, &stroke, transform, clip_mask);
@@ -1679,9 +1736,28 @@ impl<'a> PngV2Context<'a> {
                     if *border_style == BorderLineStyle::None && stroke.width <= 0.0 {
                         return;
                     }
+                    let is_horiz = (y1 - y2).abs() < 1e-4;
+                    let is_vert = (x1 - x2).abs() < 1e-4;
+                    let s = self.dpi_scale.max(1e-6);
+                    let mut snapped_stroke = stroke.clone();
+                    let (sx1, sy1, sx2, sy2) = if self.ctm_is_axis_aligned()
+                        && (is_horiz || is_vert)
+                        && stroke.width * s <= 1.0
+                    {
+                        snapped_stroke.width = 1.0 / s;
+                        if is_horiz {
+                            let snap_y = ((*y1 * s + 0.2).floor() + 0.5) / s;
+                            (*x1, snap_y, *x2, snap_y)
+                        } else {
+                            let snap_x = ((*x1 * s + 0.2).floor() + 0.5) / s;
+                            (snap_x, *y1, snap_x, *y2)
+                        }
+                    } else {
+                        (*x1, *y1, *x2, *y2)
+                    };
                     let mut vp = VectorPath::with_capacity(2);
-                    vp.move_to(*x1, *y1).line_to(*x2, *y2);
-                    self.stroke_vector_path(pixmap, &vp, stroke, *color);
+                    vp.move_to(sx1, sy1).line_to(sx2, sy2);
+                    self.stroke_vector_path(pixmap, &vp, &snapped_stroke, *color);
                 } else {
                     let plan =
                         border_style.resolve_stroke_plan(*x1, *y1, *x2, *y2, stroke.width, *color);
@@ -3815,5 +3891,108 @@ mod tests {
             "Box-filtered checkerboard must average cleanly to mid-gray (~128), got {}",
             center.red()
         );
+    }
+
+    #[test]
+    fn png_hairline_axis_aligned_strokes_snap_to_crisp_single_pixel() {
+        use crate::paint::{PageLayerTree, PaintLayer, PaintOp, PathCmd, ReplayPlane};
+
+        // 1. V1 PaintOp::StrokeLine & PaintOp::StrokePath axis-aligned hairlines (0.45px)
+        let mut tree = PageLayerTree {
+            schema_version: 1,
+            revision: 1,
+            page_index: 0,
+            width_px: 64.0,
+            height_px: 64.0,
+            layers: vec![PaintLayer {
+                plane: ReplayPlane::Body,
+                ops: vec![
+                    PaintOp::StrokeLine {
+                        x1: 10.39,
+                        y1: 20.04,
+                        x2: 50.39,
+                        y2: 20.04,
+                        width: 0.45,
+                        color: ColorRef::BLACK,
+                        style: BorderLineKind::Solid,
+                    },
+                    PaintOp::StrokeLine {
+                        x1: 10.39,
+                        y1: 20.04,
+                        x2: 10.39,
+                        y2: 50.04,
+                        width: 0.45,
+                        color: ColorRef::BLACK,
+                        style: BorderLineKind::Solid,
+                    },
+                    PaintOp::StrokePath {
+                        cmds: vec![
+                            PathCmd::MoveTo { x: 24.1, y: 30.1 },
+                            PathCmd::LineTo { x: 44.1, y: 30.1 },
+                            PathCmd::LineTo { x: 44.1, y: 46.1 },
+                            PathCmd::LineTo { x: 24.1, y: 46.1 },
+                            PathCmd::Close,
+                        ],
+                        width: 0.5,
+                        color: ColorRef::BLACK,
+                    },
+                ],
+            }],
+            debug_ops: Vec::new(),
+            text_ir_v2: Vec::new(),
+        };
+        let v1_png = render_page_png(&tree, 96.0).expect("render v1 hairline png");
+        let v1_pm = Pixmap::decode_png(&v1_png).expect("decode v1 png");
+        // Horizontal line at y=20.04 snaps cleanly onto row 20 only (rows 19 and 21 remain white).
+        assert_eq!(v1_pm.pixel(30, 19).unwrap().red(), 255);
+        assert_eq!(v1_pm.pixel(30, 20).unwrap().red(), 0);
+        assert_eq!(v1_pm.pixel(30, 21).unwrap().red(), 255);
+        // Vertical line at x=10.39 snaps cleanly onto col 10 only.
+        assert_eq!(v1_pm.pixel(9, 35).unwrap().red(), 255);
+        assert_eq!(v1_pm.pixel(10, 35).unwrap().red(), 0);
+        assert_eq!(v1_pm.pixel(11, 35).unwrap().red(), 255);
+        // Rectilinear StrokePath snaps cleanly onto row 30.
+        assert_eq!(v1_pm.pixel(34, 29).unwrap().red(), 255);
+        assert_eq!(v1_pm.pixel(34, 30).unwrap().red(), 0);
+        assert_eq!(v1_pm.pixel(34, 31).unwrap().red(), 255);
+        tree.layers.clear();
+
+        // 2. V2 PaintCommand::StrokeLine axis-aligned hairlines
+        let arena = ResourceArena::new();
+        let mut page = PaintPage::new(0, 64.0, 64.0);
+        page.tree.push_command(
+            PaintPlane::FlowContent,
+            PaintCommand::StrokeLine {
+                x1: 8.2,
+                y1: 16.04,
+                x2: 56.2,
+                y2: 16.04,
+                stroke: StrokeStyle::solid(0.45),
+                color: PaintColor::BLACK,
+                border_style: BorderLineStyle::Solid,
+            },
+        );
+        page.tree.push_command(
+            PaintPlane::FlowContent,
+            PaintCommand::StrokeLine {
+                x1: 12.39,
+                y1: 24.0,
+                x2: 12.39,
+                y2: 56.0,
+                stroke: StrokeStyle::solid(0.45),
+                color: PaintColor::BLACK,
+                border_style: BorderLineStyle::Solid,
+            },
+        );
+        let (v2_png, _) =
+            render_scene_tree_to_png_with_stats(&page.tree, &arena, 96.0, MAX_PNG_PIXELS)
+                .expect("render v2 hairline png");
+        let v2_pm = Pixmap::decode_png(&v2_png).expect("decode v2 png");
+        assert_eq!(v2_pm.pixel(30, 15).unwrap().red(), 255);
+        assert_eq!(v2_pm.pixel(30, 16).unwrap().red(), 0);
+        assert_eq!(v2_pm.pixel(30, 17).unwrap().red(), 255);
+        assert_eq!(v2_pm.pixel(11, 40).unwrap().red(), 255);
+        assert_eq!(v2_pm.pixel(12, 40).unwrap().red(), 0);
+        assert_eq!(v2_pm.pixel(13, 40).unwrap().red(), 255);
     }
 }

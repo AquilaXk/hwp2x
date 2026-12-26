@@ -521,7 +521,7 @@ fn build_page_def(page: &PdfPageContent, profile: ImportProfile) -> PageDef {
     for r in &page.text_runs {
         min_x = min_x.min(r.x);
         max_x = max_x.max(r.x + r.width);
-        min_y = min_y.min((r.y_top - r.font_size).max(0.0));
+        min_y = min_y.min((r.y_top - r.font_size * 0.85).max(0.0));
         max_y = max_y.max(r.y_top);
     }
     for img in &page.images {
@@ -534,10 +534,12 @@ fn build_page_def(page: &PdfPageContent, profile: ImportProfile) -> PageDef {
     let (ml, mr, mt, mb, hdr_m, ftr_m) = if min_x.is_finite() {
         match profile {
             ImportProfile::Fidelity => (
-                min_x.clamp(12.0, 90.0),
-                (w - max_x).clamp(12.0, 90.0),
-                min_y.clamp(12.0, 90.0),
-                (h - max_y).clamp(12.0, 90.0),
+                // Compensate for TextBox internal layout padding (8px = 6pt horizontal, 10px = 7.5pt top)
+                // so reconstructed fidelity text aligns with the original PDF glyph coordinates.
+                (min_x - 6.0).clamp(12.0, 150.0),
+                (w - max_x).clamp(12.0, 150.0),
+                (min_y - 7.5).clamp(12.0, 150.0),
+                (h - max_y).clamp(12.0, 150.0),
                 0.0,
                 0.0,
             ),
@@ -717,11 +719,13 @@ fn emit_fidelity_vector_shapes(
         if emitted >= 64 {
             break;
         }
-        // Skip white backgrounds, full-page backgrounds, and tiny sub-pixel specks
+        // Skip white backgrounds, full-page backgrounds, tiny sub-pixel specks, and
+        // glyph-sized boxes (e.g. fallback outlines / bullets) that are not layout shapes.
         if fr.color == ColorRef::WHITE
             || (fr.width >= page_w * 0.92 && fr.height >= page_h * 0.92)
             || fr.width < 4.0
             || fr.height < 4.0
+            || (fr.width <= 12.0 && fr.height <= 12.0)
             || inside_any_table(fr.x, fr.y_top, fr.x + fr.width, fr.y_top + fr.height)
         {
             continue;
@@ -1289,4 +1293,74 @@ fn build_table_from_grid(
         border_fill_id: 1,
         rows,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fidelity_page_def_preserves_margins_above_90pt_and_filters_glyph_sized_rects() {
+        let page = PdfPageContent {
+            page_width_pt: 595.28,
+            page_height_pt: 841.89,
+            text_runs: vec![PdfTextRun {
+                text: "Sample body text".to_string(),
+                x: 85.0,
+                y_top: 112.0,
+                width: 120.0,
+                font_size: 10.0,
+                font_name: "Helvetica".to_string(),
+                bold: false,
+                italic: false,
+                rise_pt: 0.0,
+                color: ColorRef::BLACK,
+                rotation_deg: 0.0,
+                rendering_mode: 0,
+            }],
+            line_segments: Vec::new(),
+            filled_rects: vec![
+                // Tiny 8x8pt glyph-box rect must be ignored
+                PdfFilledRect {
+                    x: 86.0,
+                    y_top: 100.0,
+                    width: 8.0,
+                    height: 8.0,
+                    color: ColorRef::BLACK,
+                },
+                // Real callout banner rect must be preserved
+                PdfFilledRect {
+                    x: 85.0,
+                    y_top: 200.0,
+                    width: 240.0,
+                    height: 36.0,
+                    color: ColorRef::rgb(220, 235, 250),
+                },
+            ],
+            images: Vec::new(),
+        };
+
+        let pd = build_page_def(&page, ImportProfile::Fidelity);
+        // 112.0 - 10.0 * 0.85 - 7.5 (TextBox top pad compensation) = 96.0pt (> 90pt previous clamp)
+        assert!(
+            pd.margins.top.to_pt() > 93.0 && pd.margins.top.to_pt() < 99.0,
+            "expected Fidelity top margin ~96.0pt, got {}",
+            pd.margins.top.to_pt()
+        );
+
+        let mut out = Vec::new();
+        emit_fidelity_vector_shapes(
+            &page.line_segments,
+            &page.filled_rects,
+            &[],
+            page.page_width_pt,
+            page.page_height_pt,
+            &mut out,
+        );
+        assert_eq!(
+            out.len(),
+            1,
+            "tiny glyph-sized rect must be filtered while real callout banner is preserved"
+        );
+    }
 }

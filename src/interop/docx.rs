@@ -1026,17 +1026,35 @@ fn parse_sect_pr(reader: &mut Reader<&[u8]>) -> SectPrParsed {
                     if let Some(v) = attr_val(&e, b"right").and_then(|s| s.parse::<i32>().ok()) {
                         sp.page_def.margins.right = twips_to_hwp(v);
                     }
-                    if let Some(v) = attr_val(&e, b"top").and_then(|s| s.parse::<i32>().ok()) {
-                        sp.page_def.margins.top = twips_to_hwp(v);
+                    let top_tw = attr_val(&e, b"top").and_then(|s| s.parse::<i32>().ok());
+                    let hdr_tw = attr_val(&e, b"header").and_then(|s| s.parse::<i32>().ok());
+                    match (top_tw, hdr_tw) {
+                        (Some(t), Some(h)) if t >= h => {
+                            sp.page_def.margins.top = twips_to_hwp(h);
+                            sp.page_def.header_margin = twips_to_hwp(t - h);
+                        }
+                        (Some(t), _) => {
+                            sp.page_def.margins.top = twips_to_hwp(t);
+                        }
+                        (None, Some(h)) => {
+                            sp.page_def.header_margin = twips_to_hwp(h);
+                        }
+                        (None, None) => {}
                     }
-                    if let Some(v) = attr_val(&e, b"bottom").and_then(|s| s.parse::<i32>().ok()) {
-                        sp.page_def.margins.bottom = twips_to_hwp(v);
-                    }
-                    if let Some(v) = attr_val(&e, b"header").and_then(|s| s.parse::<i32>().ok()) {
-                        sp.page_def.header_margin = twips_to_hwp(v);
-                    }
-                    if let Some(v) = attr_val(&e, b"footer").and_then(|s| s.parse::<i32>().ok()) {
-                        sp.page_def.footer_margin = twips_to_hwp(v);
+                    let bot_tw = attr_val(&e, b"bottom").and_then(|s| s.parse::<i32>().ok());
+                    let ftr_tw = attr_val(&e, b"footer").and_then(|s| s.parse::<i32>().ok());
+                    match (bot_tw, ftr_tw) {
+                        (Some(b), Some(f)) if b >= f => {
+                            sp.page_def.margins.bottom = twips_to_hwp(f);
+                            sp.page_def.footer_margin = twips_to_hwp(b - f);
+                        }
+                        (Some(b), _) => {
+                            sp.page_def.margins.bottom = twips_to_hwp(b);
+                        }
+                        (None, Some(f)) => {
+                            sp.page_def.footer_margin = twips_to_hwp(f);
+                        }
+                        (None, None) => {}
                     }
                     if let Some(v) = attr_val(&e, b"gutter").and_then(|s| s.parse::<i32>().ok()) {
                         sp.page_def.gutter = twips_to_hwp(v);
@@ -2909,12 +2927,12 @@ impl<'a> DocxExportState<'a> {
              <w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" \
              w:header=\"{}\" w:footer=\"{}\" w:gutter=\"{}\"/>\
              <w:cols{cols_attr}/></w:sectPr>",
-            hwp_to_twips(pd.margins.top).max(0),
+            hwp_to_twips(pd.margins.top + pd.header_margin).max(0),
             hwp_to_twips(pd.margins.right).max(0),
-            hwp_to_twips(pd.margins.bottom).max(0),
+            hwp_to_twips(pd.margins.bottom + pd.footer_margin).max(0),
             hwp_to_twips(pd.margins.left).max(0),
-            hwp_to_twips(pd.header_margin).max(0),
-            hwp_to_twips(pd.footer_margin).max(0),
+            hwp_to_twips(pd.margins.top).max(0),
+            hwp_to_twips(pd.margins.bottom).max(0),
             hwp_to_twips(pd.gutter).max(0),
         )
     }
@@ -2952,7 +2970,7 @@ fn build_styles_xml(doc: &Document) -> String {
          <w:docDefaults><w:rPrDefault><w:rPr>\
          <w:rFonts w:ascii=\"{default_font}\" w:hAnsi=\"{default_font}\" w:eastAsia=\"{default_font}\" w:cs=\"{default_font}\"/>\
          <w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/></w:rPr></w:rPrDefault>\
-         <w:pPrDefault><w:pPr><w:spacing w:after=\"120\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>\
+         <w:pPrDefault><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>\
          <w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style>\
          <w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/>\
          <w:pPr><w:ind w:left=\"720\"/></w:pPr></w:style>\

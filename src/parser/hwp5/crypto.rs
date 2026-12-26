@@ -33,16 +33,16 @@ pub fn derive_distribution_key(dist_data: &[u8]) -> Result<[u8; 16]> {
     let mut unmasked = [0u8; 256];
     unmasked[..4].copy_from_slice(&dist_data[..4]);
 
-    let mut pos = 4usize;
     let mut mask_val = 0u8;
     let mut repeat = 0usize;
-    while pos < 256 {
+    for pos in 0..256 {
         if repeat == 0 {
             mask_val = (rng.next_rand() & 0xFF) as u8;
             repeat = ((rng.next_rand() & 0x0F) as usize) + 1;
         }
-        unmasked[pos] = dist_data[pos] ^ mask_val;
-        pos += 1;
+        if pos >= 4 {
+            unmasked[pos] = dist_data[pos] ^ mask_val;
+        }
         repeat -= 1;
     }
 
@@ -94,19 +94,19 @@ pub fn encrypt_distribution_stream(payload: &[u8], seed: u32, key: [u8; 16]) -> 
     let key_offset = 4 + ((seed & 0x0F) as usize);
     plain_dist[key_offset..key_offset + 16].copy_from_slice(&key);
 
-    // Apply XOR mask with MSVC LCG
+    // Apply XOR mask with MSVC LCG (HWP 5.0 spec advances LCG from byte 0, XORs bytes 4..256)
     let mut rng = MsvcLcg::new(seed);
     let mut masked = plain_dist;
-    let mut pos = 4usize;
     let mut mask_val = 0u8;
     let mut repeat = 0usize;
-    while pos < 256 {
+    for pos in 0..256 {
         if repeat == 0 {
             mask_val = (rng.next_rand() & 0xFF) as u8;
             repeat = ((rng.next_rand() & 0x0F) as usize) + 1;
         }
-        masked[pos] = plain_dist[pos] ^ mask_val;
-        pos += 1;
+        if pos >= 4 {
+            masked[pos] = plain_dist[pos] ^ mask_val;
+        }
         repeat -= 1;
     }
 
@@ -940,5 +940,37 @@ mod tests {
         let encrypted = encrypt_distribution_stream(payload, 0x1234_5678, key).unwrap();
         let decrypted = decrypt_distribution_stream(&encrypted).unwrap();
         assert!(decrypted.starts_with(payload));
+    }
+
+    #[test]
+    fn distribution_key_derivation_advances_lcg_from_byte_zero() {
+        // Verify spec-compliant HWP 5.0 ViewText LCG unmasking starts advancing at i=0
+        // (matching real-world ViewText files) while XORing bytes 4..256.
+        let seed: u32 = 0x675b_87e5;
+        let expected_key: [u8; 16] = [
+            0x45, 0x00, 0x35, 0x00, 0x33, 0x00, 0x37, 0x00, 0x34, 0x00, 0x31, 0x00, 0x44, 0x00,
+            0x38, 0x00,
+        ];
+        let mut plain = [0u8; 256];
+        plain[0..4].copy_from_slice(&seed.to_le_bytes());
+        let key_off = 4 + ((seed & 0x0F) as usize);
+        plain[key_off..key_off + 16].copy_from_slice(&expected_key);
+
+        let mut rng = MsvcLcg::new(seed);
+        let mut masked = plain;
+        let mut val = 0u8;
+        let mut rep = 0usize;
+        for (pos, byte) in masked.iter_mut().enumerate() {
+            if rep == 0 {
+                val = (rng.next_rand() & 0xFF) as u8;
+                rep = ((rng.next_rand() & 0x0F) as usize) + 1;
+            }
+            if pos >= 4 {
+                *byte ^= val;
+            }
+            rep -= 1;
+        }
+        let derived = derive_distribution_key(&masked).expect("derive distribution key");
+        assert_eq!(derived, expected_key);
     }
 }

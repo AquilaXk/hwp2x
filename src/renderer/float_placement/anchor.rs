@@ -587,7 +587,8 @@ pub fn resolve_float_rect(
             HorzRelTo::Page | HorzRelTo::Para | HorzRelTo::Char => ctx.page_rect,
         };
         if w <= clamp_h.width {
-            x = x.clamp(clamp_h.x, clamp_h.x + clamp_h.width - w);
+            let max_x = (clamp_h.x + (clamp_h.width - w)).max(clamp_h.x);
+            x = x.clamp(clamp_h.x, max_x);
         } else {
             x = x.max(clamp_h.x);
         }
@@ -681,5 +682,37 @@ pub fn resolve_float_rect(
         float_box,
         overflows_page,
         pushed_down_by,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolve_float_rect_handles_exact_width_ieee754_rounding_without_panic() {
+        let mut ctx = AnchorContext::single_column(
+            793.7,
+            1122.5,
+            113.386_666_666_666_67,
+            150.0,
+            150.0,
+            113.386_666_666_666_67,
+            false,
+        );
+        ctx.page_rect.width = 566.933_333_333_333_3;
+        ctx.column_rect = ctx.page_rect;
+        let req = FloatPlacementRequest {
+            id: 1,
+            width: ctx.page_rect.width,
+            height: 80.0,
+            horz_rel_to: HorzRelTo::Page,
+            horz_align: HorzObjAlign::Left,
+            clamp_to_bounds: true,
+            flow_with_text: true,
+            ..FloatPlacementRequest::default()
+        };
+        let resolved = resolve_float_rect(&req, &ctx, &[]);
+        assert!((resolved.float_box.rect.x - ctx.page_rect.x).abs() < 1e-9);
     }
 }

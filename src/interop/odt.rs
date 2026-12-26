@@ -1986,7 +1986,7 @@ impl<'a> OdtExportState<'a> {
 
         self.auto_styles.push(format!(
             "<style:style style:name=\"{tname}\" style:family=\"table\">\
-             <style:table-properties style:width=\"{:.2}mm\" table:align=\"margins\"/></style:style>",
+             <style:table-properties style:width=\"{:.2}mm\" table:align=\"left\"/></style:style>",
             tbl.width.to_mm().max(20.0)
         ));
         let mut col_decl = String::new();
@@ -2232,7 +2232,8 @@ pub fn export_odt(doc: &Document) -> Result<Vec<u8>> {
     }
 
     let mut named_styles = String::from(
-        "<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>\
+        "<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\">\
+         <style:paragraph-properties fo:margin-top=\"0pt\" fo:margin-bottom=\"0pt\"/></style:style>\
          <style:style style:name=\"Footnote\" style:family=\"paragraph\" style:parent-style-name=\"Standard\">\
          <style:text-properties fo:font-size=\"9pt\" style:font-size-asian=\"9pt\"/></style:style>\
          <style:style style:name=\"Graphics\" style:family=\"graphic\"/>",
@@ -2264,6 +2265,35 @@ pub fn export_odt(doc: &Document) -> Result<Vec<u8>> {
         ));
     }
 
+    let has_header = !header_xml.is_empty();
+    let has_footer = !footer_xml.is_empty();
+    let odt_margin_top_mm = if has_header {
+        pd.margins.top.to_mm()
+    } else {
+        (pd.margins.top + pd.header_margin).to_mm()
+    };
+    let odt_margin_bottom_mm = if has_footer {
+        pd.margins.bottom.to_mm()
+    } else {
+        (pd.margins.bottom + pd.footer_margin).to_mm()
+    };
+    let header_style_xml = if has_header {
+        format!(
+            "<style:header-style><style:header-footer-properties fo:min-height=\"{:.2}mm\" fo:margin-bottom=\"0mm\"/></style:header-style>",
+            pd.header_margin.to_mm().max(0.0)
+        )
+    } else {
+        String::new()
+    };
+    let footer_style_xml = if has_footer {
+        format!(
+            "<style:footer-style><style:header-footer-properties fo:min-height=\"{:.2}mm\" fo:margin-top=\"0mm\"/></style:footer-style>",
+            pd.footer_margin.to_mm().max(0.0)
+        )
+    } else {
+        String::new()
+    };
+
     let styles_xml = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
          <office:document-styles \
@@ -2283,6 +2313,7 @@ pub fn export_odt(doc: &Document) -> Result<Vec<u8>> {
          <style:page-layout-properties fo:page-width=\"{:.2}mm\" fo:page-height=\"{:.2}mm\" \
          style:print-orientation=\"{orient}\" fo:margin-top=\"{:.2}mm\" fo:margin-bottom=\"{:.2}mm\" \
          fo:margin-left=\"{:.2}mm\" fo:margin-right=\"{:.2}mm\"/>\
+         {header_style_xml}{footer_style_xml}\
          </style:page-layout>\
          </office:automatic-styles>\
          <office:master-styles>\
@@ -2291,8 +2322,8 @@ pub fn export_odt(doc: &Document) -> Result<Vec<u8>> {
          </office:document-styles>\n",
         pd.effective_width().to_mm(),
         pd.effective_height().to_mm(),
-        pd.margins.top.to_mm(),
-        pd.margins.bottom.to_mm(),
+        odt_margin_top_mm,
+        odt_margin_bottom_mm,
         pd.margins.left.to_mm(),
         pd.margins.right.to_mm(),
     );

@@ -843,3 +843,76 @@ fn sample_demo_cross_format_determinism_smoke() {
     assert_eq!(l1, export_latex(&demo, &LatexOptions::default()));
     assert!(l1.contains("공공 문서 표준 보고서"));
 }
+
+#[test]
+fn interop_page_margins_include_header_footer_and_odt_left_table_align() {
+    // 1. Document WITHOUT headers/footers: ODT fo:margin-top = top + header_margin,
+    //    DOCX w:top = top + header_margin & w:header = top, and parse_docx recovers both.
+    let mut doc = Document::new_blank();
+    doc.sections[0].page_def.margins.top = HwpUnit::from_mm(20.0);
+    doc.sections[0].page_def.header_margin = HwpUnit::from_mm(15.0);
+    doc.sections[0].page_def.margins.bottom = HwpUnit::from_mm(15.0);
+    doc.sections[0].page_def.footer_margin = HwpUnit::from_mm(10.0);
+    doc.sections[0].paragraphs = vec![
+        Paragraph::from_text("Body paragraph"),
+        Paragraph::with_table(Table::new_grid(1, 1, 2, HwpUnit::from_mm(100.0))),
+    ];
+
+    let odt_bytes = export_odt(&doc).expect("export odt no header");
+    let mut odt_zip = ZipArchive::new(Cursor::new(&odt_bytes)).expect("open odt");
+    let mut styles_xml = String::new();
+    odt_zip
+        .by_name("styles.xml")
+        .expect("styles.xml")
+        .read_to_string(&mut styles_xml)
+        .expect("read styles.xml");
+    assert!(styles_xml.contains("fo:margin-top=\"35.00mm\""));
+    assert!(styles_xml.contains("fo:margin-bottom=\"25.00mm\""));
+    let mut content_xml = String::new();
+    odt_zip
+        .by_name("content.xml")
+        .expect("content.xml")
+        .read_to_string(&mut content_xml)
+        .expect("read content.xml");
+    assert!(content_xml.contains("table:align=\"left\""));
+
+    let docx_bytes = export_docx(&doc).expect("export docx");
+    let reparsed = parse_docx(&docx_bytes).expect("parse docx");
+    let rpd = &reparsed.sections[0].page_def;
+    assert!((rpd.margins.top.to_mm() - 20.0).abs() < 0.2);
+    assert!((rpd.header_margin.to_mm() - 15.0).abs() < 0.2);
+    assert!((rpd.margins.bottom.to_mm() - 15.0).abs() < 0.2);
+    assert!((rpd.footer_margin.to_mm() - 10.0).abs() < 0.2);
+
+    // 2. Document WITH header & footer: ODT emits header-style / footer-style min-height.
+    let mut doc_hf = doc.clone();
+    doc_hf.sections[0].headers.push(HeaderFooter {
+        is_footer: false,
+        target: ApplyPageTarget::Both,
+        paragraphs: vec![Paragraph::from_text("Header")],
+    });
+    doc_hf.sections[0].footers.push(HeaderFooter {
+        is_footer: true,
+        target: ApplyPageTarget::Both,
+        paragraphs: vec![Paragraph::from_text("Footer")],
+    });
+    let odt_hf = export_odt(&doc_hf).expect("export odt with hf");
+    let mut odt_hf_zip = ZipArchive::new(Cursor::new(&odt_hf)).expect("open odt hf");
+    let mut styles_hf = String::new();
+    odt_hf_zip
+        .by_name("styles.xml")
+        .expect("styles.xml")
+        .read_to_string(&mut styles_hf)
+        .expect("read styles.xml");
+    assert!(styles_hf.contains("fo:margin-top=\"20.00mm\""));
+    assert!(
+        styles_hf.contains(
+            "<style:header-style><style:header-footer-properties fo:min-height=\"15.00mm\""
+        )
+    );
+    assert!(
+        styles_hf.contains(
+            "<style:footer-style><style:header-footer-properties fo:min-height=\"10.00mm\""
+        )
+    );
+}
