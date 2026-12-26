@@ -55,9 +55,9 @@ ALLOWED_FIXTURE_CATEGORIES = {
     "adversarial",
 }
 
-MAX_CORPUS_TOTAL_BYTES = 1024 * 1024  # 1 MiB ceiling for tracked corpus
-MIN_CORPUS_FILES = 29
-MIN_EXTERNAL_CORPUS_FILES = 10
+MAX_CORPUS_TOTAL_BYTES = 4 * 1024 * 1024  # 4 MiB ceiling for tracked corpus
+MIN_CORPUS_FILES = 60
+MIN_EXTERNAL_CORPUS_FILES = 40
 EXTERNAL_SOURCE_RE = re.compile(r"^github:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}:.+$")
 
 # Stored as split fragments so this audit script itself stays free of raw forbidden tokens.

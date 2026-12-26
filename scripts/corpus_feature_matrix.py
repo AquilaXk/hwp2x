@@ -45,20 +45,20 @@ FEATURE_COLUMNS: list[tuple[str, str]] = [
 
 # Non-vacuous positive minimum fixture counts per feature column.
 REQUIRED_MINIMUMS: dict[str, int] = {
-    "hwp5": 8,
+    "hwp5": 28,
     "hwp3": 1,
-    "hwpx": 9,
+    "hwpx": 30,
     "hml": 2,
     "pdf": 1,
-    "external": 10,
-    "cjk": 12,
-    "tables": 6,
-    "equations": 4,
-    "headers_footers": 5,
-    "multipage": 1,
-    "shapes_charts": 1,
+    "external": 40,
+    "cjk": 24,
+    "tables": 15,
+    "equations": 6,
+    "headers_footers": 7,
+    "multipage": 10,
+    "shapes_charts": 20,
     "encrypted": 2,
-    "viewtext": 1,
+    "viewtext": 2,
     "fail_closed": 6,
 }
 

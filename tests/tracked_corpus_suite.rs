@@ -18,9 +18,9 @@ use std::path::{Path, PathBuf};
 
 const MANIFEST_HEADER: &str = "rel_path\tsize_bytes\tsha256\tsource\tlicense\tcategory";
 const FIXTURE_PASSWORD: &str = "123456";
-const MAX_CORPUS_BYTES: usize = 1024 * 1024;
-const MIN_CORPUS_COUNT: usize = 29;
-const MIN_EXTERNAL_CORPUS_COUNT: usize = 10;
+const MAX_CORPUS_BYTES: usize = 4 * 1024 * 1024;
+const MIN_CORPUS_COUNT: usize = 60;
+const MIN_EXTERNAL_CORPUS_COUNT: usize = 40;
 const VISUAL_DIFF_THRESHOLD_PERCENT: f64 = 2.0;
 
 #[derive(Debug, Clone)]
@@ -387,7 +387,7 @@ fn manifest_integrity_sha256_size_and_no_untracked_files() {
 
     assert!(
         total_bytes <= MAX_CORPUS_BYTES,
-        "tracked corpus total size ({total_bytes} bytes) exceeds 1 MiB ceiling"
+        "tracked corpus total size ({total_bytes} bytes) exceeds 4 MiB ceiling"
     );
 
     let mut on_disk = BTreeSet::new();
@@ -731,6 +731,10 @@ fn external_permissive_corpus_parse_validate_render_and_roundtrip() {
             "external fixture {} parsed with 0 sections",
             row.rel_path
         );
+
+        // Run structural validator (must succeed cleanly without panic) and text extraction.
+        let _val_report = validate_document(&doc, &ValidationProfile::default_structural());
+        let _extracted = doc_plain_text(&doc);
 
         let paint = layout_document_to_paint_document(&doc, RenderProfile::Print);
         assert!(
