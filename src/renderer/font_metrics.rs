@@ -67,6 +67,8 @@ impl MetricsCaches {
 static CACHES: OnceLock<MetricsCaches> = OnceLock::new();
 static ASCII_KERN_REGULAR: OnceLock<AsciiKernTable> = OnceLock::new();
 static ASCII_KERN_BOLD: OnceLock<AsciiKernTable> = OnceLock::new();
+static ASCII_KERN_BY_CAT: [[OnceLock<AsciiKernTable>; 2]; 5] =
+    [const { [const { OnceLock::new() }; 2] }; 5];
 static CACHE_GENERATION: AtomicU64 = AtomicU64::new(1);
 
 thread_local! {
@@ -86,6 +88,21 @@ fn ascii_kern_table(bold: bool) -> &'static AsciiKernTable {
     };
     lock.get_or_init(|| {
         let inv_upem = select_font('A', bold)
+            .map(|s| 1.0 / f64::from(s.metrics.units_per_em.max(1)))
+            .unwrap_or(0.0);
+        AsciiKernTable::new(inv_upem)
+    })
+}
+
+#[inline]
+fn ascii_kern_table_for_category(
+    category: font_env::FontCategory,
+    bold: bool,
+) -> &'static AsciiKernTable {
+    let cat_idx = (category as usize).min(4);
+    let bold_idx = usize::from(bold);
+    ASCII_KERN_BY_CAT[cat_idx][bold_idx].get_or_init(|| {
+        let inv_upem = font_env::select_system_slot(category, bold)
             .map(|s| 1.0 / f64::from(s.metrics.units_per_em.max(1)))
             .unwrap_or(0.0);
         AsciiKernTable::new(inv_upem)
@@ -261,6 +278,20 @@ const fn pack_ascii_table_key(size_tenths: u16, bold: bool) -> u32 {
     (size_tenths as u32) | ((bold as u32) << 16)
 }
 
+#[inline(always)]
+const fn pack_styled_ascii_table_key(
+    size_tenths: u16,
+    category: font_env::FontCategory,
+    bold: bool,
+    italic: bool,
+) -> u32 {
+    (size_tenths as u32)
+        | ((bold as u32) << 16)
+        | ((italic as u32) << 17)
+        | (((category as usize as u32) & 0x7) << 18)
+        | (1u32 << 21)
+}
+
 /// Clear all font metrics, kerning, and glyph outline caches (primarily for benchmarks and tests).
 pub fn clear_metrics_caches() {
     let c = caches();
@@ -281,6 +312,13 @@ pub fn clear_metrics_caches() {
     }
     if let Some(t) = ASCII_KERN_BOLD.get() {
         t.clear();
+    }
+    for cat_pair in &ASCII_KERN_BY_CAT {
+        for lock in cat_pair {
+            if let Some(t) = lock.get() {
+                t.clear();
+            }
+        }
     }
     CACHE_GENERATION.fetch_add(1, Ordering::Release);
 }
@@ -705,6 +743,49 @@ pub fn measure_kerning_for_category_px(
     {
         return 0.0;
     }
+
+    let p_code = prev as u32;
+    let n_code = next as u32;
+    if p_code < 128 && n_code < 128 {
+        let table = ascii_kern_table_for_category(category, bold);
+        if table.inv_upem == 0.0 {
+            return measure_kerning_px(prev, next, font_size_px, bold);
+        }
+        let idx = ((p_code as usize) << 7) | (n_code as usize);
+        let cached = table.entries[idx].load(Ordering::Relaxed);
+        let units = if cached != ASCII_KERN_UNCOMPUTED {
+            cached
+        } else {
+            let computed = if let Some(slot) = font_env::select_system_slot(category, bold)
+                && let (Some(g1), Some(g2)) =
+                    (slot.face.glyph_index(prev), slot.face.glyph_index(next))
+                && g1.0 != 0
+                && g2.0 != 0
+            {
+                i32::from(lookup_face_kerning_units(&slot.face, g1, g2))
+            } else {
+                0
+            };
+            if table.entries[idx]
+                .compare_exchange(
+                    ASCII_KERN_UNCOMPUTED,
+                    computed,
+                    Ordering::Relaxed,
+                    Ordering::Relaxed,
+                )
+                .is_ok()
+            {
+                table.populated.fetch_add(1, Ordering::Relaxed);
+            }
+            computed
+        };
+        return if units == 0 {
+            0.0
+        } else {
+            (f64::from(units) * table.inv_upem) * font_size_px
+        };
+    }
+
     if let Some(slot) = font_env::select_system_slot(category, bold)
         && let (Some(g1), Some(g2)) = (slot.face.glyph_index(prev), slot.face.glyph_index(next))
         && g1.0 != 0
@@ -899,8 +980,83 @@ fn get_or_build_outline(ch: char, size_tenths: u16, bold: bool) -> Arc<CachedOut
     entry
 }
 
+#[inline]
+fn compute_glyph_advance_styled_uncached(
+    ch: char,
+    category: font_env::FontCategory,
+    effective_size: f64,
+    bold: bool,
+    italic: bool,
+) -> f64 {
+    if let Some((slot, gid, _)) = select_font_with_glyph_styled(ch, category, bold, italic)
+        && let Some(raw_adv) = slot.face.glyph_hor_advance(gid)
+        && (raw_adv > 0 || ch.is_whitespace() || is_old_hangul_combining_jamo(ch))
+    {
+        let upem = f64::from(slot.metrics.units_per_em.max(1));
+        (f64::from(raw_adv) / upem) * effective_size
+    } else {
+        fallback_char_width_px(ch, effective_size, bold)
+    }
+}
+
+fn get_or_build_styled_ascii_table(
+    size_tenths: u16,
+    category: font_env::FontCategory,
+    bold: bool,
+    italic: bool,
+) -> Arc<[f64; 128]> {
+    let table_key = pack_styled_ascii_table_key(size_tenths, category, bold, italic);
+    let generation = CACHE_GENERATION.load(Ordering::Acquire);
+
+    if let Some(table) = TL_ASCII_SLOT.with(|slot| {
+        let borrow = slot.borrow();
+        if let Some((slot_gen, slot_key, ref tbl)) = *borrow
+            && slot_gen == generation
+            && slot_key == table_key
+        {
+            return Some(Arc::clone(tbl));
+        }
+        None
+    }) {
+        return table;
+    }
+
+    let c = caches();
+    if let Ok(guard) = c.ascii_tables.read()
+        && let Some(tbl) = guard.get(&table_key)
+    {
+        let cloned = Arc::clone(tbl);
+        TL_ASCII_SLOT.with(|slot| {
+            *slot.borrow_mut() = Some((generation, table_key, Arc::clone(&cloned)));
+        });
+        return cloned;
+    }
+
+    let effective_size = f64::from(size_tenths) / 10.0;
+    let mut table = [0.0f64; 128];
+    for (b, slot) in table.iter_mut().enumerate() {
+        *slot = compute_glyph_advance_styled_uncached(
+            b as u8 as char,
+            category,
+            effective_size,
+            bold,
+            italic,
+        );
+    }
+    let arc_tbl = Arc::new(table);
+
+    if let Ok(mut guard) = c.ascii_tables.write() {
+        guard.insert(table_key, Arc::clone(&arc_tbl));
+    }
+    TL_ASCII_SLOT.with(|slot| {
+        *slot.borrow_mut() = Some((generation, table_key, Arc::clone(&arc_tbl)));
+    });
+    arc_tbl
+}
+
 /// Measure a single character's horizontal advance in CSS px using the styled
-/// `(category, bold, italic)` face with bit-packed caching.
+/// `(category, bold, italic)` face with a thread-local `[f64; 128]` ASCII fast path
+/// and bit-packed non-ASCII caching.
 pub(crate) fn measure_glyph_advance_styled_px(
     ch: char,
     category: font_env::FontCategory,
@@ -909,6 +1065,12 @@ pub(crate) fn measure_glyph_advance_styled_px(
     italic: bool,
 ) -> f64 {
     let size_tenths = size_to_tenths(font_size_px);
+    let code = ch as u32;
+    if code < 128 {
+        let table = get_or_build_styled_ascii_table(size_tenths, category, bold, italic);
+        return table[code as usize];
+    }
+
     let key = pack_styled_glyph_key(ch, size_tenths, category, bold, italic);
     let c = caches();
     if let Ok(guard) = c.advances.read()
@@ -918,16 +1080,7 @@ pub(crate) fn measure_glyph_advance_styled_px(
     }
 
     let effective_size = f64::from(size_tenths) / 10.0;
-    let adv = if let Some((slot, gid, _)) =
-        select_font_with_glyph_styled(ch, category, bold, italic)
-        && let Some(raw_adv) = slot.face.glyph_hor_advance(gid)
-        && (raw_adv > 0 || ch.is_whitespace() || is_old_hangul_combining_jamo(ch))
-    {
-        let upem = f64::from(slot.metrics.units_per_em.max(1));
-        (f64::from(raw_adv) / upem) * effective_size
-    } else {
-        fallback_char_width_px(ch, effective_size, bold)
-    };
+    let adv = compute_glyph_advance_styled_uncached(ch, category, effective_size, bold, italic);
     if let Ok(mut guard) = c.advances.write() {
         guard.insert(key, adv);
     }
