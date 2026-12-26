@@ -1186,10 +1186,26 @@ pub fn pdf_capabilities() -> BackendCapabilities {
     BackendCapabilities::pdf_vector()
 }
 
-/// Render a Paint IR v2 [`PaintDocument`] into deterministic, byte-reproducible PDF 1.7 bytes.
+/// Render a Paint IR v2 [`PaintDocument`] into deterministic, byte-reproducible PDF 1.7 bytes
+/// using the default system [`crate::renderer::font_env::FontEnvironment`].
 pub fn render_paint_document_to_pdf(
     doc: &PaintDocument,
     options: &PdfRenderOptions,
+) -> Result<Vec<u8>> {
+    render_paint_document_to_pdf_with_fonts(
+        doc,
+        options,
+        crate::renderer::font_env::FontEnvironment::default_system(),
+    )
+}
+
+/// Render a Paint IR v2 [`PaintDocument`] into deterministic, byte-reproducible PDF 1.7 bytes
+/// using an explicit [`crate::renderer::font_env::FontEnvironment`] (supporting host-injected
+/// [`crate::renderer::font_env::SharedFontDb`] and isolated zero-disk-probing mode).
+pub fn render_paint_document_to_pdf_with_fonts(
+    doc: &PaintDocument,
+    options: &PdfRenderOptions,
+    font_env: &crate::renderer::font_env::FontEnvironment,
 ) -> Result<Vec<u8>> {
     if doc.pages.len() > options.max_pages {
         return Err(Hwp2xError::Command(format!(
@@ -1229,12 +1245,16 @@ pub fn render_paint_document_to_pdf(
 
     // Pre-scan document text runs and build deterministic subsetted TrueType CIDFontType2
     // object graphs whenever EmbeddedSubset or SearchableOutlines mode is active.
-    let cid_fonts =
-        if text_mode != PdfTextMode::TextAsPaths && !lowered_doc.resources.fonts().is_empty() {
-            build_document_subset_cid_fonts(&lowered_doc, &mut objects, options.compress_streams)
-        } else {
-            PdfCidFontRegistry::default()
-        };
+    let cid_fonts = if text_mode != PdfTextMode::TextAsPaths {
+        build_document_subset_cid_fonts(
+            &lowered_doc,
+            &mut objects,
+            options.compress_streams,
+            font_env,
+        )
+    } else {
+        PdfCidFontRegistry::default()
+    };
 
     // Document-wide deterministic resource deduplication caches (strictly BTreeMap).
     let mut shared = PdfSharedResources {
@@ -1894,14 +1914,113 @@ pub(crate) fn build_tounicode_cmap(unicode_to_new_gid: &BTreeMap<u32, u16>) -> S
     cmap
 }
 
+#[allow(clippy::too_many_arguments)]
+fn embed_ttf_subset_cid_font(
+    ttf_data: &[u8],
+    face_index: u32,
+    bold: bool,
+    italic: bool,
+    chars: &[char],
+    objects: &mut Vec<Vec<u8>>,
+    compress_cmap: bool,
+    resource_idx: usize,
+) -> Option<PdfEmbeddedCidFont> {
+    let subset = crate::renderer::font_subset::subset_ttf(ttf_data, face_index, chars).ok()?;
+
+    let upem = f64::from(subset.units_per_em.max(1));
+    let scale = 1000.0 / upem;
+    let ps_name = sanitize_pdf_ps_name(&subset.postscript_name);
+
+    // 1. FontFile2 stream (Flate-compressed compact subsetted TrueType binary)
+    let uncomp_len = subset.ttf_bytes.len();
+    let compressed_ttf = zlib_compress(&subset.ttf_bytes);
+    let ff2_dict = format!(
+        "<< /Filter /FlateDecode /Length {} /Length1 {} >>",
+        compressed_ttf.len(),
+        uncomp_len
+    );
+    let ff2_id = alloc_obj(objects, build_stream_object(&ff2_dict, &compressed_ttf));
+
+    // 2. FontDescriptor dictionary (metrics scaled to 1000-unit PDF glyph space)
+    let bbox = [
+        (f64::from(subset.bbox[0]) * scale).round() as i32,
+        (f64::from(subset.bbox[1]) * scale).round() as i32,
+        (f64::from(subset.bbox[2]) * scale).round() as i32,
+        (f64::from(subset.bbox[3]) * scale).round() as i32,
+    ];
+    let ascent = (f64::from(subset.ascender) * scale).round() as i32;
+    let descent = (f64::from(subset.descender) * scale).round() as i32;
+    let cap_height = ((f64::from(subset.ascender) * 0.78) * scale).round() as i32;
+    let flags: u32 = if italic { 32 | 64 } else { 32 };
+    let italic_angle = if italic { -12 } else { 0 };
+    let stem_v = if bold { 120 } else { 80 };
+    let fd_dict = format!(
+        "<< /Type /FontDescriptor /FontName /{ps_name} /Flags {flags} /FontBBox [{} {} {} {}] /ItalicAngle {italic_angle} /Ascent {ascent} /Descent {descent} /CapHeight {cap_height} /StemV {stem_v} /FontFile2 {ff2_id} 0 R >>",
+        bbox[0], bbox[1], bbox[2], bbox[3]
+    );
+    let fd_id = alloc_obj(objects, fd_dict.into_bytes());
+
+    // 3. Extract exact horizontal advance widths from subsetted TTF and build /W array
+    let glyph_count = usize::from(subset.glyph_count);
+    let mut widths_1000 = vec![1000u16; glyph_count];
+    if let Ok(parsed_face) = ttf_parser::Face::parse(&subset.ttf_bytes, 0) {
+        for (gid, slot) in widths_1000.iter_mut().enumerate() {
+            if let Some(adv) = parsed_face.glyph_hor_advance(ttf_parser::GlyphId(gid as u16)) {
+                *slot = (f64::from(adv) * scale).round().clamp(0.0, 65535.0) as u16;
+            }
+        }
+    }
+    let default_w = widths_1000.first().copied().unwrap_or(1000);
+    let w_array = build_pdf_width_array(&widths_1000, default_w);
+
+    // 4. CIDFontType2 descendant font dictionary
+    let cid_dict = if w_array.is_empty() {
+        format!(
+            "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{ps_name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor {fd_id} 0 R /DW {default_w} /CIDToGIDMap /Identity >>"
+        )
+    } else {
+        format!(
+            "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{ps_name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor {fd_id} 0 R /DW {default_w} /W [{w_array}] /CIDToGIDMap /Identity >>"
+        )
+    };
+    let cid_id = alloc_obj(objects, cid_dict.into_bytes());
+
+    // 5. /ToUnicode CMap stream
+    let cmap_str = build_tounicode_cmap(&subset.unicode_to_new_gid);
+    let cmap_id = if compress_cmap {
+        let comp = zlib_compress(cmap_str.as_bytes());
+        let dict = format!("<< /Filter /FlateDecode /Length {} >>", comp.len());
+        alloc_obj(objects, build_stream_object(&dict, &comp))
+    } else {
+        let dict = format!("<< /Length {} >>", cmap_str.len());
+        alloc_obj(objects, build_stream_object(&dict, cmap_str.as_bytes()))
+    };
+
+    // 6. Type0 root font dictionary
+    let type0_dict = format!(
+        "<< /Type /Font /Subtype /Type0 /BaseFont /{ps_name} /Encoding /Identity-H /DescendantFonts [{cid_id} 0 R] /ToUnicode {cmap_id} 0 R >>"
+    );
+    let type0_id = alloc_obj(objects, type0_dict.into_bytes());
+
+    Some(PdfEmbeddedCidFont {
+        type0_obj_id: type0_id,
+        resource_name: format!("CF{}", resource_idx + 1),
+        bold,
+        italic,
+        unicode_to_new_gid: subset.unicode_to_new_gid,
+    })
+}
+
 fn build_document_subset_cid_fonts(
     doc: &PaintDocument,
     objects: &mut Vec<Vec<u8>>,
     compress_cmap: bool,
+    font_env: &crate::renderer::font_env::FontEnvironment,
 ) -> PdfCidFontRegistry {
     let scan = scan_pdf_text_usage(doc);
     let mut reg = PdfCidFontRegistry::default();
 
+    // 1. Explicitly attached PaintDocument font resources take priority.
     for font in doc.resources.fonts() {
         let mut chars: Vec<char> = if let Some(set) = scan.chars_by_id.get(&font.id) {
             set.iter().copied().collect()
@@ -1913,100 +2032,99 @@ fn build_document_subset_cid_fonts(
         if chars.is_empty() {
             chars.push(' ');
         }
-
-        let Ok(subset) = crate::renderer::font_subset::subset_ttf(&font.data, 0, &chars) else {
+        let idx = reg.fonts.len();
+        let Some(embedded) = embed_ttf_subset_cid_font(
+            &font.data,
+            0,
+            font.bold,
+            font.italic,
+            &chars,
+            objects,
+            compress_cmap,
+            idx,
+        ) else {
             continue;
         };
-
-        let upem = f64::from(subset.units_per_em.max(1));
-        let scale = 1000.0 / upem;
-        let ps_name = sanitize_pdf_ps_name(&subset.postscript_name);
-
-        // 1. FontFile2 stream (Flate-compressed compact subsetted TrueType binary)
-        let uncomp_len = subset.ttf_bytes.len();
-        let compressed_ttf = zlib_compress(&subset.ttf_bytes);
-        let ff2_dict = format!(
-            "<< /Filter /FlateDecode /Length {} /Length1 {} >>",
-            compressed_ttf.len(),
-            uncomp_len
-        );
-        let ff2_id = alloc_obj(objects, build_stream_object(&ff2_dict, &compressed_ttf));
-
-        // 2. FontDescriptor dictionary (metrics scaled to 1000-unit PDF glyph space)
-        let bbox = [
-            (f64::from(subset.bbox[0]) * scale).round() as i32,
-            (f64::from(subset.bbox[1]) * scale).round() as i32,
-            (f64::from(subset.bbox[2]) * scale).round() as i32,
-            (f64::from(subset.bbox[3]) * scale).round() as i32,
-        ];
-        let ascent = (f64::from(subset.ascender) * scale).round() as i32;
-        let descent = (f64::from(subset.descender) * scale).round() as i32;
-        let cap_height = ((f64::from(subset.ascender) * 0.78) * scale).round() as i32;
-        let flags: u32 = if font.italic { 32 | 64 } else { 32 };
-        let italic_angle = if font.italic { -12 } else { 0 };
-        let stem_v = if font.bold { 120 } else { 80 };
-        let fd_dict = format!(
-            "<< /Type /FontDescriptor /FontName /{ps_name} /Flags {flags} /FontBBox [{} {} {} {}] /ItalicAngle {italic_angle} /Ascent {ascent} /Descent {descent} /CapHeight {cap_height} /StemV {stem_v} /FontFile2 {ff2_id} 0 R >>",
-            bbox[0], bbox[1], bbox[2], bbox[3]
-        );
-        let fd_id = alloc_obj(objects, fd_dict.into_bytes());
-
-        // 3. Extract exact horizontal advance widths from subsetted TTF and build /W array
-        let glyph_count = usize::from(subset.glyph_count);
-        let mut widths_1000 = vec![1000u16; glyph_count];
-        if let Ok(parsed_face) = ttf_parser::Face::parse(&subset.ttf_bytes, 0) {
-            for (gid, slot) in widths_1000.iter_mut().enumerate() {
-                if let Some(adv) = parsed_face.glyph_hor_advance(ttf_parser::GlyphId(gid as u16)) {
-                    *slot = (f64::from(adv) * scale).round().clamp(0.0, 65535.0) as u16;
-                }
-            }
-        }
-        let default_w = widths_1000.first().copied().unwrap_or(1000);
-        let w_array = build_pdf_width_array(&widths_1000, default_w);
-
-        // 4. CIDFontType2 descendant font dictionary
-        let cid_dict = if w_array.is_empty() {
-            format!(
-                "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{ps_name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor {fd_id} 0 R /DW {default_w} /CIDToGIDMap /Identity >>"
-            )
-        } else {
-            format!(
-                "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{ps_name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor {fd_id} 0 R /DW {default_w} /W [{w_array}] /CIDToGIDMap /Identity >>"
-            )
-        };
-        let cid_id = alloc_obj(objects, cid_dict.into_bytes());
-
-        // 5. /ToUnicode CMap stream
-        let cmap_str = build_tounicode_cmap(&subset.unicode_to_new_gid);
-        let cmap_id = if compress_cmap {
-            let comp = zlib_compress(cmap_str.as_bytes());
-            let dict = format!("<< /Filter /FlateDecode /Length {} >>", comp.len());
-            alloc_obj(objects, build_stream_object(&dict, &comp))
-        } else {
-            let dict = format!("<< /Length {} >>", cmap_str.len());
-            alloc_obj(objects, build_stream_object(&dict, cmap_str.as_bytes()))
-        };
-
-        // 6. Type0 root font dictionary
-        let type0_dict = format!(
-            "<< /Type /Font /Subtype /Type0 /BaseFont /{ps_name} /Encoding /Identity-H /DescendantFonts [{cid_id} 0 R] /ToUnicode {cmap_id} 0 R >>"
-        );
-        let type0_id = alloc_obj(objects, type0_dict.into_bytes());
-
-        let idx = reg.fonts.len();
-        let resource_name = format!("CF{}", idx + 1);
-        reg.fonts.push(PdfEmbeddedCidFont {
-            type0_obj_id: type0_id,
-            resource_name,
-            bold: font.bold,
-            italic: font.italic,
-            unicode_to_new_gid: subset.unicode_to_new_gid,
-        });
+        reg.fonts.push(embedded);
         reg.by_id.insert(font.id, idx);
         reg.by_style
             .entry((font.family.clone(), font.bold, font.italic))
             .or_insert(idx);
         reg.by_family.entry(font.family.clone()).or_insert(idx);
+    }
+
+    // 2. Automatically resolve remaining used font families through FontEnvironment
+    //    (host-injected SharedFontDb first, then system catalog only when !isolated_mode)
+    //    so Unicode/Hangul PDFs embed compact TrueType subsets with /ToUnicode by default.
+    type ResolvedGroup = (std::sync::Arc<Vec<u8>>, u32, Vec<String>, BTreeSet<char>);
+    let mut resolved_groups: BTreeMap<(usize, u32, [u8; 16]), ResolvedGroup> = BTreeMap::new();
+    for (family, chars) in &scan.chars_by_family {
+        if reg.by_family.contains_key(family) || chars.is_empty() {
+            continue;
+        }
+        let Some((bytes, face_index, _metrics)) = font_env.resolve_font_bytes(family, false, false)
+        else {
+            continue;
+        };
+        let mut prefix = [0u8; 16];
+        let copy_len = bytes.len().min(16);
+        prefix[..copy_len].copy_from_slice(&bytes[..copy_len]);
+        let key = (bytes.len(), face_index, prefix);
+        let entry = resolved_groups
+            .entry(key)
+            .or_insert_with(|| (bytes, face_index, Vec::new(), BTreeSet::new()));
+        entry.2.push(family.clone());
+        entry.3.extend(chars.iter().copied());
+    }
+    if resolved_groups.is_empty() && reg.fonts.is_empty() && !scan.all_chars.is_empty() {
+        let fallback_family = if scan.all_chars.iter().any(|c| !c.is_ascii()) {
+            "함초롬바탕"
+        } else {
+            "Arial"
+        };
+        if let Some((bytes, face_index, _)) =
+            font_env.resolve_font_bytes(fallback_family, false, false)
+        {
+            let mut prefix = [0u8; 16];
+            let copy_len = bytes.len().min(16);
+            prefix[..copy_len].copy_from_slice(&bytes[..copy_len]);
+            resolved_groups.insert(
+                (bytes.len(), face_index, prefix),
+                (
+                    bytes,
+                    face_index,
+                    vec![fallback_family.to_string()],
+                    scan.all_chars.clone(),
+                ),
+            );
+        }
+    }
+
+    for (_key, (bytes, face_index, families, char_set)) in resolved_groups {
+        let mut chars: Vec<char> = char_set.into_iter().collect();
+        if chars.is_empty() {
+            chars.push(' ');
+        }
+        let idx = reg.fonts.len();
+        let Some(embedded) = embed_ttf_subset_cid_font(
+            &bytes,
+            face_index,
+            false,
+            false,
+            &chars,
+            objects,
+            compress_cmap,
+            idx,
+        ) else {
+            continue;
+        };
+        reg.fonts.push(embedded);
+        for fam in families {
+            reg.by_style
+                .entry((fam.clone(), false, false))
+                .or_insert(idx);
+            reg.by_family.entry(fam).or_insert(idx);
+        }
     }
 
     reg
@@ -3633,7 +3751,7 @@ impl<'a> PdfV2Emitter<'a> {
         let tx = x * PX_TO_PT;
         let ty = self.page_h_pt - y * PX_TO_PT;
         let fs = (font_size_px * PX_TO_PT).max(4.0);
-        let needs_q = (!invisible && fc.a < 255) || (synth_bold && !invisible);
+        let needs_q = (synth_bold || fc.a < 255) && !invisible;
         if needs_q {
             self.out.push_str("q\n");
             if !invisible && fc.a < 255 {

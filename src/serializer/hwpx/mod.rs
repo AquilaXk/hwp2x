@@ -10,10 +10,8 @@ pub mod shapes;
 use crate::error::Result;
 use crate::model::{BinDataBytes, Document, DocumentLossless, PreviewImageFormat, RichMasterPage};
 use crate::serializer::hwp5::extract_preview_text;
+use crate::zip_util::DeterministicZipWriter;
 use std::collections::BTreeSet;
-use std::io::{Cursor, Write};
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, DateTime, ZipWriter};
 
 /// Options controlling HWPX package serialization.
 #[derive(Debug, Clone)]
@@ -57,31 +55,17 @@ pub fn serialize_hwpx_lossless(
     serialize_hwpx_core(&lossless.document, Some(lossless), opts)
 }
 
-/// Deterministic DOS timestamp (1980-01-01 00:00:00) so ZIP output is byte-identical across runs.
-fn fixed_zip_time() -> DateTime {
-    DateTime::from_date_and_time(1980, 1, 1, 0, 0, 0).unwrap_or_default()
-}
-
 fn serialize_hwpx_core(
     doc: &Document,
     lossless: Option<&DocumentLossless>,
     opts: &HwpxSerializeOptions,
 ) -> Result<Vec<u8>> {
-    let cursor = Cursor::new(Vec::new());
-    let mut zip = ZipWriter::new(cursor);
-
-    let stored = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Stored)
-        .last_modified_time(fixed_zip_time());
-    let deflated = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Deflated)
-        .last_modified_time(fixed_zip_time());
+    let mut zip = DeterministicZipWriter::new();
 
     let mut written_entries: BTreeSet<String> = BTreeSet::new();
 
     // 1. mimetype (MUST be first entry and stored uncompressed per OCF / KS X 6101)
-    zip.start_file("mimetype", stored)?;
-    zip.write_all(b"application/hwp+zip")?;
+    zip.write_stored("mimetype", b"application/hwp+zip")?;
     written_entries.insert("mimetype".to_string());
 
     // 2. version.xml
@@ -93,8 +77,7 @@ fn serialize_hwpx_core(
          buildNumber=\"{}\" os=\"1\" xmlVersion=\"1.4\" application=\"hwp2x\" appVersion=\"0.3.0\"/>\n",
         ver.major, ver.minor, ver.build, ver.revision
     );
-    zip.start_file("version.xml", deflated)?;
-    zip.write_all(version_xml.as_bytes())?;
+    zip.write_deflated("version.xml", version_xml.as_bytes())?;
     written_entries.insert("version.xml".to_string());
 
     // 3. META-INF/container.xml
@@ -105,8 +88,7 @@ fn serialize_hwpx_core(
   </ocf:rootfiles>
 </ocf:container>
 "#;
-    zip.start_file("META-INF/container.xml", deflated)?;
-    zip.write_all(container_xml.as_bytes())?;
+    zip.write_deflated("META-INF/container.xml", container_xml.as_bytes())?;
     written_entries.insert("META-INF/container.xml".to_string());
 
     // Collect masterpages and charts referenced across sections so content.hpf stays consistent
@@ -173,8 +155,7 @@ fn serialize_hwpx_core(
     // 4. META-INF/manifest.xml
     if opts.emit_manifest {
         let manifest_xml = render_manifest_xml(sec_count, masterpages.len(), &bin_entries, &charts);
-        zip.start_file("META-INF/manifest.xml", deflated)?;
-        zip.write_all(manifest_xml.as_bytes())?;
+        zip.write_deflated("META-INF/manifest.xml", manifest_xml.as_bytes())?;
         written_entries.insert("META-INF/manifest.xml".to_string());
     }
 
@@ -187,21 +168,18 @@ fn serialize_hwpx_core(
         &bin_entries,
         &charts,
     );
-    zip.start_file("Contents/content.hpf", deflated)?;
-    zip.write_all(hpf_xml.as_bytes())?;
+    zip.write_deflated("Contents/content.hpf", hpf_xml.as_bytes())?;
     written_entries.insert("Contents/content.hpf".to_string());
 
     // 6. Contents/header.xml
     let header_xml = header::render_header_xml(doc, lossless);
-    zip.start_file("Contents/header.xml", deflated)?;
-    zip.write_all(header_xml.as_bytes())?;
+    zip.write_deflated("Contents/header.xml", header_xml.as_bytes())?;
     written_entries.insert("Contents/header.xml".to_string());
 
     // 7. Contents/section*.xml
     for (idx, sec_xml) in section_xmls.iter().enumerate() {
         let path = format!("Contents/section{idx}.xml");
-        zip.start_file(&path, deflated)?;
-        zip.write_all(sec_xml.as_bytes())?;
+        zip.write_deflated(&path, sec_xml.as_bytes())?;
         written_entries.insert(path);
     }
 
@@ -209,16 +187,14 @@ fn serialize_hwpx_core(
     for (mp_id, mp) in &masterpages {
         let path = format!("Contents/{mp_id}.xml");
         let mp_xml = section::render_masterpage_xml(mp_id, mp, &doc.doc_info.bin_data);
-        zip.start_file(&path, deflated)?;
-        zip.write_all(mp_xml.as_bytes())?;
+        zip.write_deflated(&path, mp_xml.as_bytes())?;
         written_entries.insert(path);
     }
 
     // 9. settings.xml
     if opts.emit_settings {
         let settings_xml = render_settings_xml(lossless);
-        zip.start_file("settings.xml", deflated)?;
-        zip.write_all(settings_xml.as_bytes())?;
+        zip.write_deflated("settings.xml", settings_xml.as_bytes())?;
         written_entries.insert("settings.xml".to_string());
     }
 
@@ -228,8 +204,7 @@ fn serialize_hwpx_core(
             .and_then(|l| l.preview.as_ref())
             .and_then(|p| p.text.clone())
             .unwrap_or_else(|| extract_preview_text(doc));
-        zip.start_file("Preview/PrvText.txt", deflated)?;
-        zip.write_all(prv_text.as_bytes())?;
+        zip.write_deflated("Preview/PrvText.txt", prv_text.as_bytes())?;
         written_entries.insert("Preview/PrvText.txt".to_string());
 
         if let Some(img) = lossless
@@ -244,8 +219,7 @@ fn serialize_hwpx_core(
                 PreviewImageFormat::Unknown => "bin",
             };
             let path = format!("Preview/PrvImage.{ext}");
-            zip.start_file(&path, deflated)?;
-            zip.write_all(&img.data)?;
+            zip.write_deflated(&path, &img.data)?;
             written_entries.insert(path);
         }
     }
@@ -254,8 +228,7 @@ fn serialize_hwpx_core(
     for entry in &bin_entries {
         let path = format!("BinData/{}", entry.filename);
         if written_entries.insert(path.clone()) {
-            zip.start_file(&path, deflated)?;
-            zip.write_all(&entry.data)?;
+            zip.write_deflated(&path, &entry.data)?;
         }
     }
 
@@ -263,8 +236,7 @@ fn serialize_hwpx_core(
     for (chart_id, chart_bytes) in &charts {
         let path = format!("Chart/{chart_id}.xml");
         if written_entries.insert(path.clone()) {
-            zip.start_file(&path, deflated)?;
-            zip.write_all(chart_bytes)?;
+            zip.write_deflated(&path, chart_bytes)?;
         }
     }
 
@@ -275,14 +247,12 @@ fn serialize_hwpx_core(
         for (path, bytes) in &l.preservation.hwpx_aux_entries {
             let norm = path.trim_start_matches('/');
             if !norm.is_empty() && written_entries.insert(norm.to_string()) {
-                zip.start_file(norm, deflated)?;
-                zip.write_all(bytes)?;
+                zip.write_deflated(norm, bytes)?;
             }
         }
     }
 
-    let cursor = zip.finish()?;
-    Ok(cursor.into_inner())
+    zip.finish()
 }
 
 struct BinZipEntry {

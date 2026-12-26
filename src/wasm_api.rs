@@ -26,7 +26,7 @@ use crate::model::diff_patch::diff_documents;
 #[cfg(feature = "wasm")]
 use crate::parser::forensics_pro::ParserForensicsEngine;
 #[cfg(feature = "wasm")]
-use crate::parser::parse_bytes;
+use crate::parser::{parse_bytes, parse_bytes_with_password};
 #[cfg(feature = "wasm")]
 use crate::renderer::canvas_bridge::GpuFrameCompiler;
 #[cfg(feature = "wasm")]
@@ -42,6 +42,8 @@ use crate::renderer::equation::render_pro2::multi_syntax_bridge::{
     typst_to_ast,
 };
 #[cfg(feature = "wasm")]
+use crate::renderer::font_env::FontEnvironment;
+#[cfg(feature = "wasm")]
 use crate::renderer::html_export::epub_pro::WebPublisherPro;
 #[cfg(feature = "wasm")]
 use crate::renderer::html_export::{
@@ -52,6 +54,10 @@ use crate::renderer::html_export::{
 use crate::renderer::layout::RenderProfile;
 #[cfg(feature = "wasm")]
 use crate::renderer::layout::layout_document_to_paint_document;
+#[cfg(feature = "wasm")]
+use crate::renderer::pdf::{
+    PdfRenderOptions, PdfTextMode, render_paint_document_to_pdf_with_fonts,
+};
 #[cfg(feature = "wasm")]
 use crate::renderer::{pdf, svg};
 #[cfg(feature = "wasm")]
@@ -67,6 +73,7 @@ use wasm_bindgen::prelude::*;
 #[wasm_bindgen]
 pub struct HwpDocument {
     core: DocumentCore,
+    font_env: FontEnvironment,
 }
 
 #[cfg(feature = "wasm")]
@@ -76,13 +83,30 @@ impl HwpDocument {
     pub fn new(bytes: &[u8]) -> std::result::Result<HwpDocument, JsValue> {
         let core =
             DocumentCore::from_bytes(bytes).map_err(|e| JsValue::from_str(&e.to_string()))?;
-        Ok(Self { core })
+        Ok(Self {
+            core,
+            font_env: FontEnvironment::isolated(),
+        })
+    }
+
+    #[wasm_bindgen(js_name = newWithPassword)]
+    pub fn new_with_password(
+        bytes: &[u8],
+        password: &str,
+    ) -> std::result::Result<HwpDocument, JsValue> {
+        let doc = parse_bytes_with_password(bytes, Some(password))
+            .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        Ok(Self {
+            core: DocumentCore::new(doc),
+            font_env: FontEnvironment::isolated(),
+        })
     }
 
     #[wasm_bindgen(js_name = createBlank)]
     pub fn create_blank() -> HwpDocument {
         Self {
             core: DocumentCore::new(Document::new_blank()),
+            font_env: FontEnvironment::isolated(),
         }
     }
 
@@ -90,6 +114,7 @@ impl HwpDocument {
     pub fn create_sample() -> HwpDocument {
         Self {
             core: DocumentCore::new(Document::sample_demo()),
+            font_env: FontEnvironment::isolated(),
         }
     }
 
@@ -98,6 +123,7 @@ impl HwpDocument {
         let doc = parse_doclang(src).map_err(|e| JsValue::from_str(&e.to_string()))?;
         Ok(Self {
             core: DocumentCore::new(doc),
+            font_env: FontEnvironment::isolated(),
         })
     }
 
@@ -115,7 +141,22 @@ impl HwpDocument {
             .map_err(|e| JsValue::from_str(&e.to_string()))?;
         Ok(Self {
             core: DocumentCore::new(res.document),
+            font_env: FontEnvironment::isolated(),
         })
+    }
+
+    #[wasm_bindgen(js_name = registerHostFont)]
+    pub fn register_host_font(
+        &mut self,
+        family: &str,
+        bold: bool,
+        italic: bool,
+        bytes: &[u8],
+    ) -> std::result::Result<(), JsValue> {
+        self.font_env
+            .register_host_font_bytes(family, bold, italic, bytes.to_vec())
+            .map(|_| ())
+            .map_err(|e| JsValue::from_str(&e.to_string()))
     }
 
     #[wasm_bindgen(js_name = revision)]
@@ -371,6 +412,22 @@ impl HwpDocument {
             .map_err(|e| JsValue::from_str(&e.to_string()))
     }
 
+    #[wasm_bindgen(js_name = exportHwpWithPassword)]
+    pub fn export_hwp_with_password(
+        &self,
+        password: &str,
+    ) -> std::result::Result<Vec<u8>, JsValue> {
+        if password.is_empty() {
+            return Err(JsValue::from_str("Password must not be empty"));
+        }
+        serializer::serialize_hwp5_encrypted(
+            self.core.document(),
+            password,
+            &serializer::EncryptOptions::default(),
+        )
+        .map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+
     #[wasm_bindgen(js_name = exportHwpx)]
     pub fn export_hwpx(&self) -> std::result::Result<Vec<u8>, JsValue> {
         self.core
@@ -378,13 +435,45 @@ impl HwpDocument {
             .map_err(|e| JsValue::from_str(&e.to_string()))
     }
 
+    #[wasm_bindgen(js_name = exportHwpxWithPassword)]
+    pub fn export_hwpx_with_password(
+        &self,
+        password: &str,
+    ) -> std::result::Result<Vec<u8>, JsValue> {
+        if password.is_empty() {
+            return Err(JsValue::from_str("Password must not be empty"));
+        }
+        serializer::serialize_hwpx_encrypted(
+            self.core.document(),
+            password,
+            &serializer::EncryptOptions::default(),
+        )
+        .map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+
     #[wasm_bindgen(js_name = exportPdf)]
     pub fn export_pdf(&self, text_as_paths: bool) -> Vec<u8> {
-        let total = self.core.layout_pages().len();
-        let trees: Vec<_> = (0..total)
-            .filter_map(|i| self.core.build_page_layer_tree(i))
-            .collect();
-        pdf::render_pdf_bytes_with_options(&trees, text_as_paths)
+        let paint_doc =
+            layout_document_to_paint_document(self.core.document(), RenderProfile::default());
+        let opts = PdfRenderOptions {
+            text_as_paths,
+            text_mode: if text_as_paths {
+                PdfTextMode::TextAsPaths
+            } else {
+                PdfTextMode::EmbeddedSubset
+            },
+            compress_streams: true,
+            ..PdfRenderOptions::default()
+        };
+        render_paint_document_to_pdf_with_fonts(&paint_doc, &opts, &self.font_env).unwrap_or_else(
+            |_| {
+                let total = self.core.layout_pages().len();
+                let trees: Vec<_> = (0..total)
+                    .filter_map(|i| self.core.build_page_layer_tree(i))
+                    .collect();
+                pdf::render_pdf_bytes_with_options(&trees, text_as_paths)
+            },
+        )
     }
 
     // -----------------------------------------------------------------------

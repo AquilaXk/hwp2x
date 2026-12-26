@@ -746,12 +746,8 @@ fn test_hwpx_round_trip_determinism_and_owpml_quirks() {
         assert_eq!(first.name().expect("entry name"), "mimetype");
         assert_eq!(first.compression(), zip::CompressionMethod::Stored);
     }
-    let mut header_xml = String::new();
-    archive
-        .by_name("Contents/header.xml")
-        .unwrap()
-        .read_to_string(&mut header_xml)
-        .unwrap();
+    let header_xml =
+        crate::zip_util::read_zip_name_string(&mut archive, "Contents/header.xml").unwrap();
     assert!(header_xml.contains("lang=\"HANGUL\""));
     assert!(header_xml.contains("lang=\"USER\""));
     assert!(header_xml.contains("breakNonLatinWord=\"KEEP_WORD\"")); // IR Char -> KEEP_WORD
@@ -763,12 +759,8 @@ fn test_hwpx_round_trip_determinism_and_owpml_quirks() {
     assert!(header_xml.contains("<hh:forbiddenWordList"));
     assert!(header_xml.contains("<hh:compatibleDocument"));
 
-    let mut sec_xml = String::new();
-    archive
-        .by_name("Contents/section0.xml")
-        .unwrap()
-        .read_to_string(&mut sec_xml)
-        .unwrap();
+    let sec_xml =
+        crate::zip_util::read_zip_name_string(&mut archive, "Contents/section0.xml").unwrap();
     // Inverted landscape: landscape = true -> NARROWLY
     assert!(sec_xml.contains("landscape=\"NARROWLY\""));
     assert!(sec_xml.contains("<hp:footNotePr>"));
@@ -783,12 +775,12 @@ fn test_hwpx_round_trip_determinism_and_owpml_quirks() {
     assert!(sec_xml.contains("<hp:customExt attr=\"ok\"/>"));
 
     // Verify auxiliary entries & masterpage & settings & preview & chart exist
-    assert!(archive.by_name("META-INF/manifest.xml").is_ok());
-    assert!(archive.by_name("Contents/masterpage0.xml").is_ok());
-    assert!(archive.by_name("settings.xml").is_ok());
-    assert!(archive.by_name("Preview/PrvText.txt").is_ok());
-    assert!(archive.by_name("Chart/chart1.xml").is_ok());
-    assert!(archive.by_name("Custom/meta.txt").is_ok());
+    assert!(archive.by_name_raw(b"META-INF/manifest.xml").is_ok());
+    assert!(archive.by_name_raw(b"Contents/masterpage0.xml").is_ok());
+    assert!(archive.by_name_raw(b"settings.xml").is_ok());
+    assert!(archive.by_name_raw(b"Preview/PrvText.txt").is_ok());
+    assert!(archive.by_name_raw(b"Chart/chart1.xml").is_ok());
+    assert!(archive.by_name_raw(b"Custom/meta.txt").is_ok());
 
     // Round-trip parse through HWPX parser and re-serialize
     let parsed = parse_bytes(&bytes1).expect("parse_hwpx round-trip");

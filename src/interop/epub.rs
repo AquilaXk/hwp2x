@@ -6,9 +6,7 @@
 //! inline vector SVG equations laid out by [`crate::renderer::equation::layout_equation`]).
 
 use crate::error::Result;
-use crate::interop::{
-    mime_from_ext, normalized_bin_ext, xml_escape, zip_deflated_options, zip_stored_options,
-};
+use crate::interop::{mime_from_ext, normalized_bin_ext, xml_escape};
 use crate::model::{
     Alignment, BorderEdge, BorderLineKind, CharShape, Document, EquationObject, FieldKind,
     HeadingKind, InlineControl, Paragraph, Table, UnderlineKind, VerticalAlign,
@@ -16,10 +14,9 @@ use crate::model::{
 use crate::paint::{PaintOp, PathCmd};
 use crate::renderer::equation::layout_equation;
 use crate::units::ColorRef;
+use crate::zip_util::DeterministicZipWriter;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::io::{Cursor, Write};
-use zip::ZipWriter;
 
 const EPUB_MIMETYPE: &str = "application/epub+zip";
 
@@ -837,46 +834,34 @@ pub fn export_epub(doc: &Document, opts: &EpubOptions) -> Result<Vec<u8>> {
         xml_escape(&opts.modified_timestamp),
     );
 
-    let cursor = Cursor::new(Vec::new());
-    let mut zip = ZipWriter::new(cursor);
-    let stored = zip_stored_options();
-    let deflated = zip_deflated_options();
+    let mut zip = DeterministicZipWriter::new();
 
     // 1. mimetype MUST be first entry, Stored uncompressed
-    zip.start_file("mimetype", stored)?;
-    zip.write_all(EPUB_MIMETYPE.as_bytes())?;
+    zip.write_stored("mimetype", EPUB_MIMETYPE.as_bytes())?;
 
     // 2. META-INF/container.xml
-    zip.start_file("META-INF/container.xml", deflated)?;
-    zip.write_all(container_xml.as_bytes())?;
+    zip.write_deflated("META-INF/container.xml", container_xml.as_bytes())?;
 
     // 3. OEBPS core files
-    zip.start_file("OEBPS/content.opf", deflated)?;
-    zip.write_all(content_opf.as_bytes())?;
+    zip.write_deflated("OEBPS/content.opf", content_opf.as_bytes())?;
 
-    zip.start_file("OEBPS/nav.xhtml", deflated)?;
-    zip.write_all(nav_xhtml.as_bytes())?;
+    zip.write_deflated("OEBPS/nav.xhtml", nav_xhtml.as_bytes())?;
 
     if opts.include_ncx {
-        zip.start_file("OEBPS/toc.ncx", deflated)?;
-        zip.write_all(toc_ncx.as_bytes())?;
+        zip.write_deflated("OEBPS/toc.ncx", toc_ncx.as_bytes())?;
     }
 
-    zip.start_file("OEBPS/styles.css", deflated)?;
-    zip.write_all(styles_css.as_bytes())?;
+    zip.write_deflated("OEBPS/styles.css", styles_css.as_bytes())?;
 
     // 4. Chapters
     for ch in &chapters {
-        zip.start_file(format!("OEBPS/{}", ch.file_name), deflated)?;
-        zip.write_all(ch.xhtml.as_bytes())?;
+        zip.write_deflated(&format!("OEBPS/{}", ch.file_name), ch.xhtml.as_bytes())?;
     }
 
     // 5. Embedded images
     for (rel_path, _, data) in builder.images.values() {
-        zip.start_file(format!("OEBPS/{rel_path}"), deflated)?;
-        zip.write_all(data)?;
+        zip.write_deflated(&format!("OEBPS/{rel_path}"), data)?;
     }
 
-    let finished = zip.finish()?;
-    Ok(finished.into_inner())
+    zip.finish()
 }

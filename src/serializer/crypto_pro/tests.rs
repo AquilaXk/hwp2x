@@ -450,19 +450,16 @@ fn repackage_hwpx_with_modified_entry(
     mutator: impl FnOnce(&[u8]) -> Vec<u8>,
 ) -> Vec<u8> {
     let mut reader = ZipArchive::new(Cursor::new(original_hwpx)).unwrap();
-    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    let mut writer = crate::zip_util::DeterministicZipWriter::new();
     let mut mutator = Some(mutator);
     let mut mutated = false;
     for idx in 0..reader.len() {
-        let mut entry = reader.by_index(idx).unwrap();
-        let name = entry.name().unwrap().into_owned();
+        let (name, mut data) = crate::zip_util::read_zip_index_bytes(&mut reader, idx).unwrap();
         let method = if name == "mimetype" {
-            CompressionMethod::Stored
+            crate::zip_util::ZipWriteMethod::Stored
         } else {
-            CompressionMethod::Deflated
+            crate::zip_util::ZipWriteMethod::Deflated
         };
-        let mut data = Vec::new();
-        entry.read_to_end(&mut data).unwrap();
         if name == target_entry {
             let f = mutator
                 .take()
@@ -470,16 +467,10 @@ fn repackage_hwpx_with_modified_entry(
             data = f(&data);
             mutated = true;
         }
-        writer
-            .start_file(
-                &name,
-                SimpleFileOptions::default().compression_method(method),
-            )
-            .unwrap();
-        writer.write_all(&data).unwrap();
+        writer.write_entry(&name, &data, method).unwrap();
     }
     assert!(mutated, "target entry {target_entry} not found in HWPX");
-    writer.finish().unwrap().into_inner()
+    writer.finish().unwrap()
 }
 
 #[test]

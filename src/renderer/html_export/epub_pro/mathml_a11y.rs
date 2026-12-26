@@ -1089,7 +1089,7 @@ pub fn validate_mathml_balance(xml: &str) -> MathMlValidationReport {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
-                let tag = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                let tag = e.name().as_ref().to_string();
                 if let Some(parent) = stack.last_mut() {
                     parent.1 += 1;
                 } else if !seen_root {
@@ -1112,7 +1112,7 @@ pub fn validate_mathml_balance(xml: &str) -> MathMlValidationReport {
                 }
             }
             Ok(Event::Empty(e)) => {
-                let tag = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                let tag = e.name().as_ref().to_string();
                 if let Some(parent) = stack.last_mut() {
                     parent.1 += 1;
                 } else if !seen_root {
@@ -1122,7 +1122,7 @@ pub fn validate_mathml_balance(xml: &str) -> MathMlValidationReport {
                 report.total_elements += 1;
             }
             Ok(Event::End(e)) => {
-                let tag = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                let tag = e.name().as_ref().to_string();
                 match stack.pop() {
                     Some((open_tag, child_count)) => {
                         if open_tag != tag {

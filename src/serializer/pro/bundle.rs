@@ -466,7 +466,7 @@ pub fn verify_document_bundle(zip_bytes: &[u8]) -> Result<BundleVerificationRepo
     // Detect unexpected extra files not listed in manifest (other than manifest.json itself).
     for i in 0..archive.len() {
         let name = archive
-            .by_index(i)
+            .by_index_raw(i)
             .map_err(|e| Hwp2xError::InvalidFormat(format!("ZIP index {i} read failed: {e}")))?
             .name()
             .map_err(|e| Hwp2xError::InvalidFormat(format!("ZIP index {i} name failed: {e}")))?
@@ -588,14 +588,9 @@ fn load_cached_blob(
 }
 
 fn read_zip_entry_bytes(archive: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Result<Vec<u8>> {
-    let mut file = archive.by_name(name).map_err(|e| {
-        Hwp2xError::InvalidFormat(format!("Bundle missing ZIP entry '{name}': {e}"))
-    })?;
-    let mut out = Vec::with_capacity(file.size().min(16 * 1024 * 1024) as usize);
-    file.read_to_end(&mut out).map_err(|e| {
+    crate::zip_util::read_zip_name_bytes(archive, name).map_err(|e| {
         Hwp2xError::InvalidFormat(format!("Bundle failed reading ZIP entry '{name}': {e}"))
-    })?;
-    Ok(out)
+    })
 }
 
 fn compute_bundle_content_digest(entries: &BTreeMap<String, ManifestEntry>) -> String {

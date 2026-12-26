@@ -1832,7 +1832,13 @@ fn parse_forbidden_string(
                     }
                 }
                 Ok(Event::Text(e)) => {
-                    if let Ok(t) = e.unescape()
+                    let t: &str = e.as_ref();
+                    if !t.trim().is_empty() {
+                        fc.leading_forbidden.push_str(t.trim());
+                    }
+                }
+                Ok(Event::GeneralRef(e)) => {
+                    if let Some(t) = crate::zip_util::resolve_xml_general_ref(&e)
                         && !t.trim().is_empty()
                     {
                         fc.leading_forbidden.push_str(t.trim());
@@ -2017,6 +2023,6 @@ fn parse_layout_compatibility_attrs(e: &BytesStart<'_>) -> (LayoutCompatibility,
         }
     }
 
-    let raw = format!("<{}/>", String::from_utf8_lossy(e.as_ref())).into_bytes();
+    let raw = format!("<{}/>", e.as_ref()).into_bytes();
     (lc, raw)
 }

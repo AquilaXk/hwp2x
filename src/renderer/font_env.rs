@@ -1,5 +1,6 @@
+use crate::error::{Hwp2xError, Result};
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock, RwLock};
 use ttf_parser::Face;
 
 /// High-level typographic family category for deterministic system font fallback.
@@ -133,6 +134,7 @@ pub struct SystemFaceSlot {
     pub face_index: u32,
     pub face: Face<'static>,
     pub metrics: OpenTypeFontMetrics,
+    pub(crate) data: &'static [u8],
 }
 
 /// Process-wide **lazy** system font catalog used by `FontEnvironment` and `font_metrics`.
@@ -211,6 +213,7 @@ pub(crate) fn load_face_from_dir(
                     face_index,
                     face,
                     metrics,
+                    data: leaked_data,
                 });
             }
         }
@@ -246,6 +249,7 @@ fn load_first_slot(candidates: &[(&'static str, u32)]) -> Option<SystemFaceSlot>
                     face_index,
                     face,
                     metrics,
+                    data: leaked,
                 });
             }
         }
@@ -827,14 +831,176 @@ pub struct ResolvedFontFace {
     pub metrics: OpenTypeFontMetrics,
 }
 
+/// Host-injected OpenType/TrueType font face entry stored inside [`SharedFontDb`].
+#[derive(Debug, Clone)]
+pub struct HostFontEntry {
+    pub family: String,
+    pub category: FontCategory,
+    pub bold: bool,
+    pub italic: bool,
+    pub face_index: u32,
+    pub metrics: OpenTypeFontMetrics,
+    pub bytes: Arc<Vec<u8>>,
+}
+
+#[derive(Debug, Default)]
+struct HostFontRegistry {
+    by_family: HashMap<(String, bool, bool), HostFontEntry>,
+    by_category: HashMap<(FontCategory, bool, bool), HostFontEntry>,
+}
+
+/// Thread-safe, host-injected font database (`Send + Sync`) allowing embedded desktop or
+/// WebAssembly hosts to supply OpenType/TrueType font bytes directly with zero disk probing.
+#[derive(Debug, Clone, Default)]
+pub struct SharedFontDb {
+    inner: Arc<RwLock<HostFontRegistry>>,
+}
+
+impl SharedFontDb {
+    /// Creates an empty host font database.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Validates and registers raw TrueType/OpenType font bytes (`face_index = 0`) under
+    /// `family` (and its classified [`FontCategory`] as fallback if not yet occupied).
+    pub fn register_font_bytes(
+        &self,
+        family: impl Into<String>,
+        bold: bool,
+        italic: bool,
+        bytes: Vec<u8>,
+    ) -> Result<OpenTypeFontMetrics> {
+        self.register_font_collection_bytes(family, bold, italic, bytes, 0)
+    }
+
+    /// Validates and registers raw TrueType/OpenType/TTC font bytes at `face_index`.
+    pub fn register_font_collection_bytes(
+        &self,
+        family: impl Into<String>,
+        bold: bool,
+        italic: bool,
+        bytes: Vec<u8>,
+        face_index: u32,
+    ) -> Result<OpenTypeFontMetrics> {
+        if bytes.is_empty() || bytes.len() as u64 > MAX_OVERRIDE_FONT_BYTES {
+            return Err(Hwp2xError::InvalidFormat(format!(
+                "Host font byte length ({}) must be in 1..={MAX_OVERRIDE_FONT_BYTES}",
+                bytes.len()
+            )));
+        }
+        let face = Face::parse(&bytes, face_index).map_err(|e| {
+            Hwp2xError::InvalidFormat(format!(
+                "Invalid OpenType/TrueType host font bytes (face_index={face_index}): {e}"
+            ))
+        })?;
+        let metrics = OpenTypeFontMetrics::from_face(&face);
+        let family_str = family.into();
+        let (_, category, _) = classify_hancom_alias(&family_str);
+        let entry = HostFontEntry {
+            family: family_str.clone(),
+            category,
+            bold,
+            italic,
+            face_index,
+            metrics,
+            bytes: Arc::new(bytes),
+        };
+        let key = normalize_font_key(&family_str);
+        let mut reg = self.inner.write().unwrap_or_else(|e| e.into_inner());
+        reg.by_family.insert((key, bold, italic), entry.clone());
+        reg.by_category
+            .entry((category, bold, italic))
+            .or_insert(entry);
+        Ok(metrics)
+    }
+
+    /// Validates and registers raw font bytes directly for a [`FontCategory`] slot.
+    pub fn register_category_bytes(
+        &self,
+        category: FontCategory,
+        bold: bool,
+        italic: bool,
+        bytes: Vec<u8>,
+        face_index: u32,
+    ) -> Result<OpenTypeFontMetrics> {
+        if bytes.is_empty() || bytes.len() as u64 > MAX_OVERRIDE_FONT_BYTES {
+            return Err(Hwp2xError::InvalidFormat(format!(
+                "Host font byte length ({}) must be in 1..={MAX_OVERRIDE_FONT_BYTES}",
+                bytes.len()
+            )));
+        }
+        let face = Face::parse(&bytes, face_index).map_err(|e| {
+            Hwp2xError::InvalidFormat(format!(
+                "Invalid OpenType/TrueType host font bytes (face_index={face_index}): {e}"
+            ))
+        })?;
+        let metrics = OpenTypeFontMetrics::from_face(&face);
+        let entry = HostFontEntry {
+            family: format!("{category:?}"),
+            category,
+            bold,
+            italic,
+            face_index,
+            metrics,
+            bytes: Arc::new(bytes),
+        };
+        let mut reg = self.inner.write().unwrap_or_else(|e| e.into_inner());
+        reg.by_category.insert((category, bold, italic), entry);
+        Ok(metrics)
+    }
+
+    /// Look up a registered host font by family name (exact style, then regular fallback).
+    pub fn lookup_family(&self, family: &str, bold: bool, italic: bool) -> Option<HostFontEntry> {
+        let key = normalize_font_key(family);
+        let reg = self.inner.read().unwrap_or_else(|e| e.into_inner());
+        reg.by_family
+            .get(&(key.clone(), bold, italic))
+            .or_else(|| reg.by_family.get(&(key.clone(), bold, false)))
+            .or_else(|| reg.by_family.get(&(key, false, false)))
+            .cloned()
+    }
+
+    /// Look up a registered host font by [`FontCategory`] (exact style, then regular fallback).
+    pub fn lookup_category(
+        &self,
+        category: FontCategory,
+        bold: bool,
+        italic: bool,
+    ) -> Option<HostFontEntry> {
+        let reg = self.inner.read().unwrap_or_else(|e| e.into_inner());
+        reg.by_category
+            .get(&(category, bold, italic))
+            .or_else(|| reg.by_category.get(&(category, bold, false)))
+            .or_else(|| reg.by_category.get(&(category, false, false)))
+            .cloned()
+    }
+
+    /// Returns the number of registered host font family entries.
+    pub fn font_count(&self) -> usize {
+        let reg = self.inner.read().unwrap_or_else(|e| e.into_inner());
+        reg.by_family.len().max(reg.by_category.len())
+    }
+
+    /// Returns `true` when no host font bytes have been registered.
+    pub fn is_empty(&self) -> bool {
+        let reg = self.inner.read().unwrap_or_else(|e| e.into_inner());
+        reg.by_family.is_empty() && reg.by_category.is_empty()
+    }
+}
+
 /// Explicit font resolution environment mapping proprietary Hancom/Windows Korean & Latin
-/// font names deterministically to installed OpenType/TrueType system faces and metrics.
+/// font names deterministically to host-injected or installed OpenType/TrueType faces and metrics.
 #[derive(Debug, Clone, Default)]
 pub struct FontEnvironment {
     /// Custom per-session substitution rules (lowercased requested name -> target alias).
     substitutions: HashMap<String, String>,
     /// When `true`, preserve source typographic metrics where known.
     pub preserve_source_metrics: bool,
+    /// Optional thread-safe host-injected font database (`Send + Sync`).
+    host_fonts: Option<SharedFontDb>,
+    /// When `true`, disables all filesystem/system font probing (deterministic isolated mode).
+    isolated_mode: bool,
 }
 
 impl FontEnvironment {
@@ -842,7 +1008,110 @@ impl FontEnvironment {
         Self {
             substitutions: HashMap::new(),
             preserve_source_metrics: true,
+            host_fonts: None,
+            isolated_mode: false,
         }
+    }
+
+    /// Creates an isolated [`FontEnvironment`] backed by an empty [`SharedFontDb`] that never
+    /// probes the host filesystem or system font directories.
+    pub fn isolated() -> Self {
+        Self {
+            substitutions: HashMap::new(),
+            preserve_source_metrics: true,
+            host_fonts: Some(SharedFontDb::new()),
+            isolated_mode: true,
+        }
+    }
+
+    /// Attaches a shared host font database (`Send + Sync`) to this environment.
+    pub fn with_shared_font_db(mut self, db: SharedFontDb) -> Self {
+        self.host_fonts = Some(db);
+        self
+    }
+
+    /// Enables or disables isolated mode (when `true`, zero disk probing occurs).
+    pub fn with_isolated_mode(mut self, isolated: bool) -> Self {
+        self.isolated_mode = isolated;
+        self
+    }
+
+    /// Mutably sets isolated mode (zero disk probing when `true`).
+    pub fn set_isolated_mode(&mut self, isolated: bool) {
+        self.isolated_mode = isolated;
+    }
+
+    /// Returns `true` when filesystem/system font probing is disabled.
+    pub fn is_isolated(&self) -> bool {
+        self.isolated_mode
+    }
+
+    /// Returns a reference to the attached [`SharedFontDb`], if any.
+    pub fn shared_font_db(&self) -> Option<&SharedFontDb> {
+        self.host_fonts.as_ref()
+    }
+
+    /// Registers raw OpenType/TrueType font bytes into this environment's [`SharedFontDb`]
+    /// (creating one on demand if not yet attached).
+    pub fn register_host_font_bytes(
+        &mut self,
+        family: impl Into<String>,
+        bold: bool,
+        italic: bool,
+        bytes: Vec<u8>,
+    ) -> Result<OpenTypeFontMetrics> {
+        let db = self.host_fonts.get_or_insert_with(SharedFontDb::new);
+        db.register_font_bytes(family, bold, italic, bytes)
+    }
+
+    /// Resolves raw OpenType/TrueType bytes `(bytes, face_index, metrics)` for `(font_name, bold, italic)`
+    /// from host-injected fonts first, falling back to system fonts only when `!self.isolated_mode`.
+    pub fn resolve_font_bytes(
+        &self,
+        font_name: &str,
+        bold: bool,
+        italic: bool,
+    ) -> Option<(Arc<Vec<u8>>, u32, OpenTypeFontMetrics)> {
+        let effective = self.effective_font_name(font_name);
+        let (_, category, _) = classify_hancom_alias(effective);
+        if let Some(ref db) = self.host_fonts
+            && let Some(entry) = db
+                .lookup_family(effective, bold, italic)
+                .or_else(|| db.lookup_family(font_name, bold, italic))
+                .or_else(|| db.lookup_category(category, bold, italic))
+        {
+            return Some((Arc::clone(&entry.bytes), entry.face_index, entry.metrics));
+        }
+        if self.isolated_mode {
+            return None;
+        }
+        let (slot_opt, _) = select_system_slot_styled(category, bold, italic);
+        slot_opt.map(|s| (Arc::new(s.data.to_vec()), s.face_index, s.metrics))
+    }
+
+    fn effective_font_name<'a>(&'a self, font_name: &'a str) -> &'a str {
+        if self.substitutions.is_empty() {
+            font_name
+        } else {
+            let key = normalize_font_key(font_name);
+            self.substitutions
+                .get(&key)
+                .map(String::as_str)
+                .unwrap_or(font_name)
+        }
+    }
+
+    fn lookup_host_entry(
+        &self,
+        font_name: &str,
+        category: FontCategory,
+        bold: bool,
+    ) -> Option<HostFontEntry> {
+        let db = self.host_fonts.as_ref()?;
+        let effective = self.effective_font_name(font_name);
+        db.lookup_family(effective, bold, false)
+            .or_else(|| db.lookup_family(font_name, bold, false))
+            .or_else(|| db.lookup_category(category, bold, false))
     }
 
     /// Return the shared default system `FontEnvironment`.
@@ -861,17 +1130,14 @@ impl FontEnvironment {
     /// Zero-allocation fast lookup of `OpenTypeFontMetrics` for `(font_name, bold)`.
     #[inline]
     pub fn metrics_for(&self, font_name: &str, bold: bool) -> OpenTypeFontMetrics {
-        let (_, category, _) = if self.substitutions.is_empty() {
-            classify_hancom_alias(font_name)
-        } else {
-            let key = normalize_font_key(font_name);
-            let effective = self
-                .substitutions
-                .get(&key)
-                .map(String::as_str)
-                .unwrap_or(font_name);
-            classify_hancom_alias(effective)
-        };
+        let effective = self.effective_font_name(font_name);
+        let (_, category, _) = classify_hancom_alias(effective);
+        if let Some(entry) = self.lookup_host_entry(font_name, category, bold) {
+            return entry.metrics;
+        }
+        if self.isolated_mode {
+            return OpenTypeFontMetrics::fallback_for(category);
+        }
         *METRICS_CACHE[category.cache_index(bold)].get_or_init(|| {
             select_system_slot(category, bold)
                 .map(|s| s.metrics)
@@ -879,24 +1145,30 @@ impl FontEnvironment {
         })
     }
 
-    /// Resolve a Hancom/Korean/Latin/CSS font name deterministically to an installed system face
-    /// and its exact OpenType metrics.
+    /// Resolve a Hancom/Korean/Latin/CSS font name deterministically to a host-injected or
+    /// installed system face and its exact OpenType metrics.
     pub fn resolve(&self, font_name: &str, bold: bool) -> ResolvedFontFace {
-        let (canonical_alias, category, css_stack) = if self.substitutions.is_empty() {
-            classify_hancom_alias(font_name)
+        let effective = self.effective_font_name(font_name);
+        let (canonical_alias, category, css_stack) = classify_hancom_alias(effective);
+        if let Some(entry) = self.lookup_host_entry(font_name, category, bold) {
+            return ResolvedFontFace {
+                requested_name: font_name.to_string(),
+                canonical_alias,
+                category,
+                css_stack,
+                system_path: None,
+                face_index: entry.face_index,
+                bold,
+                metrics: entry.metrics,
+            };
+        }
+        let (system_path, face_index, metrics) = if self.isolated_mode {
+            (None, 0, OpenTypeFontMetrics::fallback_for(category))
         } else {
-            let key = normalize_font_key(font_name);
-            let effective = self
-                .substitutions
-                .get(&key)
-                .map(String::as_str)
-                .unwrap_or(font_name);
-            classify_hancom_alias(effective)
-        };
-        let slot = select_system_slot(category, bold);
-        let (system_path, face_index, metrics) = match slot {
-            Some(s) => (Some(s.path), s.face_index, s.metrics),
-            None => (None, 0, OpenTypeFontMetrics::fallback_for(category)),
+            match select_system_slot(category, bold) {
+                Some(s) => (Some(s.path), s.face_index, s.metrics),
+                None => (None, 0, OpenTypeFontMetrics::fallback_for(category)),
+            }
         };
 
         ResolvedFontFace {
@@ -919,19 +1191,13 @@ impl FontEnvironment {
             .baseline_offset_px(font_size_px)
     }
 
-    /// Return the loaded `SystemFaceSlot` for `(font_name, bold)` if available.
+    /// Return the loaded `SystemFaceSlot` for `(font_name, bold)` if available (always `None` in isolated mode).
     pub fn face_slot(&self, font_name: &str, bold: bool) -> Option<&'static SystemFaceSlot> {
-        let (_, category, _) = if self.substitutions.is_empty() {
-            classify_hancom_alias(font_name)
-        } else {
-            let key = normalize_font_key(font_name);
-            let effective = self
-                .substitutions
-                .get(&key)
-                .map(String::as_str)
-                .unwrap_or(font_name);
-            classify_hancom_alias(effective)
-        };
+        if self.isolated_mode {
+            return None;
+        }
+        let effective = self.effective_font_name(font_name);
+        let (_, category, _) = classify_hancom_alias(effective);
         select_system_slot(category, bold)
     }
 
@@ -958,7 +1224,18 @@ impl FontEnvironment {
                 crate::model::ScriptGroup::Latin | crate::model::ScriptGroup::Other => {
                     if matches!(resolved.category, FontCategory::CjkSerif) {
                         resolved.category = FontCategory::LatinSerif;
-                        if let Some(slot) = select_system_slot(resolved.category, bold) {
+                        if let Some(entry) = self
+                            .host_fonts
+                            .as_ref()
+                            .and_then(|db| db.lookup_category(resolved.category, bold, false))
+                        {
+                            resolved.system_path = None;
+                            resolved.face_index = entry.face_index;
+                            resolved.metrics = entry.metrics;
+                        } else if self.isolated_mode {
+                            resolved.system_path = None;
+                            resolved.metrics = OpenTypeFontMetrics::fallback_for(resolved.category);
+                        } else if let Some(slot) = select_system_slot(resolved.category, bold) {
                             resolved.system_path = Some(slot.path);
                             resolved.face_index = slot.face_index;
                             resolved.metrics = slot.metrics;
@@ -1014,9 +1291,17 @@ impl FontEnvironment {
         italic: bool,
     ) -> SyntheticFontStyle {
         let has_native_bold = if bold {
-            let reg = select_system_slot(category, false).map(|s| (s.path, s.face_index));
-            let bld = select_system_slot(category, true).map(|s| (s.path, s.face_index));
-            bld.is_some() && bld != reg
+            if let Some(ref db) = self.host_fonts
+                && db.lookup_category(category, true, false).is_some()
+            {
+                true
+            } else if self.isolated_mode {
+                false
+            } else {
+                let reg = select_system_slot(category, false).map(|s| (s.path, s.face_index));
+                let bld = select_system_slot(category, true).map(|s| (s.path, s.face_index));
+                bld.is_some() && bld != reg
+            }
         } else {
             true
         };

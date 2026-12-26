@@ -100,7 +100,7 @@ pub(crate) fn commit_editing_mutation<T>(
         delta: UndoDelta::FullDocument(Box::new(snapshot)),
     });
     core.redo_stack.clear();
-    core.layout_cache.borrow_mut().mark_dirty(dirty);
+    core.mark_layout_dirty(dirty);
     core.events.push(DocumentEvent::Committed {
         label: label.to_string(),
         revision: rev_after,

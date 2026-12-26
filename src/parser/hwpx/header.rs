@@ -90,6 +90,12 @@ pub fn parse_header_xml_full_with_bins(
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
+            Ok(Event::DocType(_)) => {
+                return Err(crate::error::Hwp2xError::InvalidFormat(
+                    "HWPX header.xml forbids XML DOCTYPE/DTD declarations (fail-closed XXE guard)"
+                        .to_string(),
+                ));
+            }
             Ok(Event::Start(e)) => {
                 if let Some(cap) = unknown_capture.as_mut() {
                     cap.push_start(&e);
@@ -411,10 +417,9 @@ pub fn parse_header_xml_full_with_bins(
                 }
             }
             Ok(Event::Text(e)) => {
+                let t: &str = e.as_ref();
                 if let Some(cap) = unknown_capture.as_mut() {
-                    if let Ok(t) = e.unescape() {
-                        cap.push_text(&t);
-                    }
+                    cap.push_text(t);
                     buf.clear();
                     continue;
                 }
@@ -422,12 +427,28 @@ pub fn parse_header_xml_full_with_bins(
                     buf.clear();
                     continue;
                 }
-                if cur_para_head.is_some()
-                    && let Ok(t) = e.unescape()
-                {
-                    para_head_buf.push_str(&t);
-                } else if in_forbidden_word && let Ok(t) = e.unescape() {
-                    cur_forbidden_word_buf.push_str(&t);
+                if cur_para_head.is_some() {
+                    para_head_buf.push_str(t);
+                } else if in_forbidden_word {
+                    cur_forbidden_word_buf.push_str(t);
+                }
+            }
+            Ok(Event::GeneralRef(e)) => {
+                if let Some(t) = crate::zip_util::resolve_xml_general_ref(&e) {
+                    if let Some(cap) = unknown_capture.as_mut() {
+                        cap.push_text(&t);
+                        buf.clear();
+                        continue;
+                    }
+                    if is_switch_skipping(&switch_stack) {
+                        buf.clear();
+                        continue;
+                    }
+                    if cur_para_head.is_some() {
+                        para_head_buf.push_str(&t);
+                    } else if in_forbidden_word {
+                        cur_forbidden_word_buf.push_str(&t);
+                    }
                 }
             }
             Ok(Event::End(e)) => {
@@ -1672,7 +1693,7 @@ pub(crate) struct UnknownCapture {
 
 impl UnknownCapture {
     pub(crate) fn new(e: &BytesStart<'_>) -> Self {
-        let tag_name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+        let tag_name = e.name().as_ref().to_string();
         let attributes = collect_attrs(e);
         let mut raw_xml = String::new();
         format_start_tag(&mut raw_xml, e, false);
@@ -1685,7 +1706,7 @@ impl UnknownCapture {
     }
 
     pub(crate) fn from_empty(e: &BytesStart<'_>) -> UnknownXmlElement {
-        let tag_name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+        let tag_name = e.name().as_ref().to_string();
         let attributes = collect_attrs(e);
         let mut raw_xml = String::new();
         format_start_tag(&mut raw_xml, e, true);
@@ -1719,9 +1740,9 @@ impl UnknownCapture {
     /// Returns `true` when the root unknown element closes.
     pub(crate) fn push_end(&mut self, e: &quick_xml::events::BytesEnd<'_>) -> bool {
         let name_binding = e.name();
-        let qname = String::from_utf8_lossy(name_binding.as_ref());
+        let qname = name_binding.as_ref();
         self.raw_xml.push_str("</");
-        self.raw_xml.push_str(&qname);
+        self.raw_xml.push_str(qname);
         self.raw_xml.push('>');
         self.depth = self.depth.saturating_sub(1);
         self.depth == 0
@@ -1739,8 +1760,8 @@ impl UnknownCapture {
 fn collect_attrs(e: &BytesStart<'_>) -> Vec<(String, String)> {
     let mut attrs = Vec::new();
     for attr in e.attributes().flatten() {
-        let k = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
-        if let Ok(v) = attr.unescape_value() {
+        let k = attr.key.as_ref().to_string();
+        if let Ok(v) = attr.normalized_value(quick_xml::XmlVersion::Implicit1_0) {
             attrs.push((k, v.into_owned()));
         }
     }
@@ -1749,12 +1770,12 @@ fn collect_attrs(e: &BytesStart<'_>) -> Vec<(String, String)> {
 
 fn format_start_tag(out: &mut String, e: &BytesStart<'_>, empty: bool) {
     out.push('<');
-    out.push_str(&String::from_utf8_lossy(e.name().as_ref()));
+    out.push_str(e.name().as_ref());
     for attr in e.attributes().flatten() {
-        let k = String::from_utf8_lossy(attr.key.as_ref());
-        if let Ok(v) = attr.unescape_value() {
+        let k = attr.key.as_ref();
+        if let Ok(v) = attr.normalized_value(quick_xml::XmlVersion::Implicit1_0) {
             out.push(' ');
-            out.push_str(&k);
+            out.push_str(k);
             out.push_str("=\"");
             for ch in v.chars() {
                 match ch {
@@ -1777,16 +1798,15 @@ fn format_start_tag(out: &mut String, e: &BytesStart<'_>, empty: bool) {
 
 // ── Shared XML Attribute Helpers (preserved pub(crate) API!) ────────────────
 
-pub(crate) fn local_name(raw: &[u8]) -> String {
-    let s = String::from_utf8_lossy(raw);
-    s.rsplit(':').next().unwrap_or(&s).to_string()
+pub(crate) fn local_name(raw: &str) -> String {
+    raw.rsplit(':').next().unwrap_or(raw).to_string()
 }
 
 pub(crate) fn attr_str(e: &BytesStart<'_>, key: &str) -> Option<String> {
     for attr in e.attributes().flatten() {
         let k = local_name(attr.key.as_ref());
         if k == key
-            && let Ok(v) = attr.unescape_value()
+            && let Ok(v) = attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
         {
             return Some(v.into_owned());
         }

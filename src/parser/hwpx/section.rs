@@ -182,6 +182,12 @@ pub fn parse_section_xml_full(
     loop {
         let cur_char_pr = char_pr_stack.last().copied().unwrap_or(0);
         match reader.read_event_into(&mut buf) {
+            Ok(Event::DocType(_)) => {
+                return Err(crate::error::Hwp2xError::InvalidFormat(
+                    "HWPX section XML forbids XML DOCTYPE/DTD declarations (fail-closed XXE guard)"
+                        .to_string(),
+                ));
+            }
             Ok(Event::Start(e)) => {
                 if let Some(cap) = unknown_capture.as_mut() {
                     cap.push_start(&e);
@@ -848,10 +854,9 @@ pub fn parse_section_xml_full(
                 }
             }
             Ok(Event::Text(e)) => {
+                let txt: &str = e.as_ref();
                 if let Some(cap) = unknown_capture.as_mut() {
-                    if let Ok(t) = e.unescape() {
-                        cap.push_text(&t);
-                    }
+                    cap.push_text(txt);
                     buf.clear();
                     continue;
                 }
@@ -859,34 +864,74 @@ pub fn parse_section_xml_full(
                     buf.clear();
                     continue;
                 }
-                let txt = e.unescape().map(|c| c.into_owned()).unwrap_or_default();
                 if let Some((ref mut ruby, slot)) = cur_dutmal {
                     match slot {
-                        DutmalSlot::Main => ruby.main_text.push_str(&txt),
-                        DutmalSlot::Sub => ruby.ruby_text.push_str(&txt),
+                        DutmalSlot::Main => ruby.main_text.push_str(txt),
+                        DutmalSlot::Sub => ruby.ruby_text.push_str(txt),
                         DutmalSlot::None => {}
                     }
                 } else if let Some((ref mut idx, slot)) = cur_indexmark {
                     match slot {
-                        IndexSlot::First => idx.first_key.push_str(&txt),
-                        IndexSlot::Second => idx.second_key.push_str(&txt),
+                        IndexSlot::First => idx.first_key.push_str(txt),
+                        IndexSlot::Second => idx.second_key.push_str(txt),
                         IndexSlot::None => {}
                     }
                 } else if let Some(field) = active_fields.last_mut()
                     && field.in_begin_element
                     && field.cur_param_kind.is_some()
                 {
-                    field.push_param_text(&txt);
+                    field.push_param_text(txt);
                 } else if let Some(ContainerCtx::Equation(eq)) = stack.last_mut()
                     && eq.in_script
                 {
-                    eq.push_script(&txt);
+                    eq.push_script(txt);
                 } else if let Some(ContainerCtx::Form(fb)) = stack.last_mut()
                     && fb.in_text
                 {
-                    fb.push_text(&txt);
+                    fb.push_text(txt);
                 } else if in_text && !txt.is_empty() {
-                    push_inline_text(&txt, cur_char_pr, &mut active_fields, &mut para_stack);
+                    push_inline_text(txt, cur_char_pr, &mut active_fields, &mut para_stack);
+                }
+            }
+            Ok(Event::GeneralRef(e)) => {
+                if let Some(txt) = crate::zip_util::resolve_xml_general_ref(&e) {
+                    if let Some(cap) = unknown_capture.as_mut() {
+                        cap.push_text(&txt);
+                        buf.clear();
+                        continue;
+                    }
+                    if is_switch_skipping(&switch_stack) {
+                        buf.clear();
+                        continue;
+                    }
+                    if let Some((ref mut ruby, slot)) = cur_dutmal {
+                        match slot {
+                            DutmalSlot::Main => ruby.main_text.push_str(&txt),
+                            DutmalSlot::Sub => ruby.ruby_text.push_str(&txt),
+                            DutmalSlot::None => {}
+                        }
+                    } else if let Some((ref mut idx, slot)) = cur_indexmark {
+                        match slot {
+                            IndexSlot::First => idx.first_key.push_str(&txt),
+                            IndexSlot::Second => idx.second_key.push_str(&txt),
+                            IndexSlot::None => {}
+                        }
+                    } else if let Some(field) = active_fields.last_mut()
+                        && field.in_begin_element
+                        && field.cur_param_kind.is_some()
+                    {
+                        field.push_param_text(&txt);
+                    } else if let Some(ContainerCtx::Equation(eq)) = stack.last_mut()
+                        && eq.in_script
+                    {
+                        eq.push_script(&txt);
+                    } else if let Some(ContainerCtx::Form(fb)) = stack.last_mut()
+                        && fb.in_text
+                    {
+                        fb.push_text(&txt);
+                    } else if in_text && !txt.is_empty() {
+                        push_inline_text(&txt, cur_char_pr, &mut active_fields, &mut para_stack);
+                    }
                 }
             }
             Ok(Event::End(e)) => {
@@ -1984,12 +2029,9 @@ mod tests {
             ];
             let hwpx_bytes = serialize_hwpx(&doc).expect("serialize hwpx");
             let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&hwpx_bytes)).unwrap();
-            let mut sec_xml = String::new();
-            archive
-                .by_name("Contents/section0.xml")
-                .unwrap()
-                .read_to_string(&mut sec_xml)
-                .unwrap();
+            let sec_xml =
+                crate::zip_util::read_zip_name_string(&mut archive, "Contents/section0.xml")
+                    .unwrap();
             let expected_attr = if is_landscape {
                 "landscape=\"NARROWLY\""
             } else {
@@ -2101,9 +2143,7 @@ mod tests {
             .expect("nested table");
         assert_eq!(nested.col_count, 2);
 
-        let mut cursor = std::io::Cursor::new(Vec::new());
-        let mut zip = ZipWriter::new(&mut cursor);
-        let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        let mut zip = crate::zip_util::DeterministicZipWriter::new();
 
         let header_xml = r##"<?xml version="1.0" encoding="UTF-8"?>
 <hh:head xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head">
@@ -2157,19 +2197,19 @@ mod tests {
   </hp:p>
 </hs:sec>"##;
 
-        zip.start_file("Contents/header.xml", opts).unwrap();
-        zip.write_all(header_xml.as_bytes()).unwrap();
-        zip.start_file("BinData/alpha.png", opts).unwrap();
-        zip.write_all(b"\x89PNG\r\n\x1a\na").unwrap();
-        zip.start_file("BinData/hero_banner.png", opts).unwrap();
-        zip.write_all(b"\x89PNG\r\n\x1a\nb").unwrap();
-        zip.start_file("Chart/chart1.xml", opts).unwrap();
-        zip.write_all(chart_xml.as_bytes()).unwrap();
-        zip.start_file("Contents/section0.xml", opts).unwrap();
-        zip.write_all(section_xml.as_bytes()).unwrap();
-        zip.finish().unwrap();
+        zip.write_deflated("Contents/header.xml", header_xml.as_bytes())
+            .unwrap();
+        zip.write_deflated("BinData/alpha.png", b"\x89PNG\r\n\x1a\na")
+            .unwrap();
+        zip.write_deflated("BinData/hero_banner.png", b"\x89PNG\r\n\x1a\nb")
+            .unwrap();
+        zip.write_deflated("Chart/chart1.xml", chart_xml.as_bytes())
+            .unwrap();
+        zip.write_deflated("Contents/section0.xml", section_xml.as_bytes())
+            .unwrap();
+        let zip_bytes = zip.finish().unwrap();
 
-        let parsed = parse_hwpx(&cursor.into_inner()).expect("parse custom hwpx");
+        let parsed = parse_hwpx(&zip_bytes).expect("parse custom hwpx");
         assert_eq!(parsed.sections[0].paragraphs.len(), 1);
         let p0 = &parsed.sections[0].paragraphs[0];
         assert_eq!(p0.runs[0].char_shape_id, 1);

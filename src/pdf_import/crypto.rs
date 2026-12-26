@@ -7,7 +7,7 @@
 
 use crate::error::{Hwp2xError, Result};
 use crate::pdf_import::parser::{PdfDocument, PdfObj};
-use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit, generic_array::GenericArray};
+use aes::cipher::{Array, BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
 use aes::{Aes128, Aes256};
 use std::collections::BTreeMap;
 
@@ -690,7 +690,7 @@ pub fn rc4(key: &[u8], data: &[u8]) -> Vec<u8> {
 
 /// AES-128-CBC encryption without padding (input length must be a multiple of 16).
 pub fn aes_128_cbc_encrypt_nopad(key: &[u8; 16], iv: &[u8; 16], plaintext: &[u8]) -> Vec<u8> {
-    let cipher = Aes128::new(GenericArray::from_slice(key));
+    let cipher = Aes128::new(&Array::from(*key));
     let mut prev = *iv;
     let mut out = Vec::with_capacity(plaintext.len());
     for chunk in plaintext.chunks(16) {
@@ -701,7 +701,7 @@ pub fn aes_128_cbc_encrypt_nopad(key: &[u8; 16], iv: &[u8; 16], plaintext: &[u8]
         for i in 0..16 {
             block[i] = chunk[i] ^ prev[i];
         }
-        let mut ga = GenericArray::from(block);
+        let mut ga = Array::from(block);
         cipher.encrypt_block(&mut ga);
         prev.copy_from_slice(&ga);
         out.extend_from_slice(&ga);
@@ -720,7 +720,7 @@ pub fn aes_128_cbc_encrypt_pkcs7(key: &[u8; 16], iv: &[u8; 16], plaintext: &[u8]
 
 /// AES-256-CBC encryption without padding (input length must be a multiple of 16).
 pub fn aes_256_cbc_encrypt_nopad(key: &[u8; 32], iv: &[u8; 16], plaintext: &[u8]) -> Vec<u8> {
-    let cipher = Aes256::new(GenericArray::from_slice(key));
+    let cipher = Aes256::new(&Array::from(*key));
     let mut prev = *iv;
     let mut out = Vec::with_capacity(plaintext.len());
     for chunk in plaintext.chunks(16) {
@@ -731,7 +731,7 @@ pub fn aes_256_cbc_encrypt_nopad(key: &[u8; 32], iv: &[u8; 16], plaintext: &[u8]
         for i in 0..16 {
             block[i] = chunk[i] ^ prev[i];
         }
-        let mut ga = GenericArray::from(block);
+        let mut ga = Array::from(block);
         cipher.encrypt_block(&mut ga);
         prev.copy_from_slice(&ga);
         out.extend_from_slice(&ga);
@@ -759,11 +759,11 @@ pub fn aes_128_cbc_decrypt(
         return Ok(Vec::new());
     }
     let aligned_len = ciphertext.len() - (ciphertext.len() % 16);
-    let cipher = Aes128::new(GenericArray::from_slice(key));
+    let cipher = Aes128::new(&Array::from(*key));
     let mut prev = *iv;
     let mut out = Vec::with_capacity(aligned_len);
     for chunk in ciphertext[..aligned_len].as_chunks::<16>().0 {
-        let mut ga = GenericArray::clone_from_slice(chunk);
+        let mut ga = Array::from(*chunk);
         cipher.decrypt_block(&mut ga);
         for i in 0..16 {
             out.push(ga[i] ^ prev[i]);
@@ -787,11 +787,11 @@ pub fn aes_256_cbc_decrypt(
         return Ok(Vec::new());
     }
     let aligned_len = ciphertext.len() - (ciphertext.len() % 16);
-    let cipher = Aes256::new(GenericArray::from_slice(key));
+    let cipher = Aes256::new(&Array::from(*key));
     let mut prev = *iv;
     let mut out = Vec::with_capacity(aligned_len);
     for chunk in ciphertext[..aligned_len].as_chunks::<16>().0 {
-        let mut ga = GenericArray::clone_from_slice(chunk);
+        let mut ga = Array::from(*chunk);
         cipher.decrypt_block(&mut ga);
         for i in 0..16 {
             out.push(ga[i] ^ prev[i]);

@@ -35,7 +35,15 @@ impl<'a> CfbBackend<'a> {
         max_total_bytes: usize,
     ) -> Result<Self> {
         match cfb::CompoundFile::open(Cursor::new(bytes)) {
-            Ok(comp) => Ok(Self::Strict(comp)),
+            Ok(comp) => {
+                // Fail-closed: reject cross-stream shared FAT/MiniFAT sectors even when `cfb` opens.
+                lenient_cfb::validate_cfb_sector_ownership(
+                    bytes,
+                    max_entry_bytes,
+                    max_total_bytes,
+                )?;
+                Ok(Self::Strict(comp))
+            }
             Err(strict_err) => {
                 match lenient_cfb::LenientCfb::parse_with_limits(
                     bytes,
@@ -44,8 +52,8 @@ impl<'a> CfbBackend<'a> {
                 ) {
                     Ok(lenient) => Ok(Self::Lenient(Box::new(lenient))),
                     Err(e) if e.is_limit_exceeded() => Err(e),
-                    Err(_) => Err(Hwp2xError::InvalidFormat(format!(
-                        "Not a valid OLE2 CFB container: {strict_err}"
+                    Err(e) => Err(Hwp2xError::InvalidFormat(format!(
+                        "Not a valid OLE2 CFB container: {strict_err}; {e}"
                     ))),
                 }
             }
@@ -456,6 +464,12 @@ where
 
     // Legacy / compact FileHeader [44..80] PBKDF2-SHA256 AES-128-CBC parameters.
     let (iterations, salt, iv) = extract_hwp5_password_params(header_bytes)?;
+    if iterations > crypto::DEFAULT_MAX_PBKDF2_ITERATIONS {
+        return Err(Hwp2xError::LimitExceeded(format!(
+            "HWP 5.0 PBKDF2 iteration count ({iterations}) exceeds maximum allowed limit ({})",
+            crypto::DEFAULT_MAX_PBKDF2_ITERATIONS
+        )));
+    }
     let key = crypto::derive_password_key_sha256(password, &salt, iterations);
     Ok(crypto::Hwp5StreamCipher::Aes128Cbc { key, iv })
 }

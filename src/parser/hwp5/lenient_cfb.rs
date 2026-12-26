@@ -272,6 +272,25 @@ impl<'a> LenientCfb<'a> {
             }
         }
 
+        // 6. Fail-closed container-wide FAT + MiniFAT sector ownership validation:
+        //    reject cross-stream shared sectors and sector-aliasing DoS amplification.
+        validate_sector_ownership(
+            &fat,
+            &minifat,
+            &seen_fat_sectors,
+            &visited_difat,
+            first_dir_sector,
+            first_minifat_sector,
+            root.start_sector,
+            root.stream_size,
+            sector_size,
+            mini_sector_size,
+            mini_stream_cutoff,
+            !mini_stream.is_empty(),
+            &entries,
+            &streams,
+        )?;
+
         Ok(Self {
             bytes,
             sector_size,
@@ -355,6 +374,163 @@ impl<'a> LenientCfb<'a> {
             )?))
         }
     }
+}
+
+/// Validate container-wide FAT and MiniFAT sector ownership across a CFB binary so
+/// even the strict `cfb` backend rejects cross-stream shared sectors fail-closed.
+pub(crate) fn validate_cfb_sector_ownership(
+    bytes: &[u8],
+    max_entry_bytes: usize,
+    max_total_bytes: usize,
+) -> Result<()> {
+    let _ = LenientCfb::parse_with_limits(bytes, max_entry_bytes, max_total_bytes)?;
+    Ok(())
+}
+
+struct SectorBitset {
+    words: Vec<u64>,
+    len: usize,
+}
+
+impl SectorBitset {
+    fn new(len: usize) -> Self {
+        Self {
+            words: vec![0u64; len.div_ceil(64)],
+            len,
+        }
+    }
+
+    /// Marks `idx` as owned, returning `false` if it was already claimed by another chain.
+    #[inline]
+    fn claim(&mut self, idx: usize) -> bool {
+        if idx >= self.len {
+            return true;
+        }
+        let word = &mut self.words[idx >> 6];
+        let mask = 1u64 << (idx & 63);
+        if (*word & mask) != 0 {
+            return false;
+        }
+        *word |= mask;
+        true
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn validate_sector_ownership(
+    fat: &[u32],
+    minifat: &[u32],
+    fat_sectors: &HashSet<u32>,
+    difat_sectors: &HashSet<u32>,
+    first_dir_sector: u32,
+    first_minifat_sector: u32,
+    root_start_sector: u32,
+    root_stream_size: u64,
+    sector_size: usize,
+    mini_sector_size: usize,
+    mini_stream_cutoff: u64,
+    has_mini_stream: bool,
+    entries: &[DirEntry],
+    streams: &HashMap<String, usize>,
+) -> Result<()> {
+    let mut fat_owned = SectorBitset::new(fat.len());
+
+    // Claim FAT and DIFAT structural sectors.
+    for &sid in fat_sectors {
+        if !fat_owned.claim(sid as usize) {
+            return Err(Hwp2xError::InvalidFormat(format!(
+                "CFB FAT sector {sid} is claimed by multiple chains"
+            )));
+        }
+    }
+    for &sid in difat_sectors {
+        if !fat_owned.claim(sid as usize) {
+            return Err(Hwp2xError::InvalidFormat(format!(
+                "CFB DIFAT sector {sid} collides with another structural sector"
+            )));
+        }
+    }
+
+    let claim_fat_chain = |start: u32,
+                           max_sectors_opt: Option<usize>,
+                           label: &str,
+                           owned: &mut SectorBitset|
+     -> Result<()> {
+        let mut cur = start;
+        let mut count = 0usize;
+        let cap = max_sectors_opt.unwrap_or(fat.len());
+        let mut local_seen = HashSet::new();
+        while cur <= MAX_REG_SECT && count < cap {
+            if !local_seen.insert(cur) {
+                // Cyclic chain inside a single stream: stop walking (bounded read handles cycles).
+                break;
+            }
+            if !owned.claim(cur as usize) {
+                return Err(Hwp2xError::InvalidFormat(format!(
+                    "CFB cross-stream shared FAT sector {cur} detected in '{label}'"
+                )));
+            }
+            count += 1;
+            cur = fat.get(cur as usize).copied().unwrap_or(END_OF_CHAIN);
+        }
+        Ok(())
+    };
+
+    // Claim Directory, MiniFAT, and Root MiniStream FAT chains.
+    if first_dir_sector <= MAX_REG_SECT {
+        claim_fat_chain(first_dir_sector, None, "directory", &mut fat_owned)?;
+    }
+    if first_minifat_sector <= MAX_REG_SECT {
+        claim_fat_chain(first_minifat_sector, None, "MiniFAT", &mut fat_owned)?;
+    }
+    if root_start_sector <= MAX_REG_SECT && root_stream_size > 0 {
+        let root_sectors = (root_stream_size as usize).div_ceil(sector_size.max(1));
+        claim_fat_chain(
+            root_start_sector,
+            Some(root_sectors),
+            "Root MiniStream",
+            &mut fat_owned,
+        )?;
+    }
+
+    // Claim every user stream's FAT or MiniFAT chain in deterministic directory-entry order.
+    let mut minifat_owned = SectorBitset::new(minifat.len());
+    let mut stream_indices: Vec<usize> = streams.values().copied().collect();
+    stream_indices.sort_unstable();
+    stream_indices.dedup();
+
+    for idx in stream_indices {
+        let Some(ent) = entries.get(idx) else {
+            continue;
+        };
+        if ent.obj_type != 2 || ent.stream_size == 0 || ent.start_sector > MAX_REG_SECT {
+            continue;
+        }
+        if ent.stream_size < mini_stream_cutoff && has_mini_stream {
+            let max_mini = (ent.stream_size as usize).div_ceil(mini_sector_size.max(1));
+            let mut cur = ent.start_sector;
+            let mut count = 0usize;
+            let mut local_seen = HashSet::new();
+            while cur <= MAX_REG_SECT && count < max_mini {
+                if !local_seen.insert(cur) {
+                    break;
+                }
+                if !minifat_owned.claim(cur as usize) {
+                    return Err(Hwp2xError::InvalidFormat(format!(
+                        "CFB cross-stream shared MiniFAT sector {cur} detected in stream '{}'",
+                        ent.name
+                    )));
+                }
+                count += 1;
+                cur = minifat.get(cur as usize).copied().unwrap_or(END_OF_CHAIN);
+            }
+        } else {
+            let max_fat = (ent.stream_size as usize).div_ceil(sector_size.max(1));
+            claim_fat_chain(ent.start_sector, Some(max_fat), &ent.name, &mut fat_owned)?;
+        }
+    }
+
+    Ok(())
 }
 
 fn sector_slice(bytes: &[u8], header_size: usize, sector_size: usize, sid: u32) -> Option<&[u8]> {

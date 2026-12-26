@@ -1,6 +1,6 @@
 use crate::error::{Hwp2xError, Result};
 use crate::parser::hwp5::record::{parse_records, tags, write_record};
-use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit};
+use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
 use aes::{Aes128, Aes256};
 
 /// MSVC-compatible linear congruential generator specified by Hancom HWP 5.0
@@ -80,7 +80,8 @@ pub fn decrypt_distribution_stream(raw: &[u8]) -> Result<Vec<u8>> {
     let block_count = encrypted.len() / 16;
     let mut out = Vec::with_capacity(block_count * 16);
     for b in 0..block_count {
-        let mut block = aes::Block::clone_from_slice(&encrypted[b * 16..(b + 1) * 16]);
+        let mut block =
+            aes::Block::from(<[u8; 16]>::try_from(&encrypted[b * 16..(b + 1) * 16]).unwrap());
         cipher.decrypt_block(&mut block);
         out.extend_from_slice(&block);
     }
@@ -120,7 +121,7 @@ pub fn encrypt_distribution_stream(payload: &[u8], seed: u32, key: [u8; 16]) -> 
     padded.resize(payload.len() + pad_len, 0u8);
 
     for chunk in padded.as_chunks::<16>().0 {
-        let mut block = aes::Block::clone_from_slice(chunk);
+        let mut block = aes::Block::from(*chunk);
         cipher.encrypt_block(&mut block);
         out.extend_from_slice(&block);
     }
@@ -479,7 +480,7 @@ pub fn encrypt_aes128_cbc_pkcs7(
         for (b, p) in block_bytes.iter_mut().zip(prev.iter()) {
             *b ^= *p;
         }
-        let mut block = aes::Block::clone_from_slice(&block_bytes);
+        let mut block = aes::Block::from(block_bytes);
         cipher.encrypt_block(&mut block);
         prev.copy_from_slice(&block);
         out.extend_from_slice(&block);
@@ -501,7 +502,7 @@ pub fn decrypt_aes128_cbc_raw(ciphertext: &[u8], key: &[u8; 16], iv: &[u8; 16]) 
     let mut out = Vec::with_capacity(ciphertext.len());
     let mut prev = *iv;
     for chunk in ciphertext.as_chunks::<16>().0 {
-        let mut block = aes::Block::clone_from_slice(chunk);
+        let mut block = aes::Block::from(*chunk);
         cipher.decrypt_block(&mut block);
         for (b, p) in block.iter_mut().zip(prev.iter()) {
             *b ^= *p;
@@ -543,7 +544,7 @@ pub fn encrypt_aes256_cbc_pkcs7(
         for (b, p) in block_bytes.iter_mut().zip(prev.iter()) {
             *b ^= *p;
         }
-        let mut block = aes::Block::clone_from_slice(&block_bytes);
+        let mut block = aes::Block::from(block_bytes);
         cipher.encrypt_block(&mut block);
         prev.copy_from_slice(&block);
         out.extend_from_slice(&block);
@@ -565,7 +566,7 @@ pub fn decrypt_aes256_cbc_raw(ciphertext: &[u8], key: &[u8; 32], iv: &[u8; 16]) 
     let mut out = Vec::with_capacity(ciphertext.len());
     let mut prev = *iv;
     for chunk in ciphertext.as_chunks::<16>().0 {
-        let mut block = aes::Block::clone_from_slice(chunk);
+        let mut block = aes::Block::from(*chunk);
         cipher.decrypt_block(&mut block);
         for (b, p) in block.iter_mut().zip(prev.iter()) {
             *b ^= *p;
@@ -658,6 +659,9 @@ pub struct EncryptV4Params {
     pub verifier: Vec<u8>,
 }
 
+/// Default maximum PBKDF2 iteration count accepted for HWP 5.0 `EncryptVersion = 4` headers.
+pub const DEFAULT_MAX_PBKDF2_ITERATIONS: u32 = 1_000_000;
+
 impl EncryptV4Params {
     /// Encode `EncryptV4Params` into a canonical binary block (76 bytes for SHA-256, 64 for SHA-1).
     pub fn to_bytes(&self) -> Vec<u8> {
@@ -725,6 +729,11 @@ impl EncryptV4Params {
         key_bits: u32,
         hash: EncryptV4Hash,
     ) -> Result<(Self, Hwp5StreamCipher)> {
+        if iterations > DEFAULT_MAX_PBKDF2_ITERATIONS {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "HWP 5.0 PBKDF2 iteration count ({iterations}) exceeds maximum allowed limit ({DEFAULT_MAX_PBKDF2_ITERATIONS})"
+            )));
+        }
         let dk_len = if key_bits == 256 { 32 } else { 16 };
         let dk = derive_encrypt_v4_key(password, &salt, iterations, dk_len, hash);
         let verifier = compute_encrypt_v4_verifier(&dk, &salt, hash);
@@ -750,10 +759,27 @@ impl EncryptV4Params {
         ))
     }
 
-    /// Verify `password` against the stored verifier and return the stream cipher.
+    /// Verify `password` against the stored verifier and return the stream cipher
+    /// using [`DEFAULT_MAX_PBKDF2_ITERATIONS`].
     ///
-    /// Returns explicit `WrongPassword` error on verification mismatch.
+    /// Returns explicit `WrongPassword` error on verification mismatch and `LimitExceeded`
+    /// if the header's PBKDF2 iteration count exceeds the cap.
     pub fn unlock(&self, password: &str) -> Result<Hwp5StreamCipher> {
+        self.unlock_with_max_iterations(password, DEFAULT_MAX_PBKDF2_ITERATIONS)
+    }
+
+    /// Verify `password` against the stored verifier with a configurable PBKDF2 iteration ceiling.
+    pub fn unlock_with_max_iterations(
+        &self,
+        password: &str,
+        max_iterations: u32,
+    ) -> Result<Hwp5StreamCipher> {
+        if self.iterations > max_iterations {
+            return Err(Hwp2xError::LimitExceeded(format!(
+                "HWP 5.0 PBKDF2 iteration count ({}) exceeds maximum allowed limit ({max_iterations})",
+                self.iterations
+            )));
+        }
         let dk_len = if self.key_bits == 256 { 32 } else { 16 };
         let dk = derive_encrypt_v4_key(password, &self.salt, self.iterations, dk_len, self.hash);
         let actual = compute_encrypt_v4_verifier(&dk, &self.salt, self.hash);

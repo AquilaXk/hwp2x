@@ -778,14 +778,11 @@ impl ArchiveProEngine {
         let mut archive = ZipArchive::new(Cursor::new(hwpx_bytes))?;
         let mut entries: Vec<(String, Vec<u8>)> = Vec::with_capacity(archive.len());
         for i in 0..archive.len() {
-            let mut file = archive.by_index(i)?;
-            if file.is_dir() {
+            if archive.by_index_raw(i)?.is_dir() {
                 continue;
             }
-            let raw_name = file.name()?;
+            let (raw_name, data) = crate::zip_util::read_zip_index_bytes(&mut archive, i)?;
             let path = normalize_zip_entry_path(&raw_name)?;
-            let mut data = Vec::with_capacity(file.size() as usize);
-            file.read_to_end(&mut data)?;
             entries.push((path, data));
         }
         entries.sort_by(|a, b| canonical_hwpx_entry_cmp(&a.0, &b.0));

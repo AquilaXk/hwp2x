@@ -5,11 +5,12 @@
 // `fixtures/samples/` plus `fixtures/samples/MANIFEST.sha256.tsv`.
 // Run with: `cargo run --example gen_tracked_fixtures`
 
-use aes::cipher::{BlockEncrypt, KeyInit};
+use aes::cipher::{BlockCipherEncrypt, KeyInit};
 use aes::{Aes128, Aes256};
 use base64::Engine as _;
-use flate2::Compression;
+use flate2::read::DeflateDecoder;
 use flate2::write::DeflateEncoder;
+use flate2::{Compression, Crc};
 use hwp2x::model::{
     Alignment, ApplyPageTarget, CharShape, ChartKind, ChartObject, ChartSeries, Document,
     DocumentLossless, EquationObject, FootnoteObject, HeaderFooter, InlineControl, ParaShape,
@@ -25,8 +26,7 @@ use std::error::Error;
 use std::fs;
 use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
+use zip::{CompressionMethod, ZipArchive};
 
 const FIXTURE_PASSWORD: &str = "123456";
 const SOURCE_TAG: &str = "self-authored:examples/gen_tracked_fixtures.rs";
@@ -174,7 +174,7 @@ fn encrypt_aes256_cbc_pkcs7(plaintext: &[u8], key: &[u8; 32], iv: &[u8; 16]) -> 
         for (dst, p) in chunk.iter_mut().zip(prev.iter()) {
             *dst ^= *p;
         }
-        let mut block = aes::Block::clone_from_slice(chunk);
+        let mut block = aes::Block::from(*chunk);
         cipher.encrypt_block(&mut block);
         chunk.copy_from_slice(&block);
         prev.copy_from_slice(chunk);
@@ -193,7 +193,7 @@ fn encrypt_aes128_cbc_pkcs7(plaintext: &[u8], key: &[u8; 16], iv: &[u8; 16]) -> 
         for (dst, p) in chunk.iter_mut().zip(prev.iter()) {
             *dst ^= *p;
         }
-        let mut block = aes::Block::clone_from_slice(chunk);
+        let mut block = aes::Block::from(*chunk);
         cipher.encrypt_block(&mut block);
         chunk.copy_from_slice(&block);
         prev.copy_from_slice(chunk);
@@ -211,10 +211,102 @@ fn sha256_hex(bytes: &[u8]) -> String {
     out
 }
 
-fn fixed_zip_options(method: CompressionMethod) -> SimpleFileOptions {
-    SimpleFileOptions::default()
-        .compression_method(method)
-        .last_modified_time(DateTime::default())
+type ZipCdEntry = (Vec<u8>, u16, u32, u32, u32, u32);
+
+struct SimpleZipBuilder {
+    buf: Vec<u8>,
+    cd: Vec<ZipCdEntry>,
+}
+
+impl SimpleZipBuilder {
+    fn new() -> Self {
+        Self {
+            buf: Vec::new(),
+            cd: Vec::new(),
+        }
+    }
+
+    fn add_entry(
+        &mut self,
+        name: &str,
+        data: &[u8],
+        deflate_level: Option<u32>,
+    ) -> Result<(), Box<dyn Error>> {
+        let mut crc_h = Crc::new();
+        crc_h.update(data);
+        let crc = crc_h.sum();
+        let (method, payload) = match deflate_level {
+            None => (0u16, data.to_vec()),
+            Some(lvl) => {
+                let mut enc = DeflateEncoder::new(Vec::new(), Compression::new(lvl));
+                enc.write_all(data)?;
+                (8u16, enc.finish()?)
+            }
+        };
+        let off = self.buf.len() as u32;
+        let nb = name.as_bytes();
+        self.buf.extend_from_slice(&0x0403_4B50u32.to_le_bytes());
+        self.buf.extend_from_slice(&20u16.to_le_bytes());
+        self.buf.extend_from_slice(&0x0800u16.to_le_bytes());
+        self.buf.extend_from_slice(&method.to_le_bytes());
+        self.buf.extend_from_slice(&0u16.to_le_bytes());
+        self.buf.extend_from_slice(&0x0021u16.to_le_bytes());
+        self.buf.extend_from_slice(&crc.to_le_bytes());
+        self.buf
+            .extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        self.buf
+            .extend_from_slice(&(data.len() as u32).to_le_bytes());
+        self.buf.extend_from_slice(&(nb.len() as u16).to_le_bytes());
+        self.buf.extend_from_slice(&0u16.to_le_bytes());
+        self.buf.extend_from_slice(nb);
+        self.buf.extend_from_slice(&payload);
+        self.cd.push((
+            nb.to_vec(),
+            method,
+            crc,
+            payload.len() as u32,
+            data.len() as u32,
+            off,
+        ));
+        Ok(())
+    }
+
+    fn finish(mut self) -> Vec<u8> {
+        let cd_off = self.buf.len() as u32;
+        for (nb, method, crc, comp, uncomp, off) in &self.cd {
+            self.buf.extend_from_slice(&0x0201_4B50u32.to_le_bytes());
+            self.buf
+                .extend_from_slice(&((3u16 << 8) | 20).to_le_bytes());
+            self.buf.extend_from_slice(&20u16.to_le_bytes());
+            self.buf.extend_from_slice(&0x0800u16.to_le_bytes());
+            self.buf.extend_from_slice(&method.to_le_bytes());
+            self.buf.extend_from_slice(&0u16.to_le_bytes());
+            self.buf.extend_from_slice(&0x0021u16.to_le_bytes());
+            self.buf.extend_from_slice(&crc.to_le_bytes());
+            self.buf.extend_from_slice(&comp.to_le_bytes());
+            self.buf.extend_from_slice(&uncomp.to_le_bytes());
+            self.buf.extend_from_slice(&(nb.len() as u16).to_le_bytes());
+            self.buf.extend_from_slice(&0u16.to_le_bytes());
+            self.buf.extend_from_slice(&0u16.to_le_bytes());
+            self.buf.extend_from_slice(&0u16.to_le_bytes());
+            self.buf.extend_from_slice(&0u16.to_le_bytes());
+            self.buf
+                .extend_from_slice(&(0o100_644u32 << 16).to_le_bytes());
+            self.buf.extend_from_slice(&off.to_le_bytes());
+            self.buf.extend_from_slice(nb);
+        }
+        let cd_sz = (self.buf.len() as u32) - cd_off;
+        let cnt = self.cd.len() as u16;
+        self.buf.extend_from_slice(&0x0605_4B50u32.to_le_bytes());
+        self.buf.extend_from_slice(&0u16.to_le_bytes());
+        self.buf.extend_from_slice(&0u16.to_le_bytes());
+        self.buf.extend_from_slice(&cnt.to_le_bytes());
+        self.buf.extend_from_slice(&cnt.to_le_bytes());
+        self.buf.extend_from_slice(&cd_sz.to_le_bytes());
+        self.buf.extend_from_slice(&cd_off.to_le_bytes());
+        self.buf.extend_from_slice(&0u16.to_le_bytes());
+        self.buf
+    }
 }
 
 fn build_multipage_report() -> Document {
@@ -643,73 +735,72 @@ fn build_encrypted_hwpx_bytes() -> Result<Vec<u8>, Box<dyn Error>> {
     let mut archive = ZipArchive::new(Cursor::new(&plain_hwpx))?;
     let mut entries: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     for i in 0..archive.len() {
-        let mut f = archive.by_index(i)?;
+        let mut f = archive.by_index_raw(i)?;
         if f.is_dir() {
             continue;
         }
         let name = f.name()?.into_owned();
-        let mut data = Vec::new();
-        f.read_to_end(&mut data)?;
+        let method = f.compression();
+        let mut raw = Vec::new();
+        f.read_to_end(&mut raw)?;
+        let data = match method {
+            CompressionMethod::Stored => raw,
+            CompressionMethod::DEFLATE => {
+                let mut dec = DeflateDecoder::new(Cursor::new(&raw));
+                let mut out = Vec::new();
+                dec.read_to_end(&mut out)?;
+                out
+            }
+            other => return Err(format!("unsupported zip method: {other:?}").into()),
+        };
         entries.insert(name, data);
     }
 
     let encrypted_targets = ["Contents/header.xml", "Contents/section0.xml"];
     let mut enc_infos = Vec::new();
-    let mut out_buf = Cursor::new(Vec::new());
-    {
-        let mut zw = ZipWriter::new(&mut out_buf);
-        let stored = fixed_zip_options(CompressionMethod::Stored);
-        let deflated = fixed_zip_options(CompressionMethod::Deflated);
-
-        if let Some(mime) = entries.get("mimetype") {
-            zw.start_file("mimetype", stored)?;
-            zw.write_all(mime)?;
-        }
-
-        let start_key = sha256(FIXTURE_PASSWORD.as_bytes());
-        for (name, data) in &entries {
-            if name == "mimetype" || name == "META-INF/manifest.xml" {
-                continue;
-            }
-            if encrypted_targets.contains(&name.as_str()) {
-                let mut salt = *b"hwp2x-hwpx-salt0";
-                let mut iv = *b"hwp2x-hwpx-iv-00";
-                if name.ends_with("section0.xml") {
-                    salt[15] = b'1';
-                    iv[15] = b'1';
-                }
-                let iteration_count = 1024u32;
-                let dk = pbkdf2_hmac_sha256(&start_key, &salt, iteration_count, 16);
-                let mut key = [0u8; 16];
-                key.copy_from_slice(&dk);
-                let mut encoder = DeflateEncoder::new(Vec::new(), Compression::default());
-                encoder.write_all(data)?;
-                let pre_encrypt = encoder.finish()?;
-                let checksum = sha256(&pre_encrypt[..pre_encrypt.len().min(1024)]);
-                let cipher = encrypt_aes128_cbc_pkcs7(&pre_encrypt, &key, &iv);
-                enc_infos.push(OdfManifestEntry {
-                    full_path: name.clone(),
-                    unencrypted_size: data.len() as u64,
-                    checksum,
-                    iv,
-                    salt,
-                    iteration_count,
-                });
-                zw.start_file(name, stored)?;
-                zw.write_all(&cipher)?;
-            } else {
-                zw.start_file(name, deflated)?;
-                zw.write_all(data)?;
-            }
-        }
-
-        let manifest_xml = build_manifest_encryption_xml_local(&enc_infos);
-        zw.start_file("META-INF/manifest.xml", deflated)?;
-        zw.write_all(manifest_xml.as_bytes())?;
-        zw.finish()?;
+    let mut zw = SimpleZipBuilder::new();
+    if let Some(mime) = entries.get("mimetype") {
+        zw.add_entry("mimetype", mime, None)?;
     }
 
-    Ok(out_buf.into_inner())
+    let start_key = sha256(FIXTURE_PASSWORD.as_bytes());
+    for (name, data) in &entries {
+        if name == "mimetype" || name == "META-INF/manifest.xml" {
+            continue;
+        }
+        if encrypted_targets.contains(&name.as_str()) {
+            let mut salt = *b"hwp2x-hwpx-salt0";
+            let mut iv = *b"hwp2x-hwpx-iv-00";
+            if name.ends_with("section0.xml") {
+                salt[15] = b'1';
+                iv[15] = b'1';
+            }
+            let iteration_count = 1024u32;
+            let dk = pbkdf2_hmac_sha256(&start_key, &salt, iteration_count, 16);
+            let mut key = [0u8; 16];
+            key.copy_from_slice(&dk);
+            let mut encoder = DeflateEncoder::new(Vec::new(), Compression::default());
+            encoder.write_all(data)?;
+            let pre_encrypt = encoder.finish()?;
+            let checksum = sha256(&pre_encrypt[..pre_encrypt.len().min(1024)]);
+            let cipher = encrypt_aes128_cbc_pkcs7(&pre_encrypt, &key, &iv);
+            enc_infos.push(OdfManifestEntry {
+                full_path: name.clone(),
+                unencrypted_size: data.len() as u64,
+                checksum,
+                iv,
+                salt,
+                iteration_count,
+            });
+            zw.add_entry(name, &cipher, None)?;
+        } else {
+            zw.add_entry(name, data, Some(6))?;
+        }
+    }
+
+    let manifest_xml = build_manifest_encryption_xml_local(&enc_infos);
+    zw.add_entry("META-INF/manifest.xml", manifest_xml.as_bytes(), Some(6))?;
+    Ok(zw.finish())
 }
 
 fn build_ruled_table_pdf_bytes() -> Result<Vec<u8>, Box<dyn Error>> {
@@ -867,21 +958,15 @@ fn build_deflate_bomb_tiny_hwpx() -> Result<Vec<u8>, Box<dyn Error>> {
     // 65 MiB of ASCII 'A' compresses via DEFLATE level 9 to ~65 KiB on disk,
     // immediately exceeding ParseLimits::standard().max_entry_bytes (64 MiB).
     let uncompressed = vec![b'A'; 65 * 1024 * 1024];
-    let mut buf = Cursor::new(Vec::new());
-    {
-        let mut zw = ZipWriter::new(&mut buf);
-        let stored = fixed_zip_options(CompressionMethod::Stored);
-        let best_deflate =
-            fixed_zip_options(CompressionMethod::Deflated).compression_level(Some(9));
-        zw.start_file("mimetype", stored)?;
-        zw.write_all(b"application/hwp+zip")?;
-        zw.start_file("Contents/header.xml", best_deflate)?;
-        zw.write_all(b"<hh:head version=\"1.4\"/>")?;
-        zw.start_file("Contents/section0.xml", best_deflate)?;
-        zw.write_all(&uncompressed)?;
-        zw.finish()?;
-    }
-    Ok(buf.into_inner())
+    let mut zw = SimpleZipBuilder::new();
+    zw.add_entry("mimetype", b"application/hwp+zip", None)?;
+    zw.add_entry(
+        "Contents/header.xml",
+        b"<hh:head version=\"1.4\"/>",
+        Some(9),
+    )?;
+    zw.add_entry("Contents/section0.xml", &uncompressed, Some(9))?;
+    Ok(zw.finish())
 }
 
 fn build_all_fixtures() -> Result<Vec<GeneratedFixture>, Box<dyn Error>> {

@@ -10,18 +10,19 @@ This project depends only on permissive open-source packages (MIT, Apache-2.0, a
 
 | Crate | Version Spec | License (SPDX) | Purpose |
 | :--- | :--- | :--- | :--- |
-| [`aes`](https://crates.io/crates/aes) | `0.8` | `MIT OR Apache-2.0` | Pure-Rust AES-128/256 block cipher for HWP 5.0 (`ViewText` & password-encrypted streams) and HWPX ODF 1.2 encryption |
-| [`base64`](https://crates.io/crates/base64) | `0.22` | `MIT OR Apache-2.0` | Base64 encoding/decoding for SVG/HTML/HML embedded images and JSON/WASM data bridges |
-| [`cfb`](https://crates.io/crates/cfb) | `0.11` | `MIT` | MS-CFB v3 OLE2 compound binary container reader for HWP 5.0 |
+| [`aes`](https://crates.io/crates/aes) | `0.9` | `MIT OR Apache-2.0` | Pure-Rust AES-128/256 block cipher for HWP 5.0 (`ViewText` & password-encrypted streams) and HWPX ODF 1.2 encryption |
+| [`base64`](https://crates.io/crates/base64) | `0.23` | `MIT OR Apache-2.0` | Base64 encoding/decoding for SVG/HTML/HML embedded images and JSON/WASM data bridges |
+| [`cfb`](https://crates.io/crates/cfb) | `0.16` | `MIT` | MS-CFB v3 OLE2 compound binary container reader for HWP 5.0 |
 | [`flate2`](https://crates.io/crates/flate2) | `1` | `MIT OR Apache-2.0` | Deflate/zlib compression & decompression for HWP 5.0, HWP 3.x, HWPX/ZIP, PDF, and EPUB 3.3 streams |
+| [`getrandom`](https://crates.io/crates/getrandom) | `0.4` | `MIT OR Apache-2.0` | OS / Web Crypto CSPRNG entropy for password-encrypted HWP 5.0 and HWPX salt/IV generation |
 | [`png`](https://crates.io/crates/png) | `0.17` | `MIT OR Apache-2.0` | Pure-Rust PNG decoder/encoder for embedded document images, PDF Image XObjects, and visual diff artifacts |
-| [`quick-xml`](https://crates.io/crates/quick-xml) | `0.37` | `MIT` | High-performance streaming XML parser for HWPX (KS X 6101), HML (HWPML 2.91), OOXML charts, SVG, and XFDF |
+| [`quick-xml`](https://crates.io/crates/quick-xml) | `0.42` | `MIT` | High-performance streaming XML parser for HWPX (KS X 6101), HML (HWPML 2.91), OOXML charts, SVG, and XFDF |
 | [`serde`](https://crates.io/crates/serde) | `1` (`derive`) | `MIT OR Apache-2.0` | Serialization framework for Document IR, Paint IR v2, query results, MCP JSON-RPC, and WASM payloads |
 | [`serde_json`](https://crates.io/crates/serde_json) | `1` | `MIT OR Apache-2.0` | JSON serialization for CLI output, MCP stdio transport, diagnostics, RAG JSONL, and WASM API |
 | [`thiserror`](https://crates.io/crates/thiserror) | `2` | `MIT OR Apache-2.0` | Ergonomic `std::error::Error` derive macros for `Hwp2xError` |
 | [`tiny-skia`](https://crates.io/crates/tiny-skia) | `0.11` | `BSD-3-Clause` | Pure-Rust 2D anti-aliased software rasterizer powering PNG rendering (native and `wasm32` safe) |
 | [`ttf-parser`](https://crates.io/crates/ttf-parser) | `0.25` | `MIT OR Apache-2.0` | Pure-Rust TrueType/OpenType font metrics, shaping tables, and glyph outline reader |
-| [`zip`](https://crates.io/crates/zip) | `9.0.5` (`deflate`) | `MIT` | Pure-Rust ZIP archive reader/writer for HWPX, DOCX, ODT, and EPUB 3.3 containers |
+| [`zip`](https://crates.io/crates/zip) | `9` (`default-features = false`) | `MIT` | Pure-Rust ZIP archive container indexing paired with explicit `flate2` DEFLATE handling |
 
 ### Optional Rust Dependencies
 

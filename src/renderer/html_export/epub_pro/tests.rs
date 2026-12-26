@@ -53,12 +53,8 @@ fn sample_woff2_bytes() -> Vec<u8> {
 }
 
 fn read_zip_text(archive: &mut ZipArchive<Cursor<&[u8]>>, path: &str) -> String {
-    let mut f = archive
-        .by_name(path)
-        .unwrap_or_else(|e| panic!("Expected ZIP entry '{path}': {e}"));
-    let mut out = String::new();
-    f.read_to_string(&mut out).expect("valid UTF-8 ZIP entry");
-    out
+    crate::zip_util::read_zip_name_string(archive, path)
+        .unwrap_or_else(|e| panic!("Expected ZIP entry '{path}': {e}"))
 }
 
 #[test]

@@ -357,7 +357,7 @@ pub fn normalize_hwpx_xml_with_options(
         match reader.read_event_into(&mut buf) {
             Ok(Event::Decl(ref decl)) => {
                 if opts.preserve_xml_decl {
-                    let raw_decl = std::str::from_utf8(decl.as_ref()).unwrap_or("");
+                    let raw_decl: &str = decl.as_ref();
                     let version = extract_decl_attr(raw_decl, "version").unwrap_or("1.0");
                     let standalone = extract_decl_attr(raw_decl, "standalone");
                     out.push_str("<?xml version=\"");
@@ -380,9 +380,7 @@ pub fn normalize_hwpx_xml_with_options(
             }
             Ok(Event::End(ref e)) => {
                 let name = e.name();
-                let qname = std::str::from_utf8(name.as_ref()).map_err(|err| {
-                    Hwp2xError::InvalidFormat(format!("Invalid UTF-8 end tag: {err}"))
-                })?;
+                let qname = name.as_ref();
                 let Some(expected) = tag_stack.pop() else {
                     return Err(Hwp2xError::InvalidFormat(format!(
                         "XML normalization failed: unexpected closing tag '</{qname}>'"
@@ -398,16 +396,20 @@ pub fn normalize_hwpx_xml_with_options(
                 out.push('>');
             }
             Ok(Event::Text(ref e)) => {
-                let raw = std::str::from_utf8(e.as_ref()).map_err(|err| {
-                    Hwp2xError::InvalidFormat(format!("Invalid UTF-8 XML text: {err}"))
-                })?;
-                let unescaped = unescape_xml_str(raw)?;
-                escape_xml_text(&unescaped, &mut out);
+                let raw: &str = e.as_ref();
+                escape_xml_text(raw, &mut out);
+            }
+            Ok(Event::GeneralRef(ref e)) => {
+                if let Some(resolved) = crate::zip_util::resolve_xml_general_ref(e) {
+                    escape_xml_text(&resolved, &mut out);
+                } else {
+                    out.push('&');
+                    out.push_str(e.as_ref());
+                    out.push(';');
+                }
             }
             Ok(Event::CData(ref e)) => {
-                let raw = std::str::from_utf8(e.as_ref()).map_err(|err| {
-                    Hwp2xError::InvalidFormat(format!("Invalid UTF-8 XML CDATA: {err}"))
-                })?;
+                let raw: &str = e.as_ref();
                 out.push_str("<![CDATA[");
                 out.push_str(raw);
                 out.push_str("]]>");
@@ -416,26 +418,20 @@ pub fn normalize_hwpx_xml_with_options(
                 if opts.strip_comments {
                     stats.comments_stripped += 1;
                 } else {
-                    let raw = std::str::from_utf8(e.as_ref()).map_err(|err| {
-                        Hwp2xError::InvalidFormat(format!("Invalid UTF-8 XML comment: {err}"))
-                    })?;
+                    let raw: &str = e.as_ref();
                     out.push_str("<!--");
                     out.push_str(raw);
                     out.push_str("-->");
                 }
             }
             Ok(Event::PI(ref e)) => {
-                let raw = std::str::from_utf8(e.as_ref()).map_err(|err| {
-                    Hwp2xError::InvalidFormat(format!("Invalid UTF-8 XML PI: {err}"))
-                })?;
+                let raw: &str = e.as_ref();
                 out.push_str("<?");
                 out.push_str(raw);
                 out.push_str("?>");
             }
             Ok(Event::DocType(ref e)) => {
-                let raw = std::str::from_utf8(e.as_ref()).map_err(|err| {
-                    Hwp2xError::InvalidFormat(format!("Invalid UTF-8 XML DOCTYPE: {err}"))
-                })?;
+                let raw: &str = e.as_ref();
                 out.push_str("<!DOCTYPE");
                 out.push_str(raw);
                 out.push('>');
@@ -509,9 +505,7 @@ fn render_normalized_tag(
     out: &mut String,
     stats: &mut XmlNormalizationStats,
 ) -> Result<String> {
-    let qname = std::str::from_utf8(e.name().as_ref())
-        .map_err(|err| Hwp2xError::InvalidFormat(format!("Invalid UTF-8 XML tag name: {err}")))?
-        .to_string();
+    let qname = e.name().as_ref().to_string();
     stats.elements_processed += 1;
 
     let mut attrs: Vec<(String, String)> = Vec::new();
@@ -521,16 +515,8 @@ fn render_normalized_tag(
         let attr = attr_res.map_err(|err| {
             Hwp2xError::InvalidFormat(format!("Malformed XML attribute on '<{qname}>': {err}"))
         })?;
-        let key = std::str::from_utf8(attr.key.as_ref()).map_err(|err| {
-            Hwp2xError::InvalidFormat(format!(
-                "Invalid UTF-8 attribute name on '<{qname}>': {err}"
-            ))
-        })?;
-        let raw_val = std::str::from_utf8(attr.value.as_ref()).map_err(|err| {
-            Hwp2xError::InvalidFormat(format!(
-                "Invalid UTF-8 attribute value for '{key}' on '<{qname}>': {err}"
-            ))
-        })?;
+        let key = attr.key.as_ref();
+        let raw_val = attr.value.as_ref();
         let unescaped = unescape_xml_str(raw_val)?;
         if !seen_keys.insert(key.to_string()) {
             // Preserve last occurrence deterministically if duplicate attribute slipped in.
@@ -874,13 +860,10 @@ pub fn repack_hwpx_reproducible_with_options(
     let mut builder = ReproducibleZipBuilder::new(opts.clone());
 
     for i in 0..archive.len() {
-        let mut file = archive.by_index(i)?;
-        if file.is_dir() {
+        if archive.by_index_raw(i)?.is_dir() {
             continue;
         }
-        let name = file.name()?.into_owned();
-        let mut data = Vec::with_capacity(file.size() as usize);
-        file.read_to_end(&mut data)?;
+        let (name, data) = crate::zip_util::read_zip_index_bytes(&mut archive, i)?;
         builder.add_bytes(name, data)?;
     }
 

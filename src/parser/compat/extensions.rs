@@ -675,9 +675,9 @@ fn record_extension_element(
 
 fn collect_xmlns(e: &BytesStart<'_>, bindings: &mut Vec<(String, String)>) {
     for attr in e.attributes().flatten() {
-        let key = std::str::from_utf8(attr.key.as_ref()).unwrap_or("");
+        let key = attr.key.as_ref();
         if let Some(prefix) = key.strip_prefix("xmlns:")
-            && let Ok(val) = attr.unescape_value()
+            && let Ok(val) = attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
         {
             bindings.push((prefix.to_string(), val.into_owned()));
         }
@@ -686,10 +686,10 @@ fn collect_xmlns(e: &BytesStart<'_>, bindings: &mut Vec<(String, String)>) {
 
 fn extract_attr_value(e: &BytesStart<'_>, target: &str) -> Option<String> {
     for attr in e.attributes().flatten() {
-        let key = std::str::from_utf8(attr.key.as_ref()).unwrap_or("");
+        let key = attr.key.as_ref();
         let local = key.rsplit(':').next().unwrap_or(key);
         if local.eq_ignore_ascii_case(target)
-            && let Ok(val) = attr.unescape_value()
+            && let Ok(val) = attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
         {
             return Some(val.into_owned());
         }
@@ -697,10 +697,9 @@ fn extract_attr_value(e: &BytesStart<'_>, target: &str) -> Option<String> {
     None
 }
 
-fn split_qname(raw: &[u8]) -> (String, String) {
-    let s = std::str::from_utf8(raw).unwrap_or("");
-    match s.split_once(':') {
+fn split_qname(raw: &str) -> (String, String) {
+    match raw.split_once(':') {
         Some((p, l)) => (p.to_string(), l.to_string()),
-        None => (String::new(), s.to_string()),
+        None => (String::new(), raw.to_string()),
     }
 }

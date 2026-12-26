@@ -26,9 +26,8 @@ pub use rtf::{export_rtf, parse_rtf};
 use crate::error::{Hwp2xError, Result};
 use crate::model::{BinDataItem, BorderFill, CharShape, DocInfo, FontFace, ParaShape};
 use crate::units::HwpUnit;
-use std::io::{Cursor, Read};
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, DateTime, ZipArchive};
+use std::io::Cursor;
+use zip::ZipArchive;
 
 /// Maximum ZIP entries accepted when parsing DOCX / ODT interop containers.
 pub(crate) const MAX_INTEROP_ZIP_ENTRIES: usize = 10_000;
@@ -68,20 +67,15 @@ impl InteropZipBudget {
         archive: &mut ZipArchive<Cursor<&[u8]>>,
         name: &str,
     ) -> Result<Option<Vec<u8>>> {
-        let entry = match archive.by_name(name) {
-            Ok(f) => f,
-            Err(zip::result::ZipError::FileNotFound) => return Ok(None),
-            Err(e) => return Err(Hwp2xError::Zip(e)),
+        let Some(out) = crate::zip_util::read_zip_name_opt_bounded(
+            archive,
+            name,
+            MAX_INTEROP_ENTRY_BYTES,
+            crate::zip_util::DEFAULT_MAX_DECOMPRESSION_RATIO,
+        )?
+        else {
+            return Ok(None);
         };
-        let mut out = Vec::new();
-        entry
-            .take(MAX_INTEROP_ENTRY_BYTES.saturating_add(1))
-            .read_to_end(&mut out)?;
-        if out.len() as u64 > MAX_INTEROP_ENTRY_BYTES {
-            return Err(Hwp2xError::LimitExceeded(format!(
-                "Archive entry '{name}' exceeds {MAX_INTEROP_ENTRY_BYTES} byte security ceiling"
-            )));
-        }
         self.total_read = self.total_read.saturating_add(out.len() as u64);
         if self.total_read > MAX_INTEROP_TOTAL_BYTES {
             return Err(Hwp2xError::LimitExceeded(format!(
@@ -102,25 +96,6 @@ impl InteropZipBudget {
             None => Ok(None),
         }
     }
-}
-
-/// Fixed deterministic DOS epoch (`1980-01-01 00:00:00`) for reproducible ZIP packages.
-pub(crate) fn fixed_zip_time() -> DateTime {
-    DateTime::from_date_and_time(1980, 1, 1, 0, 0, 0).unwrap_or_default()
-}
-
-/// ZIP entry options for uncompressed (`Stored`) entries (e.g. ODT/EPUB `mimetype`).
-pub(crate) fn zip_stored_options() -> SimpleFileOptions {
-    SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Stored)
-        .last_modified_time(fixed_zip_time())
-}
-
-/// ZIP entry options for compressed (`Deflated`) entries with fixed deterministic epoch.
-pub(crate) fn zip_deflated_options() -> SimpleFileOptions {
-    SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Deflated)
-        .last_modified_time(fixed_zip_time())
 }
 
 /// Escape text or attribute values for XML 1.0 / XHTML.

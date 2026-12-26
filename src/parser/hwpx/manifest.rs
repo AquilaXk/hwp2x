@@ -55,6 +55,12 @@ pub fn parse_version_xml(xml: &str) -> Result<HwpxVersionInfo> {
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
+            Ok(Event::DocType(_)) => {
+                return Err(crate::error::Hwp2xError::InvalidFormat(
+                    "HWPX version.xml forbids XML DOCTYPE/DTD declarations (fail-closed XXE guard)"
+                        .to_string(),
+                ));
+            }
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
                 let name = local_name(e.name().as_ref());
                 if name.eq_ignore_ascii_case("HCFVersion") {
@@ -116,6 +122,12 @@ pub fn parse_container_xml(xml: &str) -> Result<HwpxContainerInfo> {
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
+            Ok(Event::DocType(_)) => {
+                return Err(crate::error::Hwp2xError::InvalidFormat(
+                    "HWPX container.xml forbids XML DOCTYPE/DTD declarations (fail-closed XXE guard)"
+                        .to_string(),
+                ));
+            }
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
                 let name = local_name(e.name().as_ref());
                 if name.eq_ignore_ascii_case("rootfile")
@@ -237,6 +249,12 @@ pub fn parse_content_hpf(xml: &str) -> Result<HwpxPackageInfo> {
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
+            Ok(Event::DocType(_)) => {
+                return Err(crate::error::Hwp2xError::InvalidFormat(
+                    "HWPX content.hpf forbids XML DOCTYPE/DTD declarations (fail-closed XXE guard)"
+                        .to_string(),
+                ));
+            }
             Ok(Event::Start(e)) => {
                 let name = local_name(e.name().as_ref());
                 match name.as_str() {
@@ -301,8 +319,13 @@ pub fn parse_content_hpf(xml: &str) -> Result<HwpxPackageInfo> {
                 }
             }
             Ok(Event::Text(e)) => {
+                if in_title || in_language || active_meta.is_some() {
+                    text_buf.push_str(e.as_ref());
+                }
+            }
+            Ok(Event::GeneralRef(e)) => {
                 if (in_title || in_language || active_meta.is_some())
-                    && let Ok(t) = e.unescape()
+                    && let Some(t) = crate::zip_util::resolve_xml_general_ref(&e)
                 {
                     text_buf.push_str(&t);
                 }
@@ -398,6 +421,12 @@ pub fn parse_settings_xml(xml: &str) -> Result<HwpxSettings> {
 
     loop {
         match reader.read_event_into(&mut buf) {
+            Ok(Event::DocType(_)) => {
+                return Err(crate::error::Hwp2xError::InvalidFormat(
+                    "HWPX settings.xml forbids XML DOCTYPE/DTD declarations (fail-closed XXE guard)"
+                        .to_string(),
+                ));
+            }
             Ok(Event::Start(e)) => {
                 let name = local_name(e.name().as_ref());
                 match name.as_str() {
@@ -422,8 +451,13 @@ pub fn parse_settings_xml(xml: &str) -> Result<HwpxSettings> {
                 }
             }
             Ok(Event::Text(e)) => {
+                if cur_config_name.is_some() {
+                    text_buf.push_str(e.as_ref());
+                }
+            }
+            Ok(Event::GeneralRef(e)) => {
                 if cur_config_name.is_some()
-                    && let Ok(t) = e.unescape()
+                    && let Some(t) = crate::zip_util::resolve_xml_general_ref(&e)
                 {
                     text_buf.push_str(&t);
                 }

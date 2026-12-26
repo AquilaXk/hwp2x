@@ -33,22 +33,23 @@ required-features = ["cli"]
 [features]
 default = ["cli"]
 cli = ["dep:clap"]
-wasm = ["dep:wasm-bindgen"]
+wasm = ["dep:wasm-bindgen", "getrandom/wasm_js"]
 
 [dependencies]
-aes = "0.8"
-base64 = "0.22"
-cfb = "0.11"
+aes = "0.9"
+base64 = "0.23"
+cfb = "0.16"
 clap = { version = "4", features = ["derive"], optional = true }
 flate2 = "1"
+getrandom = "0.4"
 png = "0.17"
-quick-xml = "0.37"
+quick-xml = "0.42"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 tiny-skia = "0.11"
 ttf-parser = "0.25"
-zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false }
 
 [dependencies.wasm-bindgen]
 version = "0.2"

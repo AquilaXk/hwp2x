@@ -701,16 +701,20 @@ fn parse_char_element(
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Text(e)) => {
-                if let Ok(txt) = e.unescape()
-                    && !txt.is_empty()
-                {
+                let txt: &str = e.as_ref();
+                if !txt.is_empty() {
+                    state.push_text(char_shape_id, txt);
+                }
+            }
+            Ok(Event::GeneralRef(e)) => {
+                if let Some(txt) = crate::zip_util::resolve_xml_general_ref(&e) {
                     state.push_text(char_shape_id, &txt);
                 }
             }
             Ok(Event::CData(e)) => {
-                let txt = String::from_utf8_lossy(e.as_ref());
+                let txt: &str = e.as_ref();
                 if !txt.is_empty() {
-                    state.push_text(char_shape_id, &txt);
+                    state.push_text(char_shape_id, txt);
                 }
             }
             Ok(Event::Start(e)) => {

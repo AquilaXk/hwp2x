@@ -33,8 +33,17 @@ pub fn parse_chart_model(xml: &str) -> Result<ChartModel> {
                 state.on_start(&name, &e, true);
                 state.on_end(&name);
             }
+            Ok(Event::DocType(_)) => {
+                return Err(crate::error::Hwp2xError::InvalidFormat(
+                    "Chart XML forbids XML DOCTYPE/DTD declarations (fail-closed XXE guard)"
+                        .to_string(),
+                ));
+            }
             Ok(Event::Text(e)) => {
-                if let Ok(txt) = e.unescape() {
+                state.on_text(e.as_ref());
+            }
+            Ok(Event::GeneralRef(e)) => {
+                if let Some(txt) = crate::zip_util::resolve_xml_general_ref(&e) {
                     state.on_text(&txt);
                 }
             }

@@ -205,9 +205,7 @@ pub fn canonicalize_xml_exc_c14n_with_options(xml: &str, opts: &ExcC14nOptions) 
             }
             Ok(Event::End(ref e)) => {
                 let raw_end_name = e.name();
-                let end_qname = std::str::from_utf8(raw_end_name.as_ref()).map_err(|err| {
-                    Hwp2xError::InvalidFormat(format!("Invalid UTF-8 end tag name: {err}"))
-                })?;
+                let end_qname = raw_end_name.as_ref();
                 let Some(frame) = stack.pop() else {
                     return Err(Hwp2xError::InvalidFormat(format!(
                         "Exc-C14N error: unexpected closing tag '</{end_qname}>'"
@@ -227,23 +225,21 @@ pub fn canonicalize_xml_exc_c14n_with_options(xml: &str, opts: &ExcC14nOptions) 
                 }
             }
             Ok(Event::Text(ref e)) => {
+                let raw: &str = e.as_ref();
                 if pos == DocPosition::Inside {
-                    let raw = std::str::from_utf8(e.as_ref()).map_err(|err| {
-                        Hwp2xError::InvalidFormat(format!("Invalid UTF-8 text node: {err}"))
-                    })?;
-                    let unescaped = unescape_xml_entities(raw)?;
+                    escape_c14n_text(raw, &mut out);
+                } else if !raw.chars().all(|c| matches!(c, ' ' | '\t' | '\n' | '\r')) {
+                    return Err(Hwp2xError::InvalidFormat(
+                        "Exc-C14N error: non-whitespace character data outside root element"
+                            .to_string(),
+                    ));
+                }
+            }
+            Ok(Event::GeneralRef(ref e)) => {
+                if pos == DocPosition::Inside {
+                    let entity = format!("&{};", e.as_ref());
+                    let unescaped = unescape_xml_entities(&entity)?;
                     escape_c14n_text(&unescaped, &mut out);
-                } else {
-                    // Outside root element, only whitespace is valid XML; C14N omits it.
-                    let raw = std::str::from_utf8(e.as_ref()).map_err(|err| {
-                        Hwp2xError::InvalidFormat(format!("Invalid UTF-8 text node: {err}"))
-                    })?;
-                    if !raw.chars().all(|c| matches!(c, ' ' | '\t' | '\n' | '\r')) {
-                        return Err(Hwp2xError::InvalidFormat(
-                            "Exc-C14N error: non-whitespace character data outside root element"
-                                .to_string(),
-                        ));
-                    }
                 }
             }
             Ok(Event::CData(ref e)) => {
@@ -252,17 +248,13 @@ pub fn canonicalize_xml_exc_c14n_with_options(xml: &str, opts: &ExcC14nOptions) 
                         "Exc-C14N error: CDATA section outside root element".to_string(),
                     ));
                 }
-                let raw = std::str::from_utf8(e.as_ref()).map_err(|err| {
-                    Hwp2xError::InvalidFormat(format!("Invalid UTF-8 CDATA section: {err}"))
-                })?;
+                let raw: &str = e.as_ref();
                 // C14N replaces CDATA sections with their character content using canonical escaping.
                 escape_c14n_text(raw, &mut out);
             }
             Ok(Event::Comment(ref e)) => {
                 if opts.with_comments {
-                    let body = std::str::from_utf8(e.as_ref()).map_err(|err| {
-                        Hwp2xError::InvalidFormat(format!("Invalid UTF-8 XML comment: {err}"))
-                    })?;
+                    let body: &str = e.as_ref();
                     if pos == DocPosition::After {
                         out.push('\n');
                     }
@@ -275,8 +267,7 @@ pub fn canonicalize_xml_exc_c14n_with_options(xml: &str, opts: &ExcC14nOptions) 
                 }
             }
             Ok(Event::PI(ref e)) => {
-                let raw = std::str::from_utf8(e.as_ref())
-                    .map_err(|err| Hwp2xError::InvalidFormat(format!("Invalid UTF-8 PI: {err}")))?;
+                let raw: &str = e.as_ref();
                 if pos == DocPosition::After {
                     out.push('\n');
                 }
@@ -354,9 +345,7 @@ fn render_start_tag(
     inclusive_prefixes: &BTreeSet<String>,
     out: &mut String,
 ) -> Result<ElementFrame> {
-    let qname = std::str::from_utf8(e.name().as_ref())
-        .map_err(|err| Hwp2xError::InvalidFormat(format!("Invalid UTF-8 element name: {err}")))?
-        .to_string();
+    let qname = e.name().as_ref().to_string();
 
     let mut in_scope_ns = parent_in_scope.clone();
     let mut rendered_ns = parent_rendered.clone();
@@ -367,12 +356,8 @@ fn render_start_tag(
         let attr = attr_res.map_err(|err| {
             Hwp2xError::InvalidFormat(format!("Malformed XML attribute on '<{qname}>': {err}"))
         })?;
-        let key = std::str::from_utf8(attr.key.as_ref()).map_err(|err| {
-            Hwp2xError::InvalidFormat(format!("Invalid UTF-8 attribute key: {err}"))
-        })?;
-        let raw_val = std::str::from_utf8(attr.value.as_ref()).map_err(|err| {
-            Hwp2xError::InvalidFormat(format!("Invalid UTF-8 attribute value: {err}"))
-        })?;
+        let key = attr.key.as_ref();
+        let raw_val = attr.value.as_ref();
         let norm_val = unescape_xml_attr_value(raw_val)?;
 
         if key == "xmlns" {

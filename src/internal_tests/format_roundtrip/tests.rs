@@ -34,8 +34,7 @@ use flate2::read::DeflateDecoder;
 use flate2::write::ZlibEncoder;
 use std::io::{Cursor, Read, Write};
 use std::path::PathBuf;
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipArchive, ZipWriter};
+use zip::ZipArchive;
 
 fn sample_root() -> Option<PathBuf> {
     std::env::var_os("HWP2X_SAMPLES_DIR")
@@ -77,12 +76,8 @@ fn read_cfb_stream_inflated(cfb_bytes: &[u8], stream_path: &str, compressed: boo
 
 fn read_zip_entry_string(zip_bytes: &[u8], path: &str) -> String {
     let mut archive = ZipArchive::new(Cursor::new(zip_bytes)).expect("open ZIP");
-    let mut entry = archive
-        .by_name(path)
-        .unwrap_or_else(|e| panic!("missing ZIP entry {path}: {e}"));
-    let mut s = String::new();
-    entry.read_to_string(&mut s).expect("read ZIP utf-8");
-    s
+    crate::zip_util::read_zip_name_string(&mut archive, path)
+        .unwrap_or_else(|e| panic!("missing ZIP entry {path}: {e}"))
 }
 
 fn zlib_compress(raw: &[u8]) -> Vec<u8> {
@@ -1159,39 +1154,31 @@ fn hwpx_lossless_string_bin_id_ref_masterpage_chart_and_unknown_preservation() {
 
     // Rewrite ZIP to test arbitrary string binaryItemIDRef="heroImg" in OPF + section0.xml!
     let mut src_zip = ZipArchive::new(Cursor::new(&wire1)).unwrap();
-    let mut patched_buf = Cursor::new(Vec::new());
-    {
-        let mut zw = ZipWriter::new(&mut patched_buf);
-        let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
-        let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-        for i in 0..src_zip.len() {
-            let mut f = src_zip.by_index(i).unwrap();
-            let name = f.name().unwrap().into_owned();
-            let mut data = Vec::new();
-            f.read_to_end(&mut data).unwrap();
-            let opts = if name == "mimetype" { stored } else { deflated };
-            if name == "Contents/content.hpf" {
-                let s = String::from_utf8(data)
-                    .unwrap()
-                    .replace("id=\"BIN0001\"", "id=\"heroImg\"")
-                    .replace("id=\"hero\"", "id=\"heroImg\"");
-                zw.start_file(&name, opts).unwrap();
-                zw.write_all(s.as_bytes()).unwrap();
-            } else if name == "Contents/section0.xml" {
-                let s = String::from_utf8(data)
-                    .unwrap()
-                    .replace("binaryItemIDRef=\"BIN0001\"", "binaryItemIDRef=\"heroImg\"")
-                    .replace("binaryItemIDRef=\"hero\"", "binaryItemIDRef=\"heroImg\"");
-                zw.start_file(&name, opts).unwrap();
-                zw.write_all(s.as_bytes()).unwrap();
-            } else {
-                zw.start_file(&name, opts).unwrap();
-                zw.write_all(&data).unwrap();
-            }
+    let mut zw = crate::zip_util::DeterministicZipWriter::new();
+    for i in 0..src_zip.len() {
+        let (name, data) = crate::zip_util::read_zip_index_bytes(&mut src_zip, i).unwrap();
+        let method = if name == "mimetype" {
+            crate::zip_util::ZipWriteMethod::Stored
+        } else {
+            crate::zip_util::ZipWriteMethod::Deflated
+        };
+        if name == "Contents/content.hpf" {
+            let s = String::from_utf8(data)
+                .unwrap()
+                .replace("id=\"BIN0001\"", "id=\"heroImg\"")
+                .replace("id=\"hero\"", "id=\"heroImg\"");
+            zw.write_entry(&name, s.as_bytes(), method).unwrap();
+        } else if name == "Contents/section0.xml" {
+            let s = String::from_utf8(data)
+                .unwrap()
+                .replace("binaryItemIDRef=\"BIN0001\"", "binaryItemIDRef=\"heroImg\"")
+                .replace("binaryItemIDRef=\"hero\"", "binaryItemIDRef=\"heroImg\"");
+            zw.write_entry(&name, s.as_bytes(), method).unwrap();
+        } else {
+            zw.write_entry(&name, &data, method).unwrap();
         }
-        zw.finish().unwrap();
     }
-    let patched_hwpx = patched_buf.into_inner();
+    let patched_hwpx = zw.finish().unwrap();
 
     // Parse patched HWPX and assert string binaryItemIDRef, masterpage0, Chart/*.xml, and UnknownPreservation
     let parsed = parse_hwpx_lossless(&patched_hwpx, None).expect("parse patched hwpx");

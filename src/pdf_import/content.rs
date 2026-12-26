@@ -808,7 +808,7 @@ impl<'a> StreamInterpreter<'a> {
                         let dx = (-adj / 1000.0)
                             * self.state.font_size
                             * (self.state.horiz_scale / 100.0);
-                        if adj < -1100.0 || adj > 800.0 {
+                        if !(-1100.0..=800.0).contains(&adj) {
                             flush(self, &mut buf, run_start_tm, run_advance_text);
                             self.tm = mat_mul([1.0, 0.0, 0.0, 1.0, dx, 0.0], self.tm);
                             run_start_tm = self.tm;

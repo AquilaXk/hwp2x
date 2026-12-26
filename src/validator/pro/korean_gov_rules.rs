@@ -274,7 +274,7 @@ fn check_paper_and_margins(
         let is_a4_landscape = (w_mm - A4_HEIGHT_MM).abs() <= config.paper_tolerance_mm
             && (h_mm - A4_WIDTH_MM).abs() <= config.paper_tolerance_mm;
 
-        if !is_a4_portrait && !(config.allow_landscape && is_a4_landscape) {
+        if !(is_a4_portrait || config.allow_landscape && is_a4_landscape) {
             findings.push(ValidationFinding::new(
                 "KGOV-001",
                 Severity::Error,

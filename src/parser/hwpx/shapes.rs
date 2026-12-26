@@ -1430,7 +1430,7 @@ impl FormBuilder {
         // Preserve any extra form attributes
         for attr in e.attributes().flatten() {
             let k = crate::parser::hwpx::header::local_name(attr.key.as_ref());
-            if let Ok(v) = attr.unescape_value() {
+            if let Ok(v) = attr.normalized_value(quick_xml::XmlVersion::Implicit1_0) {
                 form.properties.insert(k, v.into_owned());
             }
         }

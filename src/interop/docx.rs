@@ -11,7 +11,7 @@ use crate::error::{Hwp2xError, Result};
 use crate::interop::{
     InteropZipBudget, detect_image_dimensions_px, detect_image_ext, ensure_border_fill,
     ensure_char_shape, ensure_font, ensure_para_shape, mime_from_ext, normalized_bin_ext,
-    push_bin_data, xml_escape, zip_deflated_options,
+    push_bin_data, xml_escape,
 };
 use crate::model::{
     Alignment, ApplyPageTarget, BorderEdge, BorderFill, BorderLineKind, CharShape, ColumnDef,
@@ -24,8 +24,8 @@ use crate::units::{ColorRef, HwpUnit, Margins};
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{Cursor, Write};
-use zip::{ZipArchive, ZipWriter};
+use std::io::Cursor;
+use zip::ZipArchive;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Unit Conversions (ECMA-376 <-> HwpUnit)
@@ -453,8 +453,11 @@ fn read_zip_text(
 
 fn attr_val(e: &BytesStart<'_>, local: &[u8]) -> Option<String> {
     for a in e.attributes().flatten() {
-        if a.key.local_name().as_ref() == local {
-            return a.unescape_value().ok().map(|v| v.into_owned());
+        if a.key.local_name().as_ref().as_bytes() == local {
+            return a
+                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                .ok()
+                .map(|v| v.into_owned());
         }
     }
     None
@@ -553,7 +556,7 @@ fn parse_rels_xml(xml: &str) -> BTreeMap<String, RelEntry> {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) | Ok(Event::Empty(e))
-                if e.local_name().as_ref() == b"Relationship" =>
+                if e.local_name().as_ref().as_bytes() == b"Relationship" =>
             {
                 if let (Some(id), Some(target)) = (attr_val(&e, b"Id"), attr_val(&e, b"Target")) {
                     map.insert(id, RelEntry { target });
@@ -575,12 +578,29 @@ fn parse_core_props(xml: &str) -> DocumentSummary {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
-                let name = String::from_utf8_lossy(e.local_name().as_ref()).into_owned();
+                let name = String::from_utf8_lossy(e.local_name().as_ref().as_bytes()).into_owned();
                 current = Some(name);
             }
             Ok(Event::End(_)) => current = None,
             Ok(Event::Text(t)) => {
-                if let (Some(tag), Ok(val)) = (current.as_deref(), t.unescape()) {
+                if let Some(tag) = current.as_deref() {
+                    let val: &str = t.as_ref();
+                    match tag {
+                        "title" => summary.title.push_str(val),
+                        "creator" => summary.author.push_str(val),
+                        "subject" => summary.subject.push_str(val),
+                        "keywords" => summary.keywords.push_str(val),
+                        "created" => summary.created.push_str(val),
+                        "modified" => summary.modified.push_str(val),
+                        _ => {}
+                    }
+                }
+            }
+            Ok(Event::GeneralRef(r)) => {
+                if let (Some(tag), Some(val)) = (
+                    current.as_deref(),
+                    crate::zip_util::resolve_xml_general_ref(&r),
+                ) {
                     match tag {
                         "title" => summary.title.push_str(&val),
                         "creator" => summary.author.push_str(&val),
@@ -610,7 +630,7 @@ fn parse_numbering_xml(xml: &str) -> NumberingMap {
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"abstractNum" => {
                     cur_abs = attr_val(&e, b"abstractNumId").and_then(|v| v.parse().ok());
                 }
@@ -622,7 +642,7 @@ fn parse_numbering_xml(xml: &str) -> NumberingMap {
                 }
                 _ => {}
             },
-            Ok(Event::Empty(e)) => match e.local_name().as_ref() {
+            Ok(Event::Empty(e)) => match e.local_name().as_ref().as_bytes() {
                 b"numFmt" => {
                     if let (Some(abs_id), Some(ilvl)) = (cur_abs, cur_ilvl) {
                         let fmt = attr_val(&e, b"val")
@@ -649,7 +669,7 @@ fn parse_numbering_xml(xml: &str) -> NumberingMap {
                 }
                 _ => {}
             },
-            Ok(Event::End(e)) => match e.local_name().as_ref() {
+            Ok(Event::End(e)) => match e.local_name().as_ref().as_bytes() {
                 b"abstractNum" => cur_abs = None,
                 b"lvl" => cur_ilvl = None,
                 b"num" => cur_num = None,
@@ -673,7 +693,7 @@ fn parse_ppr_element(
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"numPr" => in_num_pr = true,
                 b"sectPr" => {
                     sect_pr = Some(parse_sect_pr(reader));
@@ -683,7 +703,7 @@ fn parse_ppr_element(
             Ok(Event::Empty(e)) => {
                 apply_ppr_tag(&e, patch, in_num_pr);
             }
-            Ok(Event::End(e)) => match e.local_name().as_ref() {
+            Ok(Event::End(e)) => match e.local_name().as_ref().as_bytes() {
                 b"numPr" => in_num_pr = false,
                 b"pPr" => break,
                 _ => {}
@@ -697,7 +717,7 @@ fn parse_ppr_element(
 }
 
 fn apply_ppr_tag(e: &BytesStart<'_>, patch: &mut ParaPropsPatch, in_num_pr: bool) {
-    match e.local_name().as_ref() {
+    match e.local_name().as_ref().as_bytes() {
         b"pStyle" => {
             patch.style_id = attr_val(e, b"val");
         }
@@ -790,7 +810,7 @@ fn parse_rpr_element(reader: &mut Reader<&[u8]>, patch: &mut RunPropsPatch) {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => apply_rpr_tag(&e, patch),
-            Ok(Event::End(e)) if e.local_name().as_ref() == b"rPr" => break,
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"rPr" => break,
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
@@ -799,7 +819,7 @@ fn parse_rpr_element(reader: &mut Reader<&[u8]>, patch: &mut RunPropsPatch) {
 }
 
 fn apply_rpr_tag(e: &BytesStart<'_>, patch: &mut RunPropsPatch) {
-    match e.local_name().as_ref() {
+    match e.local_name().as_ref().as_bytes() {
         b"rStyle" => {
             patch.style_id = attr_val(e, b"val");
         }
@@ -885,7 +905,7 @@ fn parse_styles_xml(xml: &str, ctx: &mut DocxParseContext) {
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"style" => {
                     let st_type = attr_val(&e, b"type").unwrap_or_default();
                     let id = attr_val(&e, b"styleId").unwrap_or_default();
@@ -912,7 +932,7 @@ fn parse_styles_xml(xml: &str, ctx: &mut DocxParseContext) {
             },
             Ok(Event::Empty(e)) => {
                 if let Some(st) = cur.as_mut() {
-                    match e.local_name().as_ref() {
+                    match e.local_name().as_ref().as_bytes() {
                         b"name" => {
                             if let Some(v) = attr_val(&e, b"val") {
                                 st.name = v;
@@ -925,7 +945,7 @@ fn parse_styles_xml(xml: &str, ctx: &mut DocxParseContext) {
                     }
                 }
             }
-            Ok(Event::End(e)) if e.local_name().as_ref() == b"style" => {
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"style" => {
                 if let Some(st) = cur.take()
                     && !st.id.is_empty()
                 {
@@ -1000,7 +1020,7 @@ fn parse_sect_pr(reader: &mut Reader<&[u8]>) -> SectPrParsed {
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => match e.local_name().as_ref().as_bytes() {
                 b"pgSz" => {
                     let w = attr_val(&e, b"w").and_then(|s| s.parse::<i32>().ok());
                     let h = attr_val(&e, b"h").and_then(|s| s.parse::<i32>().ok());
@@ -1082,7 +1102,7 @@ fn parse_sect_pr(reader: &mut Reader<&[u8]>) -> SectPrParsed {
                 }
                 _ => {}
             },
-            Ok(Event::End(e)) if e.local_name().as_ref() == b"sectPr" => break,
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"sectPr" => break,
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
@@ -1113,7 +1133,7 @@ fn parse_drawing_element(
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => match e.local_name().as_ref().as_bytes() {
                 b"anchor" => treat_as_char = false,
                 b"inline" => treat_as_char = true,
                 b"extent" => {
@@ -1135,7 +1155,7 @@ fn parse_drawing_element(
                 }
                 _ => {}
             },
-            Ok(Event::End(e)) if e.local_name().as_ref() == b"drawing" => break,
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"drawing" => break,
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
@@ -1188,7 +1208,7 @@ fn parse_run_element(
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"rPr" => parse_rpr_element(reader, &mut run_patch),
                 b"t" | b"delText" => in_text = true,
                 b"drawing" => {
@@ -1202,7 +1222,7 @@ fn parse_run_element(
                 }
                 _ => {}
             },
-            Ok(Event::Empty(e)) => match e.local_name().as_ref() {
+            Ok(Event::Empty(e)) => match e.local_name().as_ref().as_bytes() {
                 b"tab" => {
                     let cs_id = ctx.materialize_char_shape(style_run_base, &run_patch);
                     if !text_acc.is_empty() {
@@ -1271,11 +1291,14 @@ fn parse_run_element(
                 _ => {}
             },
             Ok(Event::Text(t)) if in_text => {
-                if let Ok(decoded) = t.unescape() {
+                text_acc.push_str(t.as_ref());
+            }
+            Ok(Event::GeneralRef(r)) if in_text => {
+                if let Some(decoded) = crate::zip_util::resolve_xml_general_ref(&r) {
                     text_acc.push_str(&decoded);
                 }
             }
-            Ok(Event::End(e)) => match e.local_name().as_ref() {
+            Ok(Event::End(e)) => match e.local_name().as_ref().as_bytes() {
                 b"t" | b"delText" => in_text = false,
                 b"r" => break,
                 _ => {}
@@ -1312,7 +1335,7 @@ fn parse_hyperlink_element(
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) if e.local_name().as_ref() == b"r" => {
+            Ok(Event::Start(e)) if e.local_name().as_ref().as_bytes() == b"r" => {
                 let child_runs = parse_run_element(reader, ctx, rels, style_run_base);
                 for r in child_runs {
                     if !got_cs {
@@ -1322,7 +1345,7 @@ fn parse_hyperlink_element(
                     display.push_str(&r.text);
                 }
             }
-            Ok(Event::End(e)) if e.local_name().as_ref() == b"hyperlink" => break,
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"hyperlink" => break,
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
@@ -1357,21 +1380,24 @@ fn parse_omath_element(reader: &mut Reader<&[u8]>) -> String {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
-                if e.local_name().as_ref() == b"oMath" {
+                if e.local_name().as_ref().as_bytes() == b"oMath" {
                     depth += 1;
-                } else if e.local_name().as_ref() == b"t" {
+                } else if e.local_name().as_ref().as_bytes() == b"t" {
                     in_t = true;
                 }
             }
             Ok(Event::Text(t)) if in_t => {
-                if let Ok(decoded) = t.unescape() {
+                script.push_str(t.as_ref());
+            }
+            Ok(Event::GeneralRef(r)) if in_t => {
+                if let Some(decoded) = crate::zip_util::resolve_xml_general_ref(&r) {
                     script.push_str(&decoded);
                 }
             }
             Ok(Event::End(e)) => {
-                if e.local_name().as_ref() == b"t" {
+                if e.local_name().as_ref().as_bytes() == b"t" {
                     in_t = false;
-                } else if e.local_name().as_ref() == b"oMath" {
+                } else if e.local_name().as_ref().as_bytes() == b"oMath" {
                     depth -= 1;
                     if depth == 0 {
                         break;
@@ -1402,7 +1428,7 @@ fn parse_paragraph_element(
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"pPr" => {
                     if let Some(sp) = parse_ppr_element(reader, &mut ppr) {
                         sect_pr = Some(sp);
@@ -1449,7 +1475,7 @@ fn parse_paragraph_element(
                 }
                 _ => {}
             },
-            Ok(Event::End(e)) if e.local_name().as_ref() == b"p" => break,
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"p" => break,
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
@@ -1509,7 +1535,7 @@ fn parse_tc_borders(reader: &mut Reader<&[u8]>, bf: &mut BorderFill) {
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => match e.local_name().as_ref().as_bytes() {
                 b"top" => bf.top = parse_docx_border_edge(&e),
                 b"bottom" => bf.bottom = parse_docx_border_edge(&e),
                 b"left" | b"start" => bf.left = parse_docx_border_edge(&e),
@@ -1517,7 +1543,10 @@ fn parse_tc_borders(reader: &mut Reader<&[u8]>, bf: &mut BorderFill) {
                 _ => {}
             },
             Ok(Event::End(e))
-                if matches!(e.local_name().as_ref(), b"tcBorders" | b"tblBorders") =>
+                if matches!(
+                    e.local_name().as_ref().as_bytes(),
+                    b"tcBorders" | b"tblBorders"
+                ) =>
             {
                 break;
             }
@@ -1535,7 +1564,7 @@ fn parse_tc_mar(reader: &mut Reader<&[u8]>, margin: &mut Margins) {
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
                 if let Some(w) = attr_val(&e, b"w").and_then(|s| s.parse::<i32>().ok()) {
                     let u = twips_to_hwp(w);
-                    match e.local_name().as_ref() {
+                    match e.local_name().as_ref().as_bytes() {
                         b"top" => margin.top = u,
                         b"bottom" => margin.bottom = u,
                         b"left" | b"start" => margin.left = u,
@@ -1544,7 +1573,7 @@ fn parse_tc_mar(reader: &mut Reader<&[u8]>, margin: &mut Margins) {
                     }
                 }
             }
-            Ok(Event::End(e)) if e.local_name().as_ref() == b"tcMar" => break,
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"tcMar" => break,
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
@@ -1576,12 +1605,12 @@ fn parse_table_cell_element(
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"tcPr" => {
                     let mut tc_buf = Vec::new();
                     loop {
                         match reader.read_event_into(&mut tc_buf) {
-                            Ok(Event::Start(ce)) => match ce.local_name().as_ref() {
+                            Ok(Event::Start(ce)) => match ce.local_name().as_ref().as_bytes() {
                                 b"tcBorders" => parse_tc_borders(reader, &mut bf),
                                 b"tcMar" => parse_tc_mar(reader, &mut margin),
                                 _ => apply_tcpr_empty(
@@ -1603,7 +1632,11 @@ fn parse_table_cell_element(
                                     &mut vertical_align,
                                 );
                             }
-                            Ok(Event::End(ce)) if ce.local_name().as_ref() == b"tcPr" => break,
+                            Ok(Event::End(ce))
+                                if ce.local_name().as_ref().as_bytes() == b"tcPr" =>
+                            {
+                                break;
+                            }
                             Ok(Event::Eof) | Err(_) => break,
                             _ => {}
                         }
@@ -1620,7 +1653,7 @@ fn parse_table_cell_element(
                 }
                 _ => {}
             },
-            Ok(Event::End(e)) if e.local_name().as_ref() == b"tc" => break,
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"tc" => break,
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
@@ -1665,7 +1698,7 @@ fn apply_tcpr_empty(
     bf: &mut BorderFill,
     vertical_align: &mut VerticalAlign,
 ) {
-    match ce.local_name().as_ref() {
+    match ce.local_name().as_ref().as_bytes() {
         b"gridSpan" => {
             if let Some(v) = attr_val(ce, b"val").and_then(|s| s.parse::<u16>().ok()) {
                 *col_span = v.max(1);
@@ -1725,12 +1758,12 @@ fn parse_table_element(
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"tblPr" => {
                     let mut pbuf = Vec::new();
                     loop {
                         match reader.read_event_into(&mut pbuf) {
-                            Ok(Event::Start(pe)) => match pe.local_name().as_ref() {
+                            Ok(Event::Start(pe)) => match pe.local_name().as_ref().as_bytes() {
                                 b"tblBorders" => parse_tc_borders(reader, &mut default_borders),
                                 b"tblW" => {
                                     if attr_val(&pe, b"type")
@@ -1746,7 +1779,7 @@ fn parse_table_element(
                                 _ => {}
                             },
                             Ok(Event::Empty(pe)) => {
-                                if pe.local_name().as_ref() == b"tblW"
+                                if pe.local_name().as_ref().as_bytes() == b"tblW"
                                     && attr_val(&pe, b"type")
                                         .unwrap_or_else(|| "dxa".to_string())
                                         .eq_ignore_ascii_case("dxa")
@@ -1757,7 +1790,11 @@ fn parse_table_element(
                                     table_width_opt = Some(twips_to_hwp(w));
                                 }
                             }
-                            Ok(Event::End(pe)) if pe.local_name().as_ref() == b"tblPr" => break,
+                            Ok(Event::End(pe))
+                                if pe.local_name().as_ref().as_bytes() == b"tblPr" =>
+                            {
+                                break;
+                            }
                             Ok(Event::Eof) | Err(_) => break,
                             _ => {}
                         }
@@ -1769,7 +1806,7 @@ fn parse_table_element(
                     loop {
                         match reader.read_event_into(&mut gbuf) {
                             Ok(Event::Start(ge)) | Ok(Event::Empty(ge))
-                                if ge.local_name().as_ref() == b"gridCol" =>
+                                if ge.local_name().as_ref().as_bytes() == b"gridCol" =>
                             {
                                 if let Some(w) =
                                     attr_val(&ge, b"w").and_then(|s| s.parse::<i32>().ok())
@@ -1777,7 +1814,11 @@ fn parse_table_element(
                                     grid_widths.push(twips_to_hwp(w));
                                 }
                             }
-                            Ok(Event::End(ge)) if ge.local_name().as_ref() == b"tblGrid" => break,
+                            Ok(Event::End(ge))
+                                if ge.local_name().as_ref().as_bytes() == b"tblGrid" =>
+                            {
+                                break;
+                            }
                             Ok(Event::Eof) | Err(_) => break,
                             _ => {}
                         }
@@ -1792,13 +1833,13 @@ fn parse_table_element(
                     let mut col_cursor = 0u16;
                     loop {
                         match reader.read_event_into(&mut tr_buf) {
-                            Ok(Event::Start(te)) => match te.local_name().as_ref() {
+                            Ok(Event::Start(te)) => match te.local_name().as_ref().as_bytes() {
                                 b"trPr" => {
                                     let mut tp_buf = Vec::new();
                                     loop {
                                         match reader.read_event_into(&mut tp_buf) {
                                             Ok(Event::Start(tpe)) | Ok(Event::Empty(tpe)) => {
-                                                match tpe.local_name().as_ref() {
+                                                match tpe.local_name().as_ref().as_bytes() {
                                                     b"tblHeader" => is_header = true,
                                                     b"trHeight" => {
                                                         if let Some(v) = attr_val(&tpe, b"val")
@@ -1812,7 +1853,8 @@ fn parse_table_element(
                                                 }
                                             }
                                             Ok(Event::End(tpe))
-                                                if tpe.local_name().as_ref() == b"trPr" =>
+                                                if tpe.local_name().as_ref().as_bytes()
+                                                    == b"trPr" =>
                                             {
                                                 break;
                                             }
@@ -1836,7 +1878,9 @@ fn parse_table_element(
                                 }
                                 _ => {}
                             },
-                            Ok(Event::End(te)) if te.local_name().as_ref() == b"tr" => break,
+                            Ok(Event::End(te)) if te.local_name().as_ref().as_bytes() == b"tr" => {
+                                break;
+                            }
                             Ok(Event::Eof) | Err(_) => break,
                             _ => {}
                         }
@@ -1846,7 +1890,7 @@ fn parse_table_element(
                 }
                 _ => {}
             },
-            Ok(Event::End(e)) if e.local_name().as_ref() == b"tbl" => break,
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"tbl" => break,
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
@@ -1970,7 +2014,7 @@ fn parse_notes_xml(
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
-                if e.local_name().as_ref() == tag_name {
+                if e.local_name().as_ref().as_bytes() == tag_name {
                     let ty = attr_val(&e, b"type").unwrap_or_default();
                     let id = attr_val(&e, b"id").and_then(|s| s.parse::<i32>().ok());
                     if matches!(ty.as_str(), "separator" | "continuationSeparator") {
@@ -1979,12 +2023,12 @@ fn parse_notes_xml(
                         cur_id = id.filter(|&v| v > 0);
                         cur_paras.clear();
                     }
-                } else if cur_id.is_some() && e.local_name().as_ref() == b"p" {
+                } else if cur_id.is_some() && e.local_name().as_ref().as_bytes() == b"p" {
                     let (p, _) = parse_paragraph_element(&mut reader, ctx, rels);
                     cur_paras.push(p);
                 }
             }
-            Ok(Event::End(e)) if e.local_name().as_ref() == tag_name => {
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == tag_name => {
                 if let Some(id) = cur_id.take() {
                     notes.insert(id, std::mem::take(&mut cur_paras));
                 }
@@ -2007,7 +2051,7 @@ fn parse_header_footer_xml(
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"p" => {
                     let (p, _) = parse_paragraph_element(&mut reader, ctx, rels);
                     paras.push(p);
@@ -2053,7 +2097,7 @@ pub fn parse_docx(bytes: &[u8]) -> Result<Document> {
     let mut media_names: Vec<String> = (0..archive.len())
         .filter_map(|i| {
             archive
-                .by_index(i)
+                .by_index_raw(i)
                 .ok()
                 .and_then(|f| f.name().ok().map(|n| n.into_owned()))
         })
@@ -2108,11 +2152,11 @@ pub fn parse_docx(bytes: &[u8]) -> Result<Document> {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
                 if !in_body {
-                    if e.local_name().as_ref() == b"body" {
+                    if e.local_name().as_ref().as_bytes() == b"body" {
                         in_body = true;
                     }
                 } else {
-                    match e.local_name().as_ref() {
+                    match e.local_name().as_ref().as_bytes() {
                         b"p" => {
                             let (p, sp_opt) =
                                 parse_paragraph_element(&mut reader, &mut ctx, &doc_rels);
@@ -2141,7 +2185,7 @@ pub fn parse_docx(bytes: &[u8]) -> Result<Document> {
                     }
                 }
             }
-            Ok(Event::End(e)) if e.local_name().as_ref() == b"body" => {
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"body" => {
                 in_body = false;
             }
             Ok(Event::Eof) => break,
@@ -3230,53 +3274,38 @@ pub fn export_docx(doc: &Document) -> Result<Vec<u8>> {
     let styles_xml = build_styles_xml(doc);
     let numbering_xml = build_numbering_xml();
 
-    let cursor = Cursor::new(Vec::new());
-    let mut zip = ZipWriter::new(cursor);
-    let deflated = zip_deflated_options();
+    let mut zip = crate::zip_util::DeterministicZipWriter::new();
 
-    zip.start_file("[Content_Types].xml", deflated)?;
-    zip.write_all(ct.as_bytes())?;
+    zip.write_deflated("[Content_Types].xml", ct.as_bytes())?;
 
-    zip.start_file("_rels/.rels", deflated)?;
-    zip.write_all(root_rels.as_bytes())?;
+    zip.write_deflated("_rels/.rels", root_rels.as_bytes())?;
 
-    zip.start_file("docProps/core.xml", deflated)?;
-    zip.write_all(core_xml.as_bytes())?;
+    zip.write_deflated("docProps/core.xml", core_xml.as_bytes())?;
 
-    zip.start_file("docProps/app.xml", deflated)?;
-    zip.write_all(app_xml.as_bytes())?;
+    zip.write_deflated("docProps/app.xml", app_xml.as_bytes())?;
 
-    zip.start_file("word/_rels/document.xml.rels", deflated)?;
-    zip.write_all(doc_rels_xml.as_bytes())?;
+    zip.write_deflated("word/_rels/document.xml.rels", doc_rels_xml.as_bytes())?;
 
-    zip.start_file("word/styles.xml", deflated)?;
-    zip.write_all(styles_xml.as_bytes())?;
+    zip.write_deflated("word/styles.xml", styles_xml.as_bytes())?;
 
-    zip.start_file("word/numbering.xml", deflated)?;
-    zip.write_all(numbering_xml.as_bytes())?;
+    zip.write_deflated("word/numbering.xml", numbering_xml.as_bytes())?;
 
-    zip.start_file("word/document.xml", deflated)?;
-    zip.write_all(document_xml.as_bytes())?;
+    zip.write_deflated("word/document.xml", document_xml.as_bytes())?;
 
     if let Some(fxml) = footnotes_xml {
-        zip.start_file("word/footnotes.xml", deflated)?;
-        zip.write_all(fxml.as_bytes())?;
+        zip.write_deflated("word/footnotes.xml", fxml.as_bytes())?;
     }
 
     for (zip_path, _, _, xml) in &state.headers {
-        zip.start_file(zip_path, deflated)?;
-        zip.write_all(xml.as_bytes())?;
+        zip.write_deflated(zip_path, xml.as_bytes())?;
     }
     for (zip_path, _, _, xml) in &state.footers {
-        zip.start_file(zip_path, deflated)?;
-        zip.write_all(xml.as_bytes())?;
+        zip.write_deflated(zip_path, xml.as_bytes())?;
     }
 
     for (zip_path, _, data) in state.media_files.values() {
-        zip.start_file(zip_path, deflated)?;
-        zip.write_all(data)?;
+        zip.write_deflated(zip_path, data)?;
     }
 
-    let finished = zip.finish()?;
-    Ok(finished.into_inner())
+    zip.finish()
 }

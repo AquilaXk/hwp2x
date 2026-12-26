@@ -26,30 +26,27 @@ pub const DEFAULT_MAX_XML_DEPTH: usize = 256;
 pub const DEFAULT_MAX_BINDATA_BYTES: usize = 64 * 1024 * 1024;
 
 /// Extract local name (without any namespace prefix) as an uppercase `String`.
-pub fn tag_upper(raw: &[u8]) -> String {
-    let s = std::str::from_utf8(raw).unwrap_or("");
-    let local = s.rsplit(':').next().unwrap_or(s);
+pub fn tag_upper(raw: &str) -> String {
+    let local = raw.rsplit(':').next().unwrap_or(raw);
     local.to_ascii_uppercase()
 }
 
 /// Extract local name preserving original casing.
-pub fn tag_local(raw: &[u8]) -> String {
-    let s = std::str::from_utf8(raw).unwrap_or("");
-    s.rsplit(':').next().unwrap_or(s).to_string()
+pub fn tag_local(raw: &str) -> String {
+    raw.rsplit(':').next().unwrap_or(raw).to_string()
 }
 
 /// Case-insensitive attribute lookup on a `quick_xml` start/empty tag.
 pub fn attr_str(e: &BytesStart<'_>, target: &str) -> Option<String> {
     for attr in e.attributes().flatten() {
-        let key_bytes = attr.key.as_ref();
-        let key_str = std::str::from_utf8(key_bytes).unwrap_or("");
+        let key_str = attr.key.as_ref();
         let local = key_str.rsplit(':').next().unwrap_or(key_str);
         if local.eq_ignore_ascii_case(target) {
             return attr
-                .unescape_value()
+                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
                 .ok()
                 .map(|c| c.into_owned())
-                .or_else(|| String::from_utf8(attr.value.into_owned()).ok());
+                .or_else(|| Some(attr.value.into_owned()));
         }
     }
     None
@@ -1235,12 +1232,12 @@ pub fn collect_attrs(e: &BytesStart<'_>) -> Vec<(String, String)> {
     e.attributes()
         .flatten()
         .map(|attr| {
-            let k = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
+            let k = attr.key.as_ref().to_string();
             let v = attr
-                .unescape_value()
+                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
                 .ok()
                 .map(|c| c.into_owned())
-                .unwrap_or_else(|| String::from_utf8_lossy(attr.value.as_ref()).into_owned());
+                .unwrap_or_else(|| attr.value.into_owned());
             (k, v)
         })
         .collect()
@@ -1256,7 +1253,7 @@ pub fn capture_unknown_element(
 ) -> Result<UnknownXmlElement> {
     let tag_name = tag_local(start_e.name().as_ref());
     let attributes = collect_attrs(start_e);
-    let inner = String::from_utf8_lossy(start_e.as_ref());
+    let inner: &str = start_e.as_ref();
     if is_empty {
         return Ok(UnknownXmlElement {
             tag_name,
@@ -1283,36 +1280,41 @@ pub fn capture_unknown_element(
                     )));
                 }
                 raw_xml.push('<');
-                raw_xml.push_str(&String::from_utf8_lossy(e.as_ref()));
+                raw_xml.push_str(e.as_ref());
                 raw_xml.push('>');
             }
             Ok(Event::Empty(e)) => {
                 raw_xml.push('<');
-                raw_xml.push_str(&String::from_utf8_lossy(e.as_ref()));
+                raw_xml.push_str(e.as_ref());
                 raw_xml.push_str("/>");
             }
             Ok(Event::End(e)) => {
                 raw_xml.push_str("</");
-                raw_xml.push_str(&String::from_utf8_lossy(e.as_ref()));
+                raw_xml.push_str(e.as_ref());
                 raw_xml.push('>');
                 nested = nested.saturating_sub(1);
             }
             Ok(Event::Text(e)) => {
-                raw_xml.push_str(&String::from_utf8_lossy(e.as_ref()));
+                raw_xml.push_str(e.as_ref());
+            }
+            Ok(Event::GeneralRef(e)) => {
+                raw_xml.push('&');
+                raw_xml.push_str(e.as_ref());
+                raw_xml.push(';');
             }
             Ok(Event::CData(e)) => {
                 raw_xml.push_str("<![CDATA[");
-                raw_xml.push_str(&String::from_utf8_lossy(e.as_ref()));
+                raw_xml.push_str(e.as_ref());
                 raw_xml.push_str("]]>");
             }
             Ok(Event::Comment(e)) => {
                 raw_xml.push_str("<!--");
-                raw_xml.push_str(&String::from_utf8_lossy(e.as_ref()));
+                raw_xml.push_str(e.as_ref());
                 raw_xml.push_str("-->");
             }
             Ok(Event::PI(e)) => {
                 raw_xml.push_str("<?");
-                raw_xml.push_str(&String::from_utf8_lossy(e.as_ref()));
+                raw_xml.push_str(e.as_ref());
                 raw_xml.push_str("?>");
             }
             Ok(Event::Eof) => break,
@@ -1355,12 +1357,15 @@ pub fn read_element_text(
                 }
             }
             Ok(Event::Text(e)) => {
-                if let Ok(t) = e.unescape() {
-                    out.push_str(&t);
+                out.push_str(e.as_ref());
+            }
+            Ok(Event::GeneralRef(e)) => {
+                if let Some(resolved) = crate::zip_util::resolve_xml_general_ref(&e) {
+                    out.push_str(&resolved);
                 }
             }
             Ok(Event::CData(e)) => {
-                out.push_str(&String::from_utf8_lossy(e.as_ref()));
+                out.push_str(e.as_ref());
             }
             Ok(Event::End(e)) => {
                 if nested == 0 && tag_upper(e.name().as_ref()) == end_tag_upper {

@@ -188,8 +188,18 @@ pub fn is_manifest_encrypted(manifest_xml: &str) -> bool {
     manifest_xml.contains("encryption-data") || manifest_xml.contains("EncryptedData")
 }
 
-/// Parse all encrypted `<file-entry>` descriptors from an ODF 1.2 / HWPX `META-INF/manifest.xml`.
+/// Parse all encrypted `<file-entry>` descriptors from an ODF 1.2 / HWPX `META-INF/manifest.xml`,
+/// enforcing the default PBKDF2 iteration ceiling (`DEFAULT_MAX_PBKDF2_ITERATIONS`).
 pub fn parse_manifest_encryption(manifest_xml: &str) -> Result<Vec<OdfEncryptionInfo>> {
+    parse_manifest_encryption_with_max_iterations(manifest_xml, DEFAULT_MAX_PBKDF2_ITERATIONS)
+}
+
+/// Parse all encrypted `<file-entry>` descriptors from an ODF 1.2 / HWPX `META-INF/manifest.xml`,
+/// rejecting any entry whose PBKDF2 `iteration-count` exceeds `max_iterations` fail-closed.
+pub fn parse_manifest_encryption_with_max_iterations(
+    manifest_xml: &str,
+    max_iterations: u32,
+) -> Result<Vec<OdfEncryptionInfo>> {
     let mut reader = Reader::from_str(manifest_xml);
     reader.config_mut().trim_text(true);
 
@@ -202,6 +212,12 @@ pub fn parse_manifest_encryption(manifest_xml: &str) -> Result<Vec<OdfEncryption
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
+            Ok(Event::DocType(_)) => {
+                return Err(Hwp2xError::InvalidFormat(
+                    "HWPX manifest.xml forbids XML DOCTYPE/DTD declarations (fail-closed XXE guard)"
+                        .to_string(),
+                ));
+            }
             Ok(Event::Start(e)) => {
                 let name = local_name(e.name().as_ref());
                 match name.as_str() {
@@ -231,7 +247,7 @@ pub fn parse_manifest_encryption(manifest_xml: &str) -> Result<Vec<OdfEncryption
                     }
                     "algorithm" | "key-derivation" | "start-key-generation" => {
                         if let Some(info) = cur_enc.as_mut() {
-                            apply_encryption_child(&name, &e, info)?;
+                            apply_encryption_child(&name, &e, info, max_iterations)?;
                         }
                     }
                     _ => {}
@@ -240,7 +256,7 @@ pub fn parse_manifest_encryption(manifest_xml: &str) -> Result<Vec<OdfEncryption
             Ok(Event::Empty(e)) => {
                 let name = local_name(e.name().as_ref());
                 if let Some(info) = cur_enc.as_mut() {
-                    apply_encryption_child(&name, &e, info)?;
+                    apply_encryption_child(&name, &e, info, max_iterations)?;
                 }
             }
             Ok(Event::End(e)) => {
@@ -268,6 +284,9 @@ pub fn parse_manifest_encryption(manifest_xml: &str) -> Result<Vec<OdfEncryption
     Ok(out)
 }
 
+/// Default maximum PBKDF2 iteration count accepted when decrypting untrusted HWPX manifests.
+pub const DEFAULT_MAX_PBKDF2_ITERATIONS: u32 = 1_000_000;
+
 /// Parse `META-INF/manifest.xml` into a lookup map keyed by entry `full-path`.
 pub fn parse_manifest_encryption_map(
     manifest_xml: &str,
@@ -283,6 +302,7 @@ fn apply_encryption_child(
     name: &str,
     e: &BytesStart<'_>,
     info: &mut OdfEncryptionInfo,
+    max_iterations: u32,
 ) -> Result<()> {
     match name {
         "algorithm" => {
@@ -326,6 +346,11 @@ fn apply_encryption_child(
             }
             if let Some(iters) = attr_str(e, "iteration-count").and_then(|s| s.parse::<u32>().ok())
             {
+                if iters > max_iterations {
+                    return Err(Hwp2xError::LimitExceeded(format!(
+                        "HWPX PBKDF2 iteration-count ({iters}) exceeds maximum allowed limit ({max_iterations})"
+                    )));
+                }
                 info.iteration_count = iters.max(1);
             }
             if let Some(ks) = attr_str(e, "key-size").and_then(|s| s.parse::<usize>().ok())
@@ -442,13 +467,37 @@ pub fn decrypt_hwpx_entry(
 }
 
 /// Decrypt and (if compressed) inflate a single HWPX / ODF archive entry with an explicit
-/// fail-closed `max_bytes` plaintext ceiling.
+/// fail-closed `max_bytes` plaintext ceiling and default PBKDF2 iteration ceiling.
 pub fn decrypt_hwpx_entry_bounded(
     encrypted: &[u8],
     password: &str,
     info: &OdfEncryptionInfo,
     max_bytes: u64,
 ) -> Result<Vec<u8>> {
+    decrypt_hwpx_entry_with_limits(
+        encrypted,
+        password,
+        info,
+        max_bytes,
+        DEFAULT_MAX_PBKDF2_ITERATIONS,
+    )
+}
+
+/// Decrypt and (if compressed) inflate a single HWPX / ODF archive entry with explicit
+/// fail-closed plaintext size (`max_bytes`) and PBKDF2 iteration (`max_iterations`) ceilings.
+pub fn decrypt_hwpx_entry_with_limits(
+    encrypted: &[u8],
+    password: &str,
+    info: &OdfEncryptionInfo,
+    max_bytes: u64,
+    max_iterations: u32,
+) -> Result<Vec<u8>> {
+    if info.iteration_count > max_iterations {
+        return Err(Hwp2xError::LimitExceeded(format!(
+            "HWPX PBKDF2 iteration-count ({}) exceeds maximum allowed limit ({max_iterations})",
+            info.iteration_count
+        )));
+    }
     let iv = extract_iv16(&info.iv)?;
     let key = derive_odf_key(password, info);
 
@@ -836,7 +885,7 @@ mod tests {
     #[test]
     fn hancom_zero_padded_post_inflate_checksum_decrypt() {
         use aes::Aes256;
-        use aes::cipher::{BlockEncrypt, KeyInit};
+        use aes::cipher::{BlockCipherEncrypt, KeyInit};
 
         let plaintext =
             b"<hs:sec><hp:p><hp:run><hp:t>Hancom Zero-Padded HWPX</hp:t></hp:run></hp:p></hs:sec>";
@@ -875,7 +924,7 @@ mod tests {
             for (b, p) in blk.iter_mut().zip(prev.iter()) {
                 *b ^= *p;
             }
-            let mut block = aes::Block::clone_from_slice(&blk);
+            let mut block = aes::Block::from(blk);
             cipher.encrypt_block(&mut block);
             prev.copy_from_slice(&block);
             ciphertext.extend_from_slice(&block);

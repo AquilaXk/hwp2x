@@ -63,9 +63,8 @@ use crate::model::{Document, Paragraph};
 use crate::paint::{PageLayerTree, SelectionRect, TextSourceTable};
 use crate::renderer::pagination::LayoutPage;
 use serde::{Deserialize, Serialize};
-use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 /// Default bounded depth for undo/redo history stacks.
 pub const DEFAULT_MAX_UNDO_DEPTH: usize = 256;
@@ -144,7 +143,7 @@ struct ActiveTransaction {
 /// atomic transaction batching, bounded delta/snapshot undo/redo history,
 /// revision-keyed dirty-region incremental layout caching, lazy indexing,
 /// and revision-keyed LRU query caching.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct DocumentCore {
     document: Document,
     revision: u64,
@@ -154,10 +153,29 @@ pub struct DocumentCore {
     active_tx: Option<ActiveTransaction>,
     events: Vec<DocumentEvent>,
     pub caret: CaretPosition,
-    layout_cache: RefCell<LayoutCache>,
-    index_cache: RefCell<Option<Arc<DocumentIndex>>>,
-    query_cache: RefCell<QueryCache>,
-    text_source_cache: RefCell<Option<(u64, Arc<TextSourceTable>)>>,
+    layout_cache: RwLock<LayoutCache>,
+    index_cache: RwLock<Option<Arc<DocumentIndex>>>,
+    query_cache: RwLock<QueryCache>,
+    text_source_cache: RwLock<Option<(u64, Arc<TextSourceTable>)>>,
+}
+
+impl Clone for DocumentCore {
+    fn clone(&self) -> Self {
+        Self {
+            document: self.document.clone(),
+            revision: self.revision,
+            undo_stack: self.undo_stack.clone(),
+            redo_stack: self.redo_stack.clone(),
+            max_undo_depth: self.max_undo_depth,
+            active_tx: self.active_tx.clone(),
+            events: self.events.clone(),
+            caret: self.caret,
+            layout_cache: RwLock::new(LayoutCache::new()),
+            index_cache: RwLock::new(None),
+            query_cache: RwLock::new(QueryCache::new()),
+            text_source_cache: RwLock::new(None),
+        }
+    }
 }
 
 impl DocumentCore {
@@ -171,10 +189,10 @@ impl DocumentCore {
             active_tx: None,
             events: Vec::new(),
             caret: CaretPosition::default(),
-            layout_cache: RefCell::new(LayoutCache::new()),
-            index_cache: RefCell::new(None),
-            query_cache: RefCell::new(QueryCache::new()),
-            text_source_cache: RefCell::new(None),
+            layout_cache: RwLock::new(LayoutCache::new()),
+            index_cache: RwLock::new(None),
+            query_cache: RwLock::new(QueryCache::new()),
+            text_source_cache: RwLock::new(None),
         }
     }
 
@@ -199,8 +217,15 @@ impl DocumentCore {
 
     pub fn document_mut(&mut self) -> &mut Document {
         self.revision += 1;
-        self.layout_cache.borrow_mut().mark_dirty(DirtyRegion::Full);
+        self.mark_layout_dirty(DirtyRegion::Full);
         &mut self.document
+    }
+
+    pub(crate) fn mark_layout_dirty(&self, dirty: DirtyRegion) {
+        self.layout_cache
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .mark_dirty(dirty);
     }
 
     pub fn revision(&self) -> u64 {
@@ -326,7 +351,7 @@ impl DocumentCore {
             delta: UndoDelta::FullDocument(finished.rollback_snapshot),
         });
         self.redo_stack.clear();
-        self.layout_cache.borrow_mut().mark_dirty(dirty);
+        self.mark_layout_dirty(dirty);
         self.events.push(DocumentEvent::Committed {
             label: finished.label,
             revision: rev_after,
@@ -405,7 +430,7 @@ impl DocumentCore {
             delta,
         });
         self.redo_stack.clear();
-        self.layout_cache.borrow_mut().mark_dirty(dirty);
+        self.mark_layout_dirty(dirty);
         self.events.push(DocumentEvent::Committed {
             label,
             revision: rev_after,
@@ -431,7 +456,7 @@ impl DocumentCore {
         self.revision += 1;
         let rev = self.revision;
         self.redo_stack.push(entry);
-        self.layout_cache.borrow_mut().mark_dirty(dirty);
+        self.mark_layout_dirty(dirty);
         self.events.push(DocumentEvent::Undone {
             label,
             revision: rev,
@@ -449,7 +474,7 @@ impl DocumentCore {
         self.revision += 1;
         let rev = self.revision;
         self.push_undo_entry(entry);
-        self.layout_cache.borrow_mut().mark_dirty(dirty);
+        self.mark_layout_dirty(dirty);
         self.events.push(DocumentEvent::Redone {
             label,
             revision: rev,
@@ -552,7 +577,7 @@ impl DocumentCore {
                 delta: UndoDelta::FullDocument(Box::new(snapshot)),
             });
             self.redo_stack.clear();
-            self.layout_cache.borrow_mut().mark_dirty(DirtyRegion::Full);
+            self.mark_layout_dirty(DirtyRegion::Full);
         }
         report
     }
@@ -573,7 +598,7 @@ impl DocumentCore {
                 delta: UndoDelta::FullDocument(Box::new(snapshot)),
             });
             self.redo_stack.clear();
-            self.layout_cache.borrow_mut().mark_dirty(DirtyRegion::Full);
+            self.mark_layout_dirty(DirtyRegion::Full);
         }
         report
     }
@@ -595,7 +620,7 @@ impl DocumentCore {
                 delta: UndoDelta::FullDocument(Box::new(snapshot)),
             });
             self.redo_stack.clear();
-            self.layout_cache.borrow_mut().mark_dirty(DirtyRegion::Full);
+            self.mark_layout_dirty(DirtyRegion::Full);
         }
         report
     }
@@ -616,7 +641,7 @@ impl DocumentCore {
                 delta: UndoDelta::FullDocument(Box::new(snapshot)),
             });
             self.redo_stack.clear();
-            self.layout_cache.borrow_mut().mark_dirty(DirtyRegion::Full);
+            self.mark_layout_dirty(DirtyRegion::Full);
         }
         report
     }
@@ -626,15 +651,23 @@ impl DocumentCore {
     /// Returns a revision-cached [`TextSourceTable`] aligning visual runs to logical offsets.
     #[allow(dead_code)]
     pub(crate) fn text_source_table(&self) -> Arc<TextSourceTable> {
-        let mut slot = self.text_source_cache.borrow_mut();
-        if let Some((rev, existing)) = slot.as_ref()
-            && *rev == self.revision
         {
-            return Arc::clone(existing);
+            let slot = self
+                .text_source_cache
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
+            if let Some((rev, existing)) = slot.as_ref()
+                && *rev == self.revision
+            {
+                return Arc::clone(existing);
+            }
         }
         let pages = self.layout_pages_shared();
         let built = Arc::new(hit_test::build_text_source_table(&self.document, &pages));
-        *slot = Some((self.revision, Arc::clone(&built)));
+        *self
+            .text_source_cache
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = Some((self.revision, Arc::clone(&built)));
         built
     }
 
@@ -681,14 +714,16 @@ impl DocumentCore {
     /// Returns a shared handle to the up-to-date `DocumentIndex` for the current `revision`,
     /// building or rebuilding it lazily only when the revision has changed.
     pub(crate) fn document_index(&self) -> Arc<DocumentIndex> {
-        let mut slot = self.index_cache.borrow_mut();
-        if let Some(existing) = slot.as_ref()
-            && existing.revision == self.revision
         {
-            return Arc::clone(existing);
+            let slot = self.index_cache.read().unwrap_or_else(|e| e.into_inner());
+            if let Some(existing) = slot.as_ref()
+                && existing.revision == self.revision
+            {
+                return Arc::clone(existing);
+            }
         }
         let built = Arc::new(DocumentIndex::build(&self.document, self.revision));
-        *slot = Some(Arc::clone(&built));
+        *self.index_cache.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::clone(&built));
         built
     }
 
@@ -727,7 +762,12 @@ impl DocumentCore {
         expr: &QueryExpr,
         opts: &QueryOptions,
     ) -> Arc<QueryResult> {
-        if let Some(hit) = self.query_cache.borrow_mut().get(self.revision, expr, opts) {
+        if let Some(hit) = self
+            .query_cache
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(self.revision, expr, opts)
+        {
             return hit;
         }
         let idx = self.document_index();
@@ -735,12 +775,15 @@ impl DocumentCore {
         let mut cached_copy = res.clone();
         cached_copy.cache_hit = true;
         cached_copy.elapsed_us = 0;
-        self.query_cache.borrow_mut().insert(
-            self.revision,
-            expr.clone(),
-            opts.clone(),
-            Arc::new(cached_copy),
-        );
+        self.query_cache
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                self.revision,
+                expr.clone(),
+                opts.clone(),
+                Arc::new(cached_copy),
+            );
         Arc::new(res)
     }
 
@@ -754,7 +797,10 @@ impl DocumentCore {
     /// Returns telemetry counters (hits, misses, entries, capacity, revision) for the query cache.
     #[allow(dead_code)]
     pub(crate) fn query_cache_stats(&self) -> QueryCacheStats {
-        self.query_cache.borrow().stats()
+        self.query_cache
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .stats()
     }
 
     /// Executes `expr` using an unindexed linear scan (useful for equivalence checks & benchmarks).
@@ -775,14 +821,16 @@ impl DocumentCore {
     /// Returns an O(1) shared `Arc<Vec<LayoutPage>>` from the revision-keyed layout cache.
     pub(crate) fn layout_pages_shared(&self) -> Arc<Vec<LayoutPage>> {
         self.layout_cache
-            .borrow_mut()
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .get_or_compute_pages(self.revision, &self.document)
     }
 
     /// Returns the cached total page count without cloning the page layout vector.
     pub fn page_count(&self) -> usize {
         self.layout_cache
-            .borrow_mut()
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .page_count(self.revision, &self.document)
     }
 
@@ -799,36 +847,54 @@ impl DocumentCore {
         &self,
         page_index: usize,
     ) -> Option<Arc<PageLayerTree>> {
-        self.layout_cache.borrow_mut().get_or_compute_layer_tree(
-            self.revision,
-            &self.document,
-            page_index,
-        )
+        self.layout_cache
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_compute_layer_tree(self.revision, &self.document, page_index)
     }
 
     /// Returns telemetry counters (hits, misses, cached revision) for the internal layout cache.
     #[allow(dead_code)]
     pub(crate) fn layout_cache_stats(&self) -> LayoutCacheStats {
-        self.layout_cache.borrow().stats()
+        self.layout_cache
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .stats()
     }
 
     /// Returns incremental dirty-region re-layout telemetry.
     #[allow(dead_code)]
     pub(crate) fn incremental_layout_stats(&self) -> IncrementalLayoutStats {
-        self.layout_cache.borrow().incremental_stats()
+        self.layout_cache
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .incremental_stats()
     }
 
     /// Returns the page indices dirtied by the most recent layout computation.
     pub fn dirty_pages(&self) -> Vec<usize> {
-        self.layout_cache.borrow().dirty_pages().to_vec()
+        self.layout_cache
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .dirty_pages()
+            .to_vec()
     }
 
     /// Manually clears the layout cache, inverted index cache, query cache, and text-source cache.
     pub fn invalidate_caches(&self) {
-        self.layout_cache.borrow_mut().clear();
-        *self.index_cache.borrow_mut() = None;
-        self.query_cache.borrow_mut().clear();
-        *self.text_source_cache.borrow_mut() = None;
+        self.layout_cache
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        *self.index_cache.write().unwrap_or_else(|e| e.into_inner()) = None;
+        self.query_cache
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        *self
+            .text_source_cache
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = None;
     }
 
     // --- Export helpers ---

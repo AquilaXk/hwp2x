@@ -229,10 +229,10 @@ fn validate_xml_well_formed(xml: &str, label: &str) {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
-                stack.push(String::from_utf8_lossy(e.name().as_ref()).into_owned());
+                stack.push(e.name().as_ref().to_string());
             }
             Ok(Event::End(e)) => {
-                let name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                let name = e.name().as_ref().to_string();
                 let popped = stack.pop();
                 assert_eq!(
                     popped.as_deref(),
@@ -274,12 +274,8 @@ fn docx_roundtrip_and_determinism() {
         "word/header1.xml",
         "word/footer1.xml",
     ] {
-        let mut s = String::new();
-        archive
-            .by_name(part)
-            .unwrap_or_else(|_| panic!("missing DOCX part {part}"))
-            .read_to_string(&mut s)
-            .expect("read xml");
+        let s = crate::zip_util::read_zip_name_string(&mut archive, part)
+            .unwrap_or_else(|_| panic!("missing DOCX part {part}"));
         validate_xml_well_formed(&s, part);
     }
 
@@ -434,12 +430,8 @@ fn odt_roundtrip_and_determinism() {
         "styles.xml",
         "content.xml",
     ] {
-        let mut s = String::new();
-        archive
-            .by_name(part)
-            .unwrap_or_else(|_| panic!("missing ODT part {part}"))
-            .read_to_string(&mut s)
-            .expect("read xml");
+        let s = crate::zip_util::read_zip_name_string(&mut archive, part)
+            .unwrap_or_else(|_| panic!("missing ODT part {part}"));
         validate_xml_well_formed(&s, part);
     }
 
@@ -700,12 +692,8 @@ fn epub3_structure_xhtml_svg_and_determinism() {
     }
 
     // 2. Validate XML/XHTML for container, OPF, nav, NCX, and both split H1 chapters
-    let mut opf = String::new();
-    archive
-        .by_name("OEBPS/content.opf")
-        .expect("content.opf")
-        .read_to_string(&mut opf)
-        .expect("read opf");
+    let opf =
+        crate::zip_util::read_zip_name_string(&mut archive, "OEBPS/content.opf").expect("read opf");
     validate_xml_well_formed(&opf, "OEBPS/content.opf");
     assert!(opf.contains("version=\"3.0\""));
     assert!(opf.contains("properties=\"nav\""));
@@ -719,43 +707,27 @@ fn epub3_structure_xhtml_svg_and_determinism() {
         "OEBPS/chapter001.xhtml",
         "OEBPS/chapter002.xhtml",
     ] {
-        let mut xml = String::new();
-        archive
-            .by_name(entry)
-            .unwrap_or_else(|_| panic!("missing EPUB entry {entry}"))
-            .read_to_string(&mut xml)
-            .expect("read xml");
+        let xml = crate::zip_util::read_zip_name_string(&mut archive, entry)
+            .unwrap_or_else(|_| panic!("missing EPUB entry {entry}"));
         validate_xml_well_formed(&xml, entry);
     }
 
     // Verify chapter 1 has merged table & image, chapter 2 has inline vector SVG equation
-    let mut ch1 = String::new();
-    archive
-        .by_name("OEBPS/chapter001.xhtml")
-        .unwrap()
-        .read_to_string(&mut ch1)
-        .unwrap();
+    let ch1 =
+        crate::zip_util::read_zip_name_string(&mut archive, "OEBPS/chapter001.xhtml").unwrap();
     assert!(ch1.contains("colspan=\"2\""));
     assert!(ch1.contains("rowspan=\"2\""));
     assert!(ch1.contains("images/img1.png"));
     assert!(ch1.contains("epub:type=\"noteref\""));
 
-    let mut ch2 = String::new();
-    archive
-        .by_name("OEBPS/chapter002.xhtml")
-        .unwrap()
-        .read_to_string(&mut ch2)
-        .unwrap();
+    let ch2 =
+        crate::zip_util::read_zip_name_string(&mut archive, "OEBPS/chapter002.xhtml").unwrap();
     assert!(ch2.contains("<svg class=\"hwp-equation\""));
     assert!(ch2.contains("제2장 수식 및 결론"));
 
     // Embedded image bytes present
-    let mut img_bytes = Vec::new();
-    archive
-        .by_name("OEBPS/images/img1.png")
-        .expect("embedded epub image")
-        .read_to_end(&mut img_bytes)
-        .unwrap();
+    let img_bytes =
+        crate::zip_util::read_zip_name_bytes(&mut archive, "OEBPS/images/img1.png").unwrap();
     assert_eq!(img_bytes, sample_png_bytes());
 }
 
@@ -860,19 +832,11 @@ fn interop_page_margins_include_header_footer_and_odt_left_table_align() {
 
     let odt_bytes = export_odt(&doc).expect("export odt no header");
     let mut odt_zip = ZipArchive::new(Cursor::new(&odt_bytes)).expect("open odt");
-    let mut styles_xml = String::new();
-    odt_zip
-        .by_name("styles.xml")
-        .expect("styles.xml")
-        .read_to_string(&mut styles_xml)
-        .expect("read styles.xml");
+    let styles_xml =
+        crate::zip_util::read_zip_name_string(&mut odt_zip, "styles.xml").expect("read styles.xml");
     assert!(styles_xml.contains("fo:margin-top=\"35.00mm\""));
     assert!(styles_xml.contains("fo:margin-bottom=\"25.00mm\""));
-    let mut content_xml = String::new();
-    odt_zip
-        .by_name("content.xml")
-        .expect("content.xml")
-        .read_to_string(&mut content_xml)
+    let content_xml = crate::zip_util::read_zip_name_string(&mut odt_zip, "content.xml")
         .expect("read content.xml");
     assert!(content_xml.contains("table:align=\"left\""));
 
@@ -898,11 +862,7 @@ fn interop_page_margins_include_header_footer_and_odt_left_table_align() {
     });
     let odt_hf = export_odt(&doc_hf).expect("export odt with hf");
     let mut odt_hf_zip = ZipArchive::new(Cursor::new(&odt_hf)).expect("open odt hf");
-    let mut styles_hf = String::new();
-    odt_hf_zip
-        .by_name("styles.xml")
-        .expect("styles.xml")
-        .read_to_string(&mut styles_hf)
+    let styles_hf = crate::zip_util::read_zip_name_string(&mut odt_hf_zip, "styles.xml")
         .expect("read styles.xml");
     assert!(styles_hf.contains("fo:margin-top=\"20.00mm\""));
     assert!(

@@ -31,6 +31,10 @@ pub use markdown::{
     MarkdownOptions, serialize_markdown, serialize_markdown_lossless,
     serialize_markdown_with_options,
 };
+pub use patch::{
+    CipherAlgorithm, EncryptOptions, KdfHash, serialize_hwp5_encrypted,
+    serialize_hwp5_lossless_encrypted, serialize_hwpx_encrypted, serialize_hwpx_lossless_encrypted,
+};
 
 use crate::error::Result;
 use crate::model::{Document, DocumentLossless};

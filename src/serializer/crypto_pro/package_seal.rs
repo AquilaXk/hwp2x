@@ -689,13 +689,10 @@ fn extract_hwpx_entries(package_bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>
     let mut archive = ZipArchive::new(Cursor::new(package_bytes))?;
     let mut entries = BTreeMap::new();
     for idx in 0..archive.len() {
-        let mut file = archive.by_index(idx)?;
-        if file.is_dir() {
+        if archive.by_index_raw(idx)?.is_dir() {
             continue;
         }
-        let name = file.name()?.into_owned();
-        let mut data = Vec::with_capacity(file.size().min(16 * 1024 * 1024) as usize);
-        file.read_to_end(&mut data)?;
+        let (name, data) = crate::zip_util::read_zip_index_bytes(&mut archive, idx)?;
         entries.insert(name, data);
     }
     Ok(entries)

@@ -3272,7 +3272,9 @@ impl<'a> ExtEvaluator<'a> {
         let n = nf.trunc() as i64;
         let places = match args.get(1) {
             Some(e) => match self.eval_scalar(e).to_number() {
-                Ok(p) if p < 0.0 || p > 10.0 => return FormulaValue::Error(FormulaError::Num),
+                Ok(p) if !(0.0..=10.0).contains(&p) => {
+                    return FormulaValue::Error(FormulaError::Num);
+                }
                 Ok(p) => Some(p.trunc() as usize),
                 Err(err) => return FormulaValue::Error(err),
             },
@@ -3379,7 +3381,7 @@ impl<'a> ExtEvaluator<'a> {
         };
         const MAX_BIT_INT: f64 = 281_474_976_710_655.0; // 2^48 - 1
         let shift = shift_f.trunc() as i32;
-        if a < 0.0 || a > MAX_BIT_INT || a.fract() != 0.0 || shift.abs() > 53 {
+        if !(0.0..=MAX_BIT_INT).contains(&a) || a.fract() != 0.0 || shift.abs() > 53 {
             return FormulaValue::Error(FormulaError::Num);
         }
         let n = a as u64;

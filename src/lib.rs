@@ -117,6 +117,8 @@ pub(crate) mod units;
 pub(crate) mod validator;
 #[cfg(feature = "wasm")]
 pub mod wasm_api;
+#[allow(dead_code)]
+pub(crate) mod zip_util;
 
 /// Internal CLI binary entry point. Not part of the public library API.
 #[cfg(feature = "cli")]
@@ -153,13 +155,20 @@ pub use pdf_import::{
     import_pdf_bytes, import_pdf_bytes_with_progress,
 };
 pub use renderer::{
+    font_env::{
+        FontCategory, FontEnvironment, HostFontEntry, OpenTypeFontMetrics, ResolvedFontFace,
+        SharedFontDb,
+    },
     html_export::{
         FixedHtmlOptions, SemanticHtmlOptions, render_document_lossless_to_semantic_html,
         render_document_to_fixed_html, render_document_to_semantic_html,
         render_paint_document_to_fixed_html,
     },
     layout::{layout_document_to_paint_document, layout_lossless_to_paint_document},
-    pdf::{PdfRenderOptions, PdfTextMode, render_paint_document_to_pdf},
+    pdf::{
+        PdfRenderOptions, PdfTextMode, render_paint_document_to_pdf,
+        render_paint_document_to_pdf_with_fonts,
+    },
     png::{
         render_paint_document_to_pngs, render_paint_page_to_png,
         render_paint_page_to_png_with_options,
@@ -169,9 +178,10 @@ pub use renderer::{
     },
 };
 pub use serializer::{
-    HtmlLayoutMode, HtmlOptions, Hwp3SerializeOptions, Hwp5SerializeOptions, HwpxSerializeOptions,
-    MarkdownOptions, SerializeFormat, SerializeOptions, serialize_document,
-    serialize_document_lossless,
+    CipherAlgorithm, EncryptOptions, HtmlLayoutMode, HtmlOptions, Hwp3SerializeOptions,
+    Hwp5SerializeOptions, HwpxSerializeOptions, KdfHash, MarkdownOptions, SerializeFormat,
+    SerializeOptions, serialize_document, serialize_document_lossless, serialize_hwp5_encrypted,
+    serialize_hwp5_lossless_encrypted, serialize_hwpx_encrypted, serialize_hwpx_lossless_encrypted,
 };
 pub use units::{ColorRef, HwpUnit, Margins, RectPx};
 pub use validator::{

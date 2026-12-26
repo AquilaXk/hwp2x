@@ -11,18 +11,13 @@ use crate::error::{Hwp2xError, Result};
 use crate::ooxml_chart::{ByteSpan, ChartXmlPatch, patch_chart_xml_values};
 use crate::parser::hwpx::header::{attr_str, local_name};
 use crate::serializer::hwpx::xml_esc;
+use crate::zip_util::{DeterministicZipWriter, read_zip_index_bytes, read_zip_name_bytes};
 use quick_xml::Reader;
 use quick_xml::events::Event;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{Cursor, Read, Write};
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
-
-/// Deterministic DOS timestamp (`1980-01-01 00:00:00`) so patched ZIPs are 100% reproducible.
-fn fixed_zip_time() -> DateTime {
-    DateTime::from_date_and_time(1980, 1, 1, 0, 0, 0).unwrap_or_default()
-}
+use std::io::Cursor;
+use zip::{CompressionMethod, ZipArchive};
 
 /// Surgical paragraph text replacement targeting top-level `<hp:p>` at `(section_idx, para_idx)`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -350,38 +345,28 @@ pub fn patch_hwpx_in_place(
     let need_hpf_patch =
         plan.metadata.as_ref().is_some_and(|m| !m.is_empty()) || !new_hpf_items.is_empty();
 
-    let stored_opts = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Stored)
-        .last_modified_time(fixed_zip_time());
-    let deflated_opts = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Deflated)
-        .last_modified_time(fixed_zip_time());
-
-    let mut out_zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let mut out_zip = DeterministicZipWriter::new();
     let mut written: BTreeSet<String> = BTreeSet::new();
     let mut preview_snippets: Vec<String> = Vec::new();
 
     // 1. Ensure `mimetype` is ALWAYS entry index 0, uncompressed Stored!
     if let Some(mime_idx) = orig_names.iter().position(|n| n == "mimetype") {
         let can_raw_copy = {
-            let mut e = archive.by_index(mime_idx)?;
-            let mut content = Vec::new();
-            e.read_to_end(&mut content)?;
-            e.compression() == CompressionMethod::Stored && content == b"application/hwp+zip"
+            let is_stored =
+                archive.by_index_raw(mime_idx)?.compression() == CompressionMethod::Stored;
+            let (_, content) = read_zip_index_bytes(&mut archive, mime_idx)?;
+            is_stored && content == b"application/hwp+zip"
         };
         if can_raw_copy {
-            let raw_e = archive.by_index_raw(mime_idx)?;
-            out_zip.raw_copy_file(raw_e)?;
+            out_zip.copy_raw_entry(&mut archive, mime_idx)?;
             report.raw_copied_entries.push("mimetype".to_string());
         } else {
-            out_zip.start_file("mimetype", stored_opts)?;
-            out_zip.write_all(b"application/hwp+zip")?;
+            out_zip.write_stored("mimetype", b"application/hwp+zip")?;
             report.patched_entries.push("mimetype".to_string());
         }
         written.insert("mimetype".to_string());
     } else {
-        out_zip.start_file("mimetype", stored_opts)?;
-        out_zip.write_all(b"application/hwp+zip")?;
+        out_zip.write_stored("mimetype", b"application/hwp+zip")?;
         report.added_entries.push("mimetype".to_string());
         written.insert("mimetype".to_string());
     }
@@ -395,13 +380,11 @@ pub fn patch_hwpx_in_place(
 
         // 2a. Custom entry replacement
         if let Some(ce) = custom_by_path.get(name) {
-            let opts = if ce.store_uncompressed {
-                stored_opts
+            if ce.store_uncompressed {
+                out_zip.write_stored(name, &ce.bytes)?;
             } else {
-                deflated_opts
-            };
-            out_zip.start_file(name, opts)?;
-            out_zip.write_all(&ce.bytes)?;
+                out_zip.write_deflated(name, &ce.bytes)?;
+            }
             report.patched_entries.push(name.clone());
             report.custom_entries_injected += 1;
             continue;
@@ -409,8 +392,7 @@ pub fn patch_hwpx_in_place(
 
         // 2b. BinData replacement
         if let Some(bp) = bin_by_path.get(name) {
-            out_zip.start_file(name, deflated_opts)?;
-            out_zip.write_all(&bp.bytes)?;
+            out_zip.write_deflated(name, &bp.bytes)?;
             report.patched_entries.push(name.clone());
             report.bin_data_replaced += 1;
             continue;
@@ -420,8 +402,7 @@ pub fn patch_hwpx_in_place(
         if let Some(chart_patch) = chart_by_path.get(name) {
             let orig_xml = read_zip_entry_string(&mut archive, idx)?;
             let patched_xml = patch_chart_xml_values(&orig_xml, chart_patch)?;
-            out_zip.start_file(name, deflated_opts)?;
-            out_zip.write_all(patched_xml.as_bytes())?;
+            out_zip.write_deflated(name, patched_xml.as_bytes())?;
             report.patched_entries.push(name.clone());
             report.charts_patched += 1;
             continue;
@@ -442,8 +423,7 @@ pub fn patch_hwpx_in_place(
                     preview_snippets.push(c.new_text.clone());
                 }
             }
-            out_zip.start_file(name, deflated_opts)?;
-            out_zip.write_all(patched_xml.as_bytes())?;
+            out_zip.write_deflated(name, patched_xml.as_bytes())?;
             report.patched_entries.push(name.clone());
             report.paragraphs_patched += p_cnt;
             report.table_cells_patched += c_cnt;
@@ -455,8 +435,7 @@ pub fn patch_hwpx_in_place(
             let orig_xml = read_zip_entry_string(&mut archive, idx)?;
             let (patched_xml, meta_changed) =
                 patch_content_hpf_in_place(&orig_xml, plan.metadata.as_ref(), &new_hpf_items)?;
-            out_zip.start_file(name, deflated_opts)?;
-            out_zip.write_all(patched_xml.as_bytes())?;
+            out_zip.write_deflated(name, patched_xml.as_bytes())?;
             report.patched_entries.push(name.clone());
             report.metadata_patched = meta_changed;
             continue;
@@ -466,23 +445,20 @@ pub fn patch_hwpx_in_place(
         if plan.update_preview_text && name == "Preview/PrvText.txt" && !preview_snippets.is_empty()
         {
             let text = preview_snippets.join("\r\n");
-            out_zip.start_file(name, deflated_opts)?;
-            out_zip.write_all(text.as_bytes())?;
+            out_zip.write_deflated(name, text.as_bytes())?;
             report.patched_entries.push(name.clone());
             continue;
         }
 
         // 2g. Untouched entry -> raw compressed stream copy byte-for-byte!
-        let raw_entry = archive.by_index_raw(idx)?;
-        out_zip.raw_copy_file(raw_entry)?;
+        out_zip.copy_raw_entry(&mut archive, idx)?;
         report.raw_copied_entries.push(name.clone());
     }
 
     // 3. Append newly added BinData entries
     for (norm, bp) in &bin_by_path {
         if written.insert(norm.clone()) {
-            out_zip.start_file(norm, deflated_opts)?;
-            out_zip.write_all(&bp.bytes)?;
+            out_zip.write_deflated(norm, &bp.bytes)?;
             report.added_entries.push(norm.clone());
             report.bin_data_added += 1;
         }
@@ -491,20 +467,18 @@ pub fn patch_hwpx_in_place(
     // 4. Append newly added custom entries
     for (norm, ce) in &custom_by_path {
         if written.insert(norm.clone()) {
-            let opts = if ce.store_uncompressed {
-                stored_opts
+            if ce.store_uncompressed {
+                out_zip.write_stored(norm, &ce.bytes)?;
             } else {
-                deflated_opts
-            };
-            out_zip.start_file(norm, opts)?;
-            out_zip.write_all(&ce.bytes)?;
+                out_zip.write_deflated(norm, &ce.bytes)?;
+            }
             report.added_entries.push(norm.clone());
             report.custom_entries_injected += 1;
         }
     }
 
-    let cursor = out_zip.finish()?;
-    Ok((cursor.into_inner(), report))
+    let bytes = out_zip.finish()?;
+    Ok((bytes, report))
 }
 
 // ============================================================================
@@ -573,7 +547,7 @@ fn scan_section_xml_spans(xml: &str) -> Result<SectionXmlIndex> {
             Ok(Event::Start(e)) => {
                 depth += 1;
                 let after_tag = reader.buffer_position() as usize;
-                let raw_name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                let raw_name = e.name().as_ref().to_string();
                 let lname = local_name(e.name().as_ref());
 
                 if depth == 2 && lname == "p" && table_stack.is_empty() {
@@ -665,7 +639,7 @@ fn scan_section_xml_spans(xml: &str) -> Result<SectionXmlIndex> {
             }
             Ok(Event::Empty(e)) => {
                 let after_tag = reader.buffer_position() as usize;
-                let raw_name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                let raw_name = e.name().as_ref().to_string();
                 let lname = local_name(e.name().as_ref());
 
                 if let Some(p) = cur_top_para.as_mut()
@@ -1000,7 +974,7 @@ fn patch_content_hpf_in_place(
             }
             Ok(Event::Empty(e)) => {
                 let after_tag = reader.buffer_position() as usize;
-                let raw_name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                let raw_name = e.name().as_ref().to_string();
                 let lname = local_name(e.name().as_ref());
                 match lname.as_str() {
                     "title" if in_metadata => {
@@ -1328,12 +1302,16 @@ pub fn check_hwpx_package(bytes: &[u8]) -> PackageCheckReport {
         report.mimetype_valid = false;
         report.push_error("HWP2X-E503", "mimetype", "ZIP archive is empty");
     } else {
-        match archive.by_index(0) {
-            Ok(mut first) => {
-                let name = first.name().map(|n| n.into_owned()).unwrap_or_default();
-                let comp = first.compression();
-                let mut content = Vec::new();
-                let _ = first.read_to_end(&mut content);
+        let first_meta = archive.by_index_raw(0).map(|first| {
+            let name = first.name().map(|n| n.into_owned()).unwrap_or_default();
+            let comp = first.compression();
+            (name, comp)
+        });
+        match first_meta {
+            Ok((name, comp)) => {
+                let content = read_zip_index_bytes(&mut archive, 0)
+                    .map(|(_, b)| b)
+                    .unwrap_or_default();
                 if name != "mimetype" {
                     report.mimetype_valid = false;
                     report.push_error(
@@ -1640,17 +1618,16 @@ fn validate_zip_path(path: &str) -> Result<()> {
 }
 
 fn read_zip_entry_string(archive: &mut ZipArchive<Cursor<&[u8]>>, idx: usize) -> Result<String> {
-    let mut entry = archive.by_index(idx)?;
-    let mut s = String::new();
-    entry.read_to_string(&mut s)?;
-    Ok(s)
+    let (_, bytes) = read_zip_index_bytes(archive, idx)?;
+    String::from_utf8(bytes)
+        .map_err(|e| Hwp2xError::InvalidFormat(format!("ZIP entry #{idx} is not valid UTF-8: {e}")))
 }
 
 fn read_zip_by_name_string(archive: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Result<String> {
-    let mut entry = archive.by_name(name)?;
-    let mut s = String::new();
-    entry.read_to_string(&mut s)?;
-    Ok(s)
+    let bytes = read_zip_name_bytes(archive, name)?;
+    String::from_utf8(bytes).map_err(|e| {
+        Hwp2xError::InvalidFormat(format!("ZIP entry '{name}' is not valid UTF-8: {e}"))
+    })
 }
 
 fn resolve_container_rootfile(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Option<String> {

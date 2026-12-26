@@ -929,10 +929,10 @@ fn local_xml_name(raw: &[u8]) -> String {
 fn parse_attrs(start: &BytesStart<'_>) -> Vec<(String, String)> {
     let mut attrs = Vec::new();
     for attr in start.attributes().flatten() {
-        let key = local_xml_name(attr.key.as_ref());
-        let val = match attr.unescape_value() {
+        let key = local_xml_name(attr.key.as_ref().as_bytes());
+        let val = match attr.normalized_value(quick_xml::XmlVersion::Implicit1_0) {
             Ok(v) => v.into_owned(),
-            Err(_) => decode_mathml_entities(&String::from_utf8_lossy(&attr.value)),
+            Err(_) => decode_mathml_entities(attr.value.as_ref()),
         };
         attrs.push((key, val));
     }
@@ -963,7 +963,7 @@ fn parse_xml_dom(xml: &str) -> Result<XmlElement> {
                     ));
                 }
                 let el = XmlElement {
-                    local_name: local_xml_name(e.name().as_ref()),
+                    local_name: local_xml_name(e.name().as_ref().as_bytes()),
                     attrs: parse_attrs(&e),
                     children: Vec::new(),
                     text: String::new(),
@@ -972,7 +972,7 @@ fn parse_xml_dom(xml: &str) -> Result<XmlElement> {
             }
             Ok(Event::Empty(e)) => {
                 let el = XmlElement {
-                    local_name: local_xml_name(e.name().as_ref()),
+                    local_name: local_xml_name(e.name().as_ref().as_bytes()),
                     attrs: parse_attrs(&e),
                     children: Vec::new(),
                     text: String::new(),
@@ -985,16 +985,22 @@ fn parse_xml_dom(xml: &str) -> Result<XmlElement> {
             }
             Ok(Event::Text(e)) => {
                 if let Some(cur) = stack.last_mut() {
-                    let txt = match e.unescape() {
-                        Ok(cow) => cow.into_owned(),
-                        Err(_) => decode_mathml_entities(&String::from_utf8_lossy(e.as_ref())),
-                    };
-                    cur.text.push_str(&txt);
+                    cur.text.push_str(e.as_ref());
+                }
+            }
+            Ok(Event::GeneralRef(e)) => {
+                if let Some(cur) = stack.last_mut() {
+                    if let Some(resolved) = crate::zip_util::resolve_xml_general_ref(&e) {
+                        cur.text.push_str(&resolved);
+                    } else {
+                        let entity = format!("&{};", e.as_ref());
+                        cur.text.push_str(&decode_mathml_entities(&entity));
+                    }
                 }
             }
             Ok(Event::CData(e)) => {
                 if let Some(cur) = stack.last_mut() {
-                    cur.text.push_str(&String::from_utf8_lossy(e.as_ref()));
+                    cur.text.push_str(e.as_ref());
                 }
             }
             Ok(Event::End(_)) => {

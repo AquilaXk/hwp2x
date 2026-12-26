@@ -452,7 +452,7 @@ fn streaming_zip_stored_deflate_chunked_and_deterministic_timestamp() {
     assert_eq!(archive.len(), 4);
 
     for i in 0..archive.len() {
-        let f = archive.by_index(i).expect("entry");
+        let f = archive.by_index_raw(i).expect("entry");
         let dt = f.last_modified().expect("dos datetime");
         assert_eq!(
             (
@@ -468,37 +468,20 @@ fn streaming_zip_stored_deflate_chunked_and_deterministic_timestamp() {
         );
     }
 
-    let mut read_mime = Vec::new();
-    archive
-        .by_name("mimetype")
-        .expect("mimetype")
-        .read_to_end(&mut read_mime)
-        .expect("read");
+    let read_mime = crate::zip_util::read_zip_name_bytes(&mut archive, "mimetype").expect("read");
     assert_eq!(read_mime, b"application/hwp+zip");
 
-    let mut read_big = String::new();
-    archive
-        .by_name("Contents/section0.xml")
-        .expect("section0")
-        .read_to_string(&mut read_big)
+    let read_big = crate::zip_util::read_zip_name_string(&mut archive, "Contents/section0.xml")
         .expect("read big");
     assert!(read_big.starts_with("line-0000:"));
     assert!(read_big.contains("line-4095:"));
 
-    let mut read_kr = String::new();
-    archive
-        .by_name("문서/한글.txt")
-        .expect("korean path")
-        .read_to_string(&mut read_kr)
-        .expect("read kr");
+    let read_kr =
+        crate::zip_util::read_zip_name_string(&mut archive, "문서/한글.txt").expect("read kr");
     assert_eq!(read_kr, "한글 UTF-8 스트리밍 저장 테스트");
 
-    let mut read_empty = Vec::new();
-    archive
-        .by_name("empty.txt")
-        .expect("empty")
-        .read_to_end(&mut read_empty)
-        .expect("read empty");
+    let read_empty =
+        crate::zip_util::read_zip_name_bytes(&mut archive, "empty.txt").expect("read empty");
     assert!(read_empty.is_empty());
 }
 
@@ -527,12 +510,7 @@ fn streaming_zip_zip64_forced_and_over_65535_entries() {
 
     let mut archive = ZipArchive::new(Cursor::new(&z64_bytes)).expect("read forced zip64");
     assert_eq!(archive.len(), 2);
-    let mut out = String::new();
-    archive
-        .by_name("deflate.txt")
-        .expect("deflate.txt")
-        .read_to_string(&mut out)
-        .expect("read");
+    let out = crate::zip_util::read_zip_name_string(&mut archive, "deflate.txt").expect("read");
     assert_eq!(out, "zip64-deflate-block-".repeat(200));
 
     // 2. Automatic ZIP64 triggered by > 65,535 entries (65,540 entries!)
@@ -556,11 +534,7 @@ fn streaming_zip_zip64_forced_and_over_65535_entries() {
         ZipArchive::new(Cursor::new(&many_bytes)).expect("open 65540-entry ZIP64 archive");
     assert_eq!(many_archive.len(), total_entries);
     for idx in [0usize, 32_768, total_entries - 1] {
-        let mut s = String::new();
-        many_archive
-            .by_name(&format!("f/{idx:05}"))
-            .expect("find entry")
-            .read_to_string(&mut s)
+        let s = crate::zip_util::read_zip_name_string(&mut many_archive, &format!("f/{idx:05}"))
             .expect("read entry");
         assert_eq!(s, format!("marker-{idx}"));
     }
@@ -1041,10 +1015,8 @@ fn archival_bundle_detects_tampering_and_dangling_assets() {
     let mut orig_archive = ZipArchive::new(Cursor::new(&exported.zip_bytes)).expect("open");
     let mut tampered = StreamingZipWriter::new(Vec::new());
     for i in 0..orig_archive.len() {
-        let mut entry = orig_archive.by_index(i).expect("entry");
-        let name = entry.name().expect("entry name").into_owned();
-        let mut data = Vec::new();
-        entry.read_to_end(&mut data).expect("read");
+        let (name, mut data) =
+            crate::zip_util::read_zip_index_bytes(&mut orig_archive, i).expect("read");
         if name == "document.json" {
             data.extend_from_slice(b" "); // subtle 1-byte tamper
         }

@@ -716,10 +716,9 @@ pub fn compute_old_hangul_anchor_boxes(
     Option<VowelGeometryClass>,
     Vec<JamoComponentBox>,
 ) {
-    let has_l =
-        !l_chars.is_empty() && !(l_chars.len() == 1 && l_chars[0] == HANGUL_CHOSEONG_FILLER);
+    let has_l = !(l_chars.is_empty() || l_chars.len() == 1 && l_chars[0] == HANGUL_CHOSEONG_FILLER);
     let has_v =
-        !v_chars.is_empty() && !(v_chars.len() == 1 && v_chars[0] == HANGUL_JUNGSEONG_FILLER);
+        !(v_chars.is_empty() || v_chars.len() == 1 && v_chars[0] == HANGUL_JUNGSEONG_FILLER);
     let has_t = !t_chars.is_empty();
 
     let vowel_class = if has_v {

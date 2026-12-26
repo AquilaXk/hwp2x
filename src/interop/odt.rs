@@ -10,7 +10,7 @@ use crate::error::{Hwp2xError, Result};
 use crate::interop::{
     InteropZipBudget, detect_image_dimensions_px, detect_image_ext, ensure_border_fill,
     ensure_char_shape, ensure_font, ensure_para_shape, mime_from_ext, normalized_bin_ext,
-    parse_length_to_hwp, push_bin_data, xml_escape, zip_deflated_options, zip_stored_options,
+    parse_length_to_hwp, push_bin_data, xml_escape,
 };
 use crate::model::{
     Alignment, ApplyPageTarget, BorderEdge, BorderFill, BorderLineKind, CharShape, ColumnDef,
@@ -20,11 +20,12 @@ use crate::model::{
     TextWrapMode, UnderlineKind, VerticalAlign,
 };
 use crate::units::{ColorRef, HwpUnit, Margins};
+use crate::zip_util::DeterministicZipWriter;
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Write};
-use zip::{ZipArchive, ZipWriter};
+use zip::ZipArchive;
 
 const ODT_MIMETYPE: &str = "application/vnd.oasis.opendocument.text";
 
@@ -303,8 +304,11 @@ impl OdtParseContext {
 
 fn attr_val(e: &BytesStart<'_>, local: &[u8]) -> Option<String> {
     for a in e.attributes().flatten() {
-        if a.key.local_name().as_ref() == local {
-            return a.unescape_value().ok().map(|v| v.into_owned());
+        if a.key.local_name().as_ref().as_bytes() == local {
+            return a
+                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                .ok()
+                .map(|v| v.into_owned());
         }
     }
     None
@@ -362,7 +366,7 @@ fn parse_odt_styles_block(xml: &str, ctx: &mut OdtParseContext) {
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"style" => {
                     if let Some(name) = attr_val(&e, b"name") {
                         let parent = attr_val(&e, b"parent-style-name");
@@ -431,7 +435,7 @@ fn parse_odt_styles_block(xml: &str, ctx: &mut OdtParseContext) {
                 }
                 _ => {}
             },
-            Ok(Event::Empty(e)) => match e.local_name().as_ref() {
+            Ok(Event::Empty(e)) => match e.local_name().as_ref().as_bytes() {
                 b"list-level-style-bullet" => {
                     if let Some(ln) = &cur_list_name {
                         ctx.list_styles
@@ -490,7 +494,7 @@ fn parse_odt_styles_block(xml: &str, ctx: &mut OdtParseContext) {
                 }
                 _ => {}
             },
-            Ok(Event::End(e)) => match e.local_name().as_ref() {
+            Ok(Event::End(e)) => match e.local_name().as_ref().as_bytes() {
                 b"style" => cur_style_name = None,
                 b"list-style" => cur_list_name = None,
                 _ => {}
@@ -681,11 +685,38 @@ fn parse_odt_meta(xml: &str) -> DocumentSummary {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
-                current = Some(String::from_utf8_lossy(e.local_name().as_ref()).into_owned());
+                current =
+                    Some(String::from_utf8_lossy(e.local_name().as_ref().as_bytes()).into_owned());
             }
             Ok(Event::End(_)) => current = None,
             Ok(Event::Text(t)) => {
-                if let (Some(tag), Ok(val)) = (current.as_deref(), t.unescape()) {
+                if let Some(tag) = current.as_deref() {
+                    let val: &str = t.as_ref();
+                    match tag {
+                        "title" => summary.title.push_str(val),
+                        "creator" | "initial-creator" => {
+                            if summary.author.is_empty() {
+                                summary.author.push_str(val);
+                            }
+                        }
+                        "subject" => summary.subject.push_str(val),
+                        "keyword" => {
+                            if !summary.keywords.is_empty() {
+                                summary.keywords.push_str(", ");
+                            }
+                            summary.keywords.push_str(val);
+                        }
+                        "creation-date" => summary.created.push_str(val),
+                        "date" => summary.modified.push_str(val),
+                        _ => {}
+                    }
+                }
+            }
+            Ok(Event::GeneralRef(r)) => {
+                if let (Some(tag), Some(val)) = (
+                    current.as_deref(),
+                    crate::zip_util::resolve_xml_general_ref(&r),
+                ) {
                     match tag {
                         "title" => summary.title.push_str(&val),
                         "creator" | "initial-creator" => {
@@ -776,11 +807,14 @@ fn parse_odt_inline_children(
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Text(t)) => {
-                if let Ok(decoded) = t.unescape() {
+                push_text(out_runs, cur_cs_id, t.as_ref());
+            }
+            Ok(Event::GeneralRef(r)) => {
+                if let Some(decoded) = crate::zip_util::resolve_xml_general_ref(&r) {
                     push_text(out_runs, cur_cs_id, &decoded);
                 }
             }
-            Ok(Event::Empty(e)) => match e.local_name().as_ref() {
+            Ok(Event::Empty(e)) => match e.local_name().as_ref().as_bytes() {
                 b"s" => {
                     let count = attr_val(&e, b"c")
                         .and_then(|s| s.parse::<usize>().ok())
@@ -796,7 +830,7 @@ fn parse_odt_inline_children(
                 }
                 _ => {}
             },
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"span" => {
                     let span_style = attr_val(&e, b"style-name");
                     let mut child_tp = base_tp.clone();
@@ -859,7 +893,7 @@ fn parse_odt_inline_children(
                 }
                 _ => {}
             },
-            Ok(Event::End(e)) if e.local_name().as_ref() == end_tag => break,
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == end_tag => break,
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
@@ -880,7 +914,7 @@ fn parse_odt_note(
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"note-citation" => in_citation = true,
                 b"note-body" => in_body = true,
                 b"p" if in_body => {
@@ -889,11 +923,14 @@ fn parse_odt_note(
                 _ => {}
             },
             Ok(Event::Text(t)) if in_citation => {
-                if let Ok(val) = t.unescape() {
+                citation.push_str(t.as_ref());
+            }
+            Ok(Event::GeneralRef(r)) if in_citation => {
+                if let Some(val) = crate::zip_util::resolve_xml_general_ref(&r) {
                     citation.push_str(&val);
                 }
             }
-            Ok(Event::End(e)) => match e.local_name().as_ref() {
+            Ok(Event::End(e)) => match e.local_name().as_ref().as_bytes() {
                 b"note-citation" => in_citation = false,
                 b"note-body" => in_body = false,
                 b"note" => break,
@@ -938,7 +975,7 @@ fn parse_odt_frame(
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"image" => {
                     if image_href.is_none() {
                         image_href = attr_val(&e, b"href");
@@ -948,16 +985,19 @@ fn parse_odt_frame(
                 _ => {}
             },
             Ok(Event::Empty(e)) => {
-                if e.local_name().as_ref() == b"image" && image_href.is_none() {
+                if e.local_name().as_ref().as_bytes() == b"image" && image_href.is_none() {
                     image_href = attr_val(&e, b"href");
                 }
             }
             Ok(Event::Text(t)) if in_title => {
-                if let Ok(v) = t.unescape() {
+                title_acc.push_str(t.as_ref());
+            }
+            Ok(Event::GeneralRef(r)) if in_title => {
+                if let Some(v) = crate::zip_util::resolve_xml_general_ref(&r) {
                     title_acc.push_str(&v);
                 }
             }
-            Ok(Event::End(e)) => match e.local_name().as_ref() {
+            Ok(Event::End(e)) => match e.local_name().as_ref().as_bytes() {
                 b"title" | b"desc" => in_title = false,
                 b"frame" => break,
                 _ => {}
@@ -1024,7 +1064,7 @@ fn parse_odt_list(
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"p" => {
                     let p = parse_odt_paragraph(&e, b"p", reader, ctx, Some((kind, level.min(6))));
                     out_paras.push(p);
@@ -1045,7 +1085,7 @@ fn parse_odt_list(
                 }
                 _ => {}
             },
-            Ok(Event::End(e)) if e.local_name().as_ref() == b"list" => break,
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"list" => break,
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
@@ -1072,7 +1112,7 @@ fn parse_odt_table(
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"table-column" => {
                     let repeat = attr_val(&e, b"number-columns-repeated")
                         .and_then(|s| s.parse::<usize>().ok())
@@ -1099,7 +1139,7 @@ fn parse_odt_table(
                 _ => {}
             },
             Ok(Event::Empty(e)) => {
-                if e.local_name().as_ref() == b"table-column" {
+                if e.local_name().as_ref().as_bytes() == b"table-column" {
                     let repeat = attr_val(&e, b"number-columns-repeated")
                         .and_then(|s| s.parse::<usize>().ok())
                         .unwrap_or(1)
@@ -1113,7 +1153,7 @@ fn parse_odt_table(
                     }
                 }
             }
-            Ok(Event::End(e)) => match e.local_name().as_ref() {
+            Ok(Event::End(e)) => match e.local_name().as_ref().as_bytes() {
                 b"table-header-rows" => in_header_rows = false,
                 b"table" => break,
                 _ => {}
@@ -1184,7 +1224,7 @@ fn parse_odt_table_row(
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"table-cell" => {
                     let cell = parse_odt_table_cell(
                         &e, false, reader, ctx, row_idx, col_cursor, is_header, col_widths,
@@ -1201,7 +1241,7 @@ fn parse_odt_table_row(
                 }
                 _ => {}
             },
-            Ok(Event::Empty(e)) => match e.local_name().as_ref() {
+            Ok(Event::Empty(e)) => match e.local_name().as_ref().as_bytes() {
                 b"table-cell" => {
                     let repeat = attr_val(&e, b"number-columns-repeated")
                         .and_then(|s| s.parse::<u16>().ok())
@@ -1223,7 +1263,7 @@ fn parse_odt_table_row(
                 }
                 _ => {}
             },
-            Ok(Event::End(e)) if e.local_name().as_ref() == b"table-row" => break,
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"table-row" => break,
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
@@ -1294,7 +1334,7 @@ fn parse_odt_table_cell(
         let mut buf = Vec::new();
         loop {
             match reader.read_event_into(&mut buf) {
-                Ok(Event::Start(e)) => match e.local_name().as_ref() {
+                Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                     b"p" => paragraphs.push(parse_odt_paragraph(&e, b"p", reader, ctx, None)),
                     b"h" => paragraphs.push(parse_odt_paragraph(&e, b"h", reader, ctx, None)),
                     b"list" => parse_odt_list(&e, reader, ctx, None, 0, &mut paragraphs),
@@ -1304,7 +1344,7 @@ fn parse_odt_table_cell(
                     }
                     _ => {}
                 },
-                Ok(Event::End(e)) if e.local_name().as_ref() == b"table-cell" => break,
+                Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"table-cell" => break,
                 Ok(Event::Eof) | Err(_) => break,
                 _ => {}
             }
@@ -1346,8 +1386,8 @@ fn skip_element(reader: &mut Reader<&[u8]>, tag: &[u8]) {
     let mut depth = 1usize;
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) if e.local_name().as_ref() == tag => depth += 1,
-            Ok(Event::End(e)) if e.local_name().as_ref() == tag => {
+            Ok(Event::Start(e)) if e.local_name().as_ref().as_bytes() == tag => depth += 1,
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == tag => {
                 depth -= 1;
                 if depth == 0 {
                     break;
@@ -1374,7 +1414,7 @@ fn parse_odt_master_headers_footers(
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => match e.local_name().as_ref() {
+            Ok(Event::Start(e)) => match e.local_name().as_ref().as_bytes() {
                 b"header" => {
                     in_header = true;
                     cur_paras.clear();
@@ -1388,7 +1428,7 @@ fn parse_odt_master_headers_footers(
                 }
                 _ => {}
             },
-            Ok(Event::End(e)) => match e.local_name().as_ref() {
+            Ok(Event::End(e)) => match e.local_name().as_ref().as_bytes() {
                 b"header" if in_header => {
                     in_header = false;
                     if !cur_paras.is_empty() {
@@ -1439,7 +1479,7 @@ pub fn parse_odt(bytes: &[u8]) -> Result<Document> {
     let mut pic_names: Vec<String> = (0..archive.len())
         .filter_map(|i| {
             archive
-                .by_index(i)
+                .by_index_raw(i)
                 .ok()
                 .and_then(|f| f.name().ok().map(|n| n.into_owned()))
         })
@@ -1481,11 +1521,11 @@ pub fn parse_odt(bytes: &[u8]) -> Result<Document> {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
                 if !in_text {
-                    if e.local_name().as_ref() == b"text" {
+                    if e.local_name().as_ref().as_bytes() == b"text" {
                         in_text = true;
                     }
                 } else {
-                    match e.local_name().as_ref() {
+                    match e.local_name().as_ref().as_bytes() {
                         b"p" => paragraphs.push(parse_odt_paragraph(
                             &e,
                             b"p",
@@ -1512,7 +1552,7 @@ pub fn parse_odt(bytes: &[u8]) -> Result<Document> {
                 }
             }
             Ok(Event::Empty(e)) if in_text => {
-                if e.local_name().as_ref() == b"p" {
+                if e.local_name().as_ref().as_bytes() == b"p" {
                     let style_name = attr_val(&e, b"style-name");
                     let (ps_id, _, pb) = ctx.materialize_para_shape(style_name.as_deref(), None);
                     paragraphs.push(Paragraph {
@@ -1522,7 +1562,7 @@ pub fn parse_odt(bytes: &[u8]) -> Result<Document> {
                     });
                 }
             }
-            Ok(Event::End(e)) if e.local_name().as_ref() == b"text" => {
+            Ok(Event::End(e)) if e.local_name().as_ref().as_bytes() == b"text" => {
                 in_text = false;
             }
             Ok(Event::Eof) => break,
@@ -2377,35 +2417,25 @@ pub fn export_odt(doc: &Document) -> Result<Vec<u8>> {
     }
     manifest_xml.push_str("</manifest:manifest>\n");
 
-    let cursor = Cursor::new(Vec::new());
-    let mut zip = ZipWriter::new(cursor);
-    let stored = zip_stored_options();
-    let deflated = zip_deflated_options();
+    let mut zip = DeterministicZipWriter::new();
 
     // 1. mimetype MUST be first entry, Stored uncompressed
-    zip.start_file("mimetype", stored)?;
-    zip.write_all(ODT_MIMETYPE.as_bytes())?;
+    zip.write_stored("mimetype", ODT_MIMETYPE.as_bytes())?;
 
     // 2. META-INF/manifest.xml
-    zip.start_file("META-INF/manifest.xml", deflated)?;
-    zip.write_all(manifest_xml.as_bytes())?;
+    zip.write_deflated("META-INF/manifest.xml", manifest_xml.as_bytes())?;
 
     // 3. meta.xml, styles.xml, content.xml
-    zip.start_file("meta.xml", deflated)?;
-    zip.write_all(meta_xml.as_bytes())?;
+    zip.write_deflated("meta.xml", meta_xml.as_bytes())?;
 
-    zip.start_file("styles.xml", deflated)?;
-    zip.write_all(styles_xml.as_bytes())?;
+    zip.write_deflated("styles.xml", styles_xml.as_bytes())?;
 
-    zip.start_file("content.xml", deflated)?;
-    zip.write_all(content_xml.as_bytes())?;
+    zip.write_deflated("content.xml", content_xml.as_bytes())?;
 
     // 4. Embedded pictures
     for (path, _, data) in state.pictures.values() {
-        zip.start_file(path, deflated)?;
-        zip.write_all(data)?;
+        zip.write_deflated(path, data)?;
     }
 
-    let finished = zip.finish()?;
-    Ok(finished.into_inner())
+    zip.finish()
 }

@@ -15,8 +15,7 @@ use std::io::{Cursor, Read, Write};
 
 use flate2::Compression;
 use flate2::write::{DeflateEncoder, ZlibEncoder};
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
+use zip::ZipArchive;
 
 use crate::document_core::{DocumentBuilder, DocumentCore, EditCommand};
 use crate::model::{
@@ -121,21 +120,12 @@ fn make_simple_table(headers: &[&str], rows: &[&[&str]]) -> Table {
     table
 }
 
-fn make_zip_deterministic(entries: &[(&str, &[u8], CompressionMethod)]) -> Vec<u8> {
-    let mut cursor = Cursor::new(Vec::new());
-    {
-        let mut zw = ZipWriter::new(&mut cursor);
-        let dt = DateTime::from_date_and_time(1980, 1, 1, 0, 0, 0).unwrap_or_default();
-        for (name, data, method) in entries {
-            let opts = SimpleFileOptions::default()
-                .compression_method(*method)
-                .last_modified_time(dt);
-            zw.start_file(*name, opts).expect("start_file");
-            zw.write_all(data).expect("write_all");
-        }
-        zw.finish().expect("finish zip");
+fn make_zip_deterministic(entries: &[(&str, &[u8], crate::zip_util::ZipWriteMethod)]) -> Vec<u8> {
+    let mut zw = crate::zip_util::DeterministicZipWriter::new();
+    for (name, data, method) in entries {
+        zw.write_entry(name, data, *method).expect("write_entry");
     }
-    cursor.into_inner()
+    zw.finish().expect("finish zip")
 }
 
 // ============================================================================
@@ -2500,10 +2490,7 @@ fn c2_26_serializer_pro_h2ast_streaming_zip64_record_builder_and_bundle() {
     let mut orig_za = ZipArchive::new(Cursor::new(&exported.zip_bytes)).unwrap();
     let mut bad_zw = StreamingZipWriter::new(Vec::new());
     for i in 0..orig_za.len() {
-        let mut e = orig_za.by_index(i).unwrap();
-        let name = e.name().unwrap().into_owned();
-        let mut data = Vec::new();
-        e.read_to_end(&mut data).unwrap();
+        let (name, mut data) = crate::zip_util::read_zip_index_bytes(&mut orig_za, i).unwrap();
         if name == "document.json" {
             data.push(b' ');
         }
@@ -2956,18 +2943,25 @@ fn c2_30_parser_binary_pro_and_forensics_pro_security_carving_johab() {
     let deflated = denc.finish().unwrap();
     assert!(bounded_inflate_deflate(&deflated, "bomb", &ForensicsConfig::default()).is_bomb());
 
-    let slip_zip =
-        make_zip_deterministic(&[("../../etc/passwd", b"root", CompressionMethod::Stored)]);
+    let slip_zip = make_zip_deterministic(&[(
+        "../../etc/passwd",
+        b"root",
+        crate::zip_util::ZipWriteMethod::Stored,
+    )]);
     let (zrep, _, _, zfindings) = scan_zip_security(&slip_zip, &ForensicsConfig::default());
     assert_eq!(zrep.zip_slip_count, 1);
     assert!(zfindings.iter().any(|f| f.severity >= RiskSeverity::High));
 
     let xxe_hwpx = make_zip_deterministic(&[
-        ("mimetype", b"application/hwp+zip", CompressionMethod::Stored),
+        (
+            "mimetype",
+            b"application/hwp+zip",
+            crate::zip_util::ZipWriteMethod::Stored,
+        ),
         (
             "Contents/section0.xml",
             br#"<?xml version="1.0"?><!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/passwd">]><hs:sec>&x;</hs:sec>"#,
-            CompressionMethod::Deflated,
+            crate::zip_util::ZipWriteMethod::Deflated,
         ),
     ]);
     let engine = ParserForensicsEngine::with_defaults();

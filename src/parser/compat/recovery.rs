@@ -245,7 +245,7 @@ fn run_streaming_decompress(raw: &[u8], zlib_header: bool, max_bytes: usize) -> 
             Ok(Status::Ok) | Ok(Status::BufError) => {
                 if consumed == 0 && produced == 0 {
                     // Input ended before deflate end-of-stream marker -> truncated prefix captured!
-                    partial = in_pos >= raw.len() || true;
+                    partial = true;
                     break;
                 }
             }
@@ -1193,7 +1193,7 @@ fn salvage_hwpx_section_xml_lenient(index: usize, xml: &str) -> Section {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
                 let qname = e.name();
-                let local = local_name_bytes(qname.as_ref());
+                let local = local_name_bytes(qname.as_ref().as_bytes());
                 if local == b"p" {
                     if in_p && !cur_text.is_empty() {
                         sec.paragraphs
@@ -1206,7 +1206,7 @@ fn salvage_hwpx_section_xml_lenient(index: usize, xml: &str) -> Section {
             }
             Ok(Event::Empty(e)) => {
                 let qname = e.name();
-                let local = local_name_bytes(qname.as_ref());
+                let local = local_name_bytes(qname.as_ref().as_bytes());
                 if in_t || in_p {
                     match local {
                         b"tab" => cur_text.push('\t'),
@@ -1219,18 +1219,23 @@ fn salvage_hwpx_section_xml_lenient(index: usize, xml: &str) -> Section {
                 }
             }
             Ok(Event::Text(t)) => {
-                if in_t && let Ok(unesc) = t.unescape() {
+                if in_t {
+                    cur_text.push_str(t.as_ref());
+                }
+            }
+            Ok(Event::GeneralRef(r)) => {
+                if in_t && let Some(unesc) = crate::zip_util::resolve_xml_general_ref(&r) {
                     cur_text.push_str(&unesc);
                 }
             }
             Ok(Event::CData(c)) => {
                 if in_t {
-                    cur_text.push_str(&String::from_utf8_lossy(c.as_ref()));
+                    cur_text.push_str(c.as_ref());
                 }
             }
             Ok(Event::End(e)) => {
                 let qname = e.name();
-                let local = local_name_bytes(qname.as_ref());
+                let local = local_name_bytes(qname.as_ref().as_bytes());
                 if local == b"t" {
                     in_t = false;
                 } else if local == b"p" {
@@ -1309,7 +1314,7 @@ pub fn recover_hml(bytes: &[u8]) -> Result<(Document, RecoveryReport)> {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
-                let tag = String::from_utf8_lossy(e.name().as_ref()).to_ascii_uppercase();
+                let tag = e.name().as_ref().to_ascii_uppercase();
                 match tag.as_str() {
                     "TITLE" => summary_field = Some("TITLE"),
                     "AUTHOR" => summary_field = Some("AUTHOR"),
@@ -1352,7 +1357,7 @@ pub fn recover_hml(bytes: &[u8]) -> Result<(Document, RecoveryReport)> {
                 }
             }
             Ok(Event::Empty(e)) => {
-                let tag = String::from_utf8_lossy(e.name().as_ref()).to_ascii_uppercase();
+                let tag = e.name().as_ref().to_ascii_uppercase();
                 if in_char || in_p {
                     match tag.as_str() {
                         "TAB" => cur_para_text.push('\t'),
@@ -1365,7 +1370,20 @@ pub fn recover_hml(bytes: &[u8]) -> Result<(Document, RecoveryReport)> {
                 }
             }
             Ok(Event::Text(t)) => {
-                if let Ok(unesc) = t.unescape() {
+                let unesc: &str = t.as_ref();
+                if let Some(field) = summary_field {
+                    match field {
+                        "TITLE" => summary.title.push_str(unesc),
+                        "AUTHOR" => summary.author.push_str(unesc),
+                        "SUBJECT" => summary.subject.push_str(unesc),
+                        _ => {}
+                    }
+                } else if in_char {
+                    cur_para_text.push_str(unesc);
+                }
+            }
+            Ok(Event::GeneralRef(r)) => {
+                if let Some(unesc) = crate::zip_util::resolve_xml_general_ref(&r) {
                     if let Some(field) = summary_field {
                         match field {
                             "TITLE" => summary.title.push_str(&unesc),
@@ -1380,11 +1398,11 @@ pub fn recover_hml(bytes: &[u8]) -> Result<(Document, RecoveryReport)> {
             }
             Ok(Event::CData(c)) => {
                 if in_char {
-                    cur_para_text.push_str(&String::from_utf8_lossy(c.as_ref()));
+                    cur_para_text.push_str(c.as_ref());
                 }
             }
             Ok(Event::End(e)) => {
-                let tag = String::from_utf8_lossy(e.name().as_ref()).to_ascii_uppercase();
+                let tag = e.name().as_ref().to_ascii_uppercase();
                 match tag.as_str() {
                     "TITLE" | "AUTHOR" | "SUBJECT" => summary_field = None,
                     "CHAR" => in_char = false,

@@ -181,7 +181,7 @@ impl<'a> StreamingReader<'a> {
         let mut bin_bytes = 0u64;
 
         for i in 0..archive.len() {
-            let entry = archive.by_index(i)?;
+            let entry = archive.by_index_raw(i)?;
             if entry.is_dir() {
                 continue;
             }
@@ -205,17 +205,14 @@ impl<'a> StreamingReader<'a> {
             }
         }
 
-        if let Some(ref mp) = manifest_path {
-            let mut mxml = String::new();
-            if let Ok(mut f) = archive.by_name(mp)
-                && f.read_to_string(&mut mxml).is_ok()
-                && is_manifest_encrypted(&mxml)
-            {
-                return Err(Hwp2xError::Unsupported(
-                    "PasswordRequired: StreamingReader cannot stream encrypted HWPX without password"
-                        .to_string(),
-                ));
-            }
+        if let Some(ref mp) = manifest_path
+            && let Ok(mxml) = crate::zip_util::read_zip_name_string(&mut archive, mp)
+            && is_manifest_encrypted(&mxml)
+        {
+            return Err(Hwp2xError::Unsupported(
+                "PasswordRequired: StreamingReader cannot stream encrypted HWPX without password"
+                    .to_string(),
+            ));
         }
 
         let mut version = DocumentVersion {
@@ -224,32 +221,26 @@ impl<'a> StreamingReader<'a> {
             build: 0,
             revision: 0,
         };
-        if let Some(ref vp) = version_path {
-            let mut vxml = String::new();
-            if let Ok(mut f) = archive.by_name(vp)
-                && f.read_to_string(&mut vxml).is_ok()
-                && let Ok(vinfo) = parse_version_xml(&vxml)
-            {
-                version = vinfo.to_document_version();
-            }
+        if let Some(ref vp) = version_path
+            && let Ok(vxml) = crate::zip_util::read_zip_name_string(&mut archive, vp)
+            && let Ok(vinfo) = parse_version_xml(&vxml)
+        {
+            version = vinfo.to_document_version();
         }
 
         let mut title = String::new();
         let mut author = String::new();
         let mut spine_sections: Vec<String> = Vec::new();
-        if let Some(ref hp) = hpf_path {
-            let mut hxml = String::new();
-            if let Ok(mut f) = archive.by_name(hp)
-                && f.read_to_string(&mut hxml).is_ok()
-                && let Ok(pkg) = parse_content_hpf(&hxml)
-            {
-                title = pkg.summary.title.clone();
-                author = pkg.summary.author.clone();
-                for sref in pkg.section_paths() {
-                    let norm = sref.trim_start_matches('/').to_ascii_lowercase();
-                    if let Some(exact) = lower_to_exact.get(&norm) {
-                        spine_sections.push(exact.clone());
-                    }
+        if let Some(ref hp) = hpf_path
+            && let Ok(hxml) = crate::zip_util::read_zip_name_string(&mut archive, hp)
+            && let Ok(pkg) = parse_content_hpf(&hxml)
+        {
+            title = pkg.summary.title.clone();
+            author = pkg.summary.author.clone();
+            for sref in pkg.section_paths() {
+                let norm = sref.trim_start_matches('/').to_ascii_lowercase();
+                if let Some(exact) = lower_to_exact.get(&norm) {
+                    spine_sections.push(exact.clone());
                 }
             }
         }
@@ -445,14 +436,10 @@ impl<'a> StreamingReader<'a> {
                     Ok(a) => a,
                     Err(e) => return Some(Err(e.into())),
                 };
-                let mut entry = match archive.by_name(path) {
-                    Ok(e) => e,
-                    Err(e) => return Some(Err(e.into())),
+                let xml = match crate::zip_util::read_zip_name_string(&mut archive, path) {
+                    Ok(s) => s,
+                    Err(e) => return Some(Err(e)),
                 };
-                let mut xml = String::new();
-                if let Err(e) = entry.read_to_string(&mut xml) {
-                    return Some(Err(e.into()));
-                }
                 Some(parse_section_xml(sec_idx, &xml))
             }
             StreamingBackend::Hml { xml } => {
@@ -987,9 +974,7 @@ fn stream_hwpx_section_from_zip(
     sec_idx: usize,
 ) -> Result<StreamedSection> {
     let mut archive = ZipArchive::new(Cursor::new(bytes))?;
-    let mut file = archive.by_name(entry_path)?;
-    let mut xml = String::new();
-    file.read_to_string(&mut xml)?;
+    let xml = crate::zip_util::read_zip_name_string(&mut archive, entry_path)?;
     Ok(stream_hwpx_section_xml(sec_idx, &xml))
 }
 
@@ -1165,15 +1150,17 @@ pub(crate) fn stream_hwpx_section_xml(sec_idx: usize, xml: &str) -> StreamedSect
                     && let Some(p) = para_stack.last_mut()
                     && matches!(p.scope, Scope::Body | Scope::TableCell { .. })
                 {
-                    let raw = t.as_ref();
-                    // Fast SWAR check: if zero `&` or `<` bytes exist in raw text, copy directly without entity unescaping!
-                    if swar_find_xml_special(raw, 0) == raw.len() {
-                        if let Ok(s) = std::str::from_utf8(raw) {
-                            p.text.push_str(s);
-                        }
-                    } else if let Ok(unesc) = t.unescape() {
-                        p.text.push_str(&unesc);
-                    }
+                    p.text.push_str(t.as_ref());
+                }
+            }
+            Ok(Event::GeneralRef(r)) => {
+                if !switch_stack.last().is_some_and(|s| s.1)
+                    && (in_t || in_eq_script)
+                    && let Some(p) = para_stack.last_mut()
+                    && matches!(p.scope, Scope::Body | Scope::TableCell { .. })
+                    && let Some(unesc) = crate::zip_util::resolve_xml_general_ref(&r)
+                {
+                    p.text.push_str(&unesc);
                 }
             }
             Ok(Event::End(e)) => {
@@ -1295,7 +1282,7 @@ fn stream_hml_sections(xml: &str) -> Vec<StreamedSection> {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
-                let tag = String::from_utf8_lossy(e.name().as_ref()).to_ascii_uppercase();
+                let tag = e.name().as_ref().to_ascii_uppercase();
                 match tag.as_str() {
                     "TAIL" => break, // Skip `<TAIL><BINDATASTORAGE>` completely!
                     "BODY" => in_body = true,
@@ -1323,7 +1310,7 @@ fn stream_hml_sections(xml: &str) -> Vec<StreamedSection> {
                 }
             }
             Ok(Event::Empty(e)) => {
-                let tag = String::from_utf8_lossy(e.name().as_ref()).to_ascii_uppercase();
+                let tag = e.name().as_ref().to_ascii_uppercase();
                 if in_p {
                     match tag.as_str() {
                         "TAB" => cur_text.push('\t'),
@@ -1337,18 +1324,16 @@ fn stream_hml_sections(xml: &str) -> Vec<StreamedSection> {
             }
             Ok(Event::Text(t)) => {
                 if in_char {
-                    let raw = t.as_ref();
-                    if swar_find_xml_special(raw, 0) == raw.len() {
-                        if let Ok(s) = std::str::from_utf8(raw) {
-                            cur_text.push_str(s);
-                        }
-                    } else if let Ok(unesc) = t.unescape() {
-                        cur_text.push_str(&unesc);
-                    }
+                    cur_text.push_str(t.as_ref());
+                }
+            }
+            Ok(Event::GeneralRef(r)) => {
+                if in_char && let Some(unesc) = crate::zip_util::resolve_xml_general_ref(&r) {
+                    cur_text.push_str(&unesc);
                 }
             }
             Ok(Event::End(e)) => {
-                let tag = String::from_utf8_lossy(e.name().as_ref()).to_ascii_uppercase();
+                let tag = e.name().as_ref().to_ascii_uppercase();
                 match tag.as_str() {
                     "CHAR" => in_char = false,
                     "P" if in_p => {
@@ -1405,17 +1390,18 @@ fn stream_hml_sections(xml: &str) -> Vec<StreamedSection> {
 }
 
 #[inline]
-fn xml_local_name(raw: &[u8]) -> &[u8] {
-    match raw.iter().rposition(|&b| b == b':') {
-        Some(pos) => &raw[pos + 1..],
-        None => raw,
+fn xml_local_name(raw: &str) -> &[u8] {
+    let bytes = raw.as_bytes();
+    match bytes.iter().rposition(|&b| b == b':') {
+        Some(pos) => &bytes[pos + 1..],
+        None => bytes,
     }
 }
 
 fn xml_attr_u16(e: &quick_xml::events::BytesStart<'_>, target: &[u8]) -> Option<u16> {
     for attr in e.attributes().flatten() {
         if xml_local_name(attr.key.as_ref()) == target
-            && let Ok(v) = attr.unescape_value()
+            && let Ok(v) = attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
         {
             return v.trim().parse::<u16>().ok();
         }

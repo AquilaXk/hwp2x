@@ -830,22 +830,14 @@ fn decode_recs(stream: &[u8]) -> Vec<RawRecord> {
 
 fn inspect_hwpx_xmls(bytes: &[u8]) -> Result<(String, String, Vec<String>)> {
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes))?;
-    let mut header = String::new();
-    archive
-        .by_name("Contents/header.xml")?
-        .read_to_string(&mut header)?;
-    let mut sec = String::new();
-    archive
-        .by_name("Contents/section0.xml")?
-        .read_to_string(&mut sec)?;
+    let header = crate::zip_util::read_zip_name_string(&mut archive, "Contents/header.xml")?;
+    let sec = crate::zip_util::read_zip_name_string(&mut archive, "Contents/section0.xml")?;
 
     let mut mps = Vec::new();
     for i in 0..archive.len() {
         let name = archive.by_index_raw(i)?.name()?.into_owned();
         if name.starts_with("Contents/masterpage") && name.ends_with(".xml") {
-            let mut s = String::new();
-            archive.by_index(i)?.read_to_string(&mut s)?;
-            mps.push(s);
+            mps.push(crate::zip_util::read_zip_name_string(&mut archive, &name)?);
         }
     }
     Ok((header, sec, mps))
@@ -881,8 +873,9 @@ fn check_hwp5_wire(
         ConstructKind::ConnectLineShape => {
             // ConnectLine emits SHAPE_COMPONENT_LINE + $col ctrl_id in SHAPE_COMPONENT
             sec_recs.iter().any(|r| {
-                r.tag_id == tags::SHAPE_COMPONENT && r.data.windows(4).any(|w| w == b"loc$")
-                    || r.tag_id == tags::SHAPE_COMPONENT && r.data.windows(4).any(|w| w == b"$col")
+                r.tag_id == tags::SHAPE_COMPONENT
+                    && (r.data.windows(4).any(|w| w == b"loc$")
+                        || r.data.windows(4).any(|w| w == b"$col"))
             }) && sec_recs
                 .iter()
                 .any(|r| r.tag_id == tags::SHAPE_COMPONENT_LINE)

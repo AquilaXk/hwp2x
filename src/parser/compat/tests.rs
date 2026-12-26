@@ -8,12 +8,11 @@ use crate::parser::hwp5::header::Hwp5FileHeader;
 use crate::parser::parse_bytes;
 use crate::serializer::{serialize_hml, serialize_hwp5, serialize_hwpx};
 use crate::units::{ColorRef, HwpUnit, Margins};
+use crate::zip_util::{DeterministicZipWriter, ZipWriteMethod};
 use flate2::Compression;
 use flate2::write::DeflateEncoder;
 use std::io::{Cursor, Write};
 use std::path::PathBuf;
-use zip::ZipWriter;
-use zip::write::SimpleFileOptions;
 
 fn samples_dir() -> Option<PathBuf> {
     std::env::var_os("HWP2X_SAMPLES_DIR")
@@ -22,18 +21,12 @@ fn samples_dir() -> Option<PathBuf> {
         .filter(|p| p.exists())
 }
 
-fn make_zip(entries: &[(&str, &[u8], zip::CompressionMethod)]) -> Vec<u8> {
-    let mut cursor = Cursor::new(Vec::new());
-    {
-        let mut zw = ZipWriter::new(&mut cursor);
-        for (name, data, method) in entries {
-            let opts = SimpleFileOptions::default().compression_method(*method);
-            zw.start_file(*name, opts).expect("start_file");
-            zw.write_all(data).expect("write_all");
-        }
-        zw.finish().expect("finish zip");
+fn make_zip(entries: &[(&str, &[u8], ZipWriteMethod)]) -> Vec<u8> {
+    let mut zw = DeterministicZipWriter::new();
+    for (name, data, method) in entries {
+        zw.write_entry(name, data, *method).expect("write_entry");
     }
-    cursor.into_inner()
+    zw.finish().expect("finish zip")
 }
 
 // ── 1. Format & Version Fingerprinting Tests (15+ Formats) ──────────────────
@@ -137,11 +130,11 @@ fn fingerprint_legacy_hwp_3x_2x_1x() {
 fn fingerprint_hwpx_dialects_and_encrypted_manifest() {
     // OWPML 2011
     let z2011 = make_zip(&[
-        ("mimetype", b"application/hwp+zip", zip::CompressionMethod::Stored),
+        ("mimetype", b"application/hwp+zip", ZipWriteMethod::Stored),
         (
             "version.xml",
             br#"<?xml version="1.0"?><hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" major="5" minor="0" micro="5" buildNumber="0" xmlVersion="1.2"/>"#,
-            zip::CompressionMethod::Deflated,
+            ZipWriteMethod::Deflated,
         ),
     ]);
     let fp11 = fingerprint_bytes(&z2011);
@@ -151,11 +144,11 @@ fn fingerprint_hwpx_dialects_and_encrypted_manifest() {
 
     // OWPML 2016
     let z2016 = make_zip(&[
-        ("mimetype", b"application/hwp+zip", zip::CompressionMethod::Stored),
+        ("mimetype", b"application/hwp+zip", ZipWriteMethod::Stored),
         (
             "version.xml",
             br#"<?xml version="1.0"?><hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" major="5" minor="1" micro="0" buildNumber="1" xmlVersion="1.4"/>"#,
-            zip::CompressionMethod::Deflated,
+            ZipWriteMethod::Deflated,
         ),
     ]);
     let fp16 = fingerprint_bytes(&z2016);
@@ -164,16 +157,16 @@ fn fingerprint_hwpx_dialects_and_encrypted_manifest() {
 
     // KS X 6101 + encrypted META-INF/manifest.xml
     let zksx = make_zip(&[
-        ("mimetype", b"application/hwp+zip", zip::CompressionMethod::Stored),
+        ("mimetype", b"application/hwp+zip", ZipWriteMethod::Stored),
         (
             "version.xml",
             br#"<?xml version="1.0"?><hv:HCFVersion xmlns:hv="http://www.owpml.org/owpml/2024/version" major="5" minor="1" micro="1" buildNumber="0" xmlVersion="1.5"/>"#,
-            zip::CompressionMethod::Deflated,
+            ZipWriteMethod::Deflated,
         ),
         (
             "META-INF/manifest.xml",
             br#"<?xml version="1.0"?><odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"><odf:file-entry full-path="Contents/section0.xml"><odf:encryption-data checksum-type="SHA256/1K"/></odf:file-entry></odf:manifest>"#,
-            zip::CompressionMethod::Deflated,
+            ZipWriteMethod::Deflated,
         ),
     ]);
     let fp_ksx = fingerprint_bytes(&zksx);
@@ -206,30 +199,22 @@ fn fingerprint_hml_pdf_ooxml_odf_rtf_and_images() {
 
     // OOXML DOCX / XLSX / PPTX
     let docx = make_zip(&[
-        (
-            "[Content_Types].xml",
-            b"<Types/>",
-            zip::CompressionMethod::Stored,
-        ),
+        ("[Content_Types].xml", b"<Types/>", ZipWriteMethod::Stored),
         (
             "word/document.xml",
             b"<w:document/>",
-            zip::CompressionMethod::Deflated,
+            ZipWriteMethod::Deflated,
         ),
     ]);
     assert_eq!(fingerprint_bytes(&docx).format, DetectedFormat::Docx);
 
-    let xlsx = make_zip(&[(
-        "xl/workbook.xml",
-        b"<workbook/>",
-        zip::CompressionMethod::Deflated,
-    )]);
+    let xlsx = make_zip(&[("xl/workbook.xml", b"<workbook/>", ZipWriteMethod::Deflated)]);
     assert_eq!(fingerprint_bytes(&xlsx).format, DetectedFormat::Xlsx);
 
     let pptx = make_zip(&[(
         "ppt/presentation.xml",
         b"<presentation/>",
-        zip::CompressionMethod::Deflated,
+        ZipWriteMethod::Deflated,
     )]);
     assert_eq!(fingerprint_bytes(&pptx).format, DetectedFormat::Pptx);
 
@@ -238,12 +223,12 @@ fn fingerprint_hml_pdf_ooxml_odf_rtf_and_images() {
         (
             "mimetype",
             b"application/vnd.oasis.opendocument.text",
-            zip::CompressionMethod::Stored,
+            ZipWriteMethod::Stored,
         ),
         (
             "content.xml",
             b"<office:document-content/>",
-            zip::CompressionMethod::Deflated,
+            ZipWriteMethod::Deflated,
         ),
     ]);
     assert_eq!(fingerprint_bytes(&odt).format, DetectedFormat::Odt);

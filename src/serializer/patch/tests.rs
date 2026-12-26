@@ -74,22 +74,12 @@ fn build_synthetic_rich_hwpx() -> Vec<u8> {
 
     // Inject `xmlns:ho` and `<ho:hncExt custom="preserve-me"/>` into section0.xml and chart1.xml
     let mut src = ZipArchive::new(Cursor::new(&base_zip)).unwrap();
-    let mut dst = ZipWriter::new(Cursor::new(Vec::new()));
-    let stored = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Stored)
-        .last_modified_time(DateTime::from_date_and_time(1980, 1, 1, 0, 0, 0).unwrap());
-    let deflated = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Deflated)
-        .last_modified_time(DateTime::from_date_and_time(1980, 1, 1, 0, 0, 0).unwrap());
+    let mut dst = crate::zip_util::DeterministicZipWriter::new();
 
     for i in 0..src.len() {
-        let mut entry = src.by_index(i).unwrap();
-        let name = entry.name().unwrap().into_owned();
-        let mut data = Vec::new();
-        entry.read_to_end(&mut data).unwrap();
+        let (name, data) = crate::zip_util::read_zip_index_bytes(&mut src, i).unwrap();
         if name == "mimetype" {
-            dst.start_file("mimetype", stored).unwrap();
-            dst.write_all(&data).unwrap();
+            dst.write_stored("mimetype", &data).unwrap();
         } else if name == "Contents/section0.xml" {
             let s = String::from_utf8(data).unwrap();
             let enriched = s
@@ -101,22 +91,19 @@ fn build_synthetic_rich_hwpx() -> Vec<u8> {
                     "</hs:sec>",
                     "  <ho:hncExt id=\"ext-42\" magic=\"keep-verbatim\"/>\n</hs:sec>",
                 );
-            dst.start_file(&name, deflated).unwrap();
-            dst.write_all(enriched.as_bytes()).unwrap();
+            dst.write_deflated(&name, enriched.as_bytes()).unwrap();
         } else if name == "Chart/chart1.xml" {
             let s = String::from_utf8(data).unwrap();
             let enriched = s.replace(
                 "</c:chartSpace>",
                 "  <c:extLst><c:ext uri=\"{HANCOM}\"><ho:hncChartStyle theme=\"gov\"/></c:ext></c:extLst>\n</c:chartSpace>",
             );
-            dst.start_file(&name, deflated).unwrap();
-            dst.write_all(enriched.as_bytes()).unwrap();
+            dst.write_deflated(&name, enriched.as_bytes()).unwrap();
         } else {
-            dst.start_file(&name, deflated).unwrap();
-            dst.write_all(&data).unwrap();
+            dst.write_deflated(&name, &data).unwrap();
         }
     }
-    dst.finish().unwrap().into_inner()
+    dst.finish().unwrap()
 }
 
 /// Extract compressed raw bytes and CRC32 for every entry in a ZIP archive.
@@ -207,31 +194,19 @@ fn test_hwpx_surgical_patch_preserves_untouched_entries_and_hancom_extensions() 
 
     // Verify Hancom ho:hncExt & ho:hncChartStyle survived verbatim!
     let mut arc = ZipArchive::new(Cursor::new(&patched1)).unwrap();
-    let mut sec0 = String::new();
-    arc.by_name("Contents/section0.xml")
-        .unwrap()
-        .read_to_string(&mut sec0)
-        .unwrap();
+    let sec0 = crate::zip_util::read_zip_name_string(&mut arc, "Contents/section0.xml").unwrap();
     assert!(sec0.contains("xmlns:ho=\"http://www.hancom.co.kr/hwpml/2016/ext\""));
     assert!(sec0.contains("<ho:hncExt id=\"ext-42\" magic=\"keep-verbatim\"/>"));
     assert!(sec0.contains("개정 공공 보고서 제목"));
     assert!(sec0.contains("999000"));
 
-    let mut chart1 = String::new();
-    arc.by_name("Chart/chart1.xml")
-        .unwrap()
-        .read_to_string(&mut chart1)
-        .unwrap();
+    let chart1 = crate::zip_util::read_zip_name_string(&mut arc, "Chart/chart1.xml").unwrap();
     assert!(chart1.contains("2026 수정 매출"));
     assert!(chart1.contains("<c:v>350</c:v>"));
     assert!(chart1.contains("<c:v>480</c:v>"));
     assert!(chart1.contains("<ho:hncChartStyle theme=\"gov\"/>"));
 
-    let mut hpf = String::new();
-    arc.by_name("Contents/content.hpf")
-        .unwrap()
-        .read_to_string(&mut hpf)
-        .unwrap();
+    let hpf = crate::zip_util::read_zip_name_string(&mut arc, "Contents/content.hpf").unwrap();
     assert!(hpf.contains("개정 메타데이터 제목"));
     assert!(hpf.contains("김철수"));
     assert!(hpf.contains("2026-12-21T08:30:00Z"));
@@ -261,13 +236,11 @@ fn test_hwpx_surgical_patch_preserves_untouched_entries_and_hancom_extensions() 
 #[test]
 fn test_check_hwpx_package_detects_broken_invariants() {
     // 1. Broken mimetype (Deflated instead of Stored + missing container)
-    let mut bad_zip = ZipWriter::new(Cursor::new(Vec::new()));
-    let deflated = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Deflated)
-        .last_modified_time(DateTime::from_date_and_time(1980, 1, 1, 0, 0, 0).unwrap());
-    bad_zip.start_file("mimetype", deflated).unwrap();
-    bad_zip.write_all(b"application/hwp+zip").unwrap();
-    let bad_bytes = bad_zip.finish().unwrap().into_inner();
+    let mut bad_zip = crate::zip_util::DeterministicZipWriter::new();
+    bad_zip
+        .write_deflated("mimetype", b"application/hwp+zip")
+        .unwrap();
+    let bad_bytes = bad_zip.finish().unwrap();
 
     let rep = check_hwpx_package(&bad_bytes);
     assert!(!rep.ok);
@@ -595,11 +568,8 @@ fn test_encrypted_hwpx_aes256_and_aes128_roundtrip_and_wrong_password() {
             assert_eq!(first.name().unwrap(), "mimetype");
             assert_eq!(first.compression(), CompressionMethod::Stored);
         }
-        let mut manifest = String::new();
-        arc.by_name("META-INF/manifest.xml")
-            .unwrap()
-            .read_to_string(&mut manifest)
-            .unwrap();
+        let manifest =
+            crate::zip_util::read_zip_name_string(&mut arc, "META-INF/manifest.xml").unwrap();
         assert!(crate::parser::hwpx::crypto::is_manifest_encrypted(
             &manifest
         ));

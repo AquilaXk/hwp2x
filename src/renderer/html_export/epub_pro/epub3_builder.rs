@@ -490,22 +490,15 @@ impl Epub3Builder {
         };
 
         // Assemble deterministic OCF ZIP archive
-        let cursor = Cursor::new(Vec::with_capacity(16_384));
-        let mut zip = ZipWriter::new(cursor);
-
-        let stored_opts = SimpleFileOptions::default()
-            .compression_method(CompressionMethod::Stored)
-            .last_modified_time(fixed_zip_time());
-        let deflated_opts = SimpleFileOptions::default()
-            .compression_method(CompressionMethod::Deflated)
-            .last_modified_time(fixed_zip_time());
+        let mut zip = crate::zip_util::DeterministicZipWriter::new();
+        let stored_opts = crate::zip_util::ZipWriteMethod::Stored;
+        let deflated_opts = crate::zip_util::ZipWriteMethod::Deflated;
 
         let mut entry_paths: Vec<String> = Vec::new();
         let mut written: BTreeSet<String> = BTreeSet::new();
 
         // 1. mimetype MUST be the very first entry at byte offset 0, uncompressed (OCF 3.3 §3.3).
-        zip.start_file("mimetype", stored_opts)?;
-        zip.write_all(EPUB_MIMETYPE)?;
+        zip.write_stored("mimetype", EPUB_MIMETYPE)?;
         entry_paths.push("mimetype".to_string());
         written.insert("mimetype".to_string());
 
@@ -627,8 +620,7 @@ impl Epub3Builder {
             )?;
         }
 
-        let finished = zip.finish()?;
-        let bytes = finished.into_inner();
+        let bytes = zip.finish()?;
 
         let report = EpubBuildReport {
             identifier: meta.identifier,
@@ -648,23 +640,18 @@ impl Epub3Builder {
     }
 }
 
-fn fixed_zip_time() -> DateTime {
-    DateTime::from_date_and_time(1980, 1, 1, 0, 0, 0).unwrap_or_default()
-}
-
 fn write_zip_entry(
-    zip: &mut ZipWriter<Cursor<Vec<u8>>>,
+    zip: &mut crate::zip_util::DeterministicZipWriter,
     path: &str,
     data: &[u8],
-    opts: SimpleFileOptions,
+    method: crate::zip_util::ZipWriteMethod,
     entry_paths: &mut Vec<String>,
     written: &mut BTreeSet<String>,
 ) -> Result<()> {
     if !written.insert(path.to_string()) {
         return Ok(());
     }
-    zip.start_file(path, opts)?;
-    zip.write_all(data)?;
+    zip.write_entry(path, data, method)?;
     entry_paths.push(path.to_string());
     Ok(())
 }
@@ -1338,7 +1325,7 @@ pub fn verify_epub3_ocf(bytes: &[u8]) -> Result<OcfVerificationReport> {
     let mut archive = ZipArchive::new(Cursor::new(bytes))?;
     let mut all_paths: BTreeSet<String> = BTreeSet::new();
     for i in 0..archive.len() {
-        let f = archive.by_index(i)?;
+        let f = archive.by_index_raw(i)?;
         let name = f.name()?.into_owned();
         if i == 0 && (name != "mimetype" || f.compression() != CompressionMethod::Stored) {
             report
@@ -1433,12 +1420,8 @@ pub fn verify_epub3_ocf(bytes: &[u8]) -> Result<OcfVerificationReport> {
 }
 
 fn read_zip_entry_string(archive: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Result<String> {
-    let mut file = archive
-        .by_name(name)
-        .map_err(|e| Hwp2xError::InvalidFormat(format!("EPUB missing '{name}': {e}")))?;
-    let mut s = String::new();
-    file.read_to_string(&mut s)?;
-    Ok(s)
+    crate::zip_util::read_zip_name_string(archive, name)
+        .map_err(|e| Hwp2xError::InvalidFormat(format!("EPUB missing '{name}': {e}")))
 }
 
 fn parse_container_rootfile(xml: &str, errors: &mut Vec<String>) -> Option<String> {
@@ -1448,10 +1431,11 @@ fn parse_container_rootfile(xml: &str, errors: &mut Vec<String>) -> Option<Strin
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
-                if local_tag_name(e.name().as_ref()) == b"rootfile" {
+                if local_tag_name(e.name().as_ref().as_bytes()) == b"rootfile" {
                     for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == b"full-path"
-                            && let Ok(val) = attr.unescape_value()
+                        if attr.key.as_ref() == "full-path"
+                            && let Ok(val) =
+                                attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
                         {
                             found = Some(val.into_owned());
                         }
@@ -1492,15 +1476,16 @@ fn parse_and_check_opf(xml: &str, errors: &mut Vec<String>) -> ParsedOpfCheck {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
                 let name = e.name();
-                let lname = local_tag_name(name.as_ref());
+                let lname = local_tag_name(name.as_ref().as_bytes());
                 match lname {
                     b"title" => has_title = true,
                     b"identifier" => has_identifier = true,
                     b"language" => has_language = true,
                     b"meta" => {
                         for attr in e.attributes().flatten() {
-                            if attr.key.as_ref() == b"property"
-                                && let Ok(v) = attr.unescape_value()
+                            if attr.key.as_ref() == "property"
+                                && let Ok(v) =
+                                    attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
                             {
                                 let prop = v.into_owned();
                                 if prop.starts_with("schema:access") || prop.starts_with("a11y:") {
@@ -1514,30 +1499,28 @@ fn parse_and_check_opf(xml: &str, errors: &mut Vec<String>) -> ParsedOpfCheck {
                 }
             }
             Ok(Event::Text(t)) => {
-                if active_meta_prop.as_deref() == Some("rendition:layout")
-                    && let Ok(txt) = t.unescape()
-                {
-                    res.rendition_layout = txt.trim().to_string();
+                if active_meta_prop.as_deref() == Some("rendition:layout") {
+                    res.rendition_layout = t.as_ref().trim().to_string();
                 }
             }
             Ok(Event::End(e)) => {
-                if local_tag_name(e.name().as_ref()) == b"meta" {
+                if local_tag_name(e.name().as_ref().as_bytes()) == b"meta" {
                     active_meta_prop = None;
                 }
             }
             Ok(Event::Empty(e)) => {
                 let name = e.name();
-                let lname = local_tag_name(name.as_ref());
+                let lname = local_tag_name(name.as_ref().as_bytes());
                 if lname == b"item" {
                     let mut id = String::new();
                     let mut href = String::new();
                     let mut props = String::new();
                     for attr in e.attributes().flatten() {
-                        if let Ok(v) = attr.unescape_value() {
+                        if let Ok(v) = attr.normalized_value(quick_xml::XmlVersion::Implicit1_0) {
                             match attr.key.as_ref() {
-                                b"id" => id = v.into_owned(),
-                                b"href" => href = v.into_owned(),
-                                b"properties" => props = v.into_owned(),
+                                "id" => id = v.into_owned(),
+                                "href" => href = v.into_owned(),
+                                "properties" => props = v.into_owned(),
                                 _ => {}
                             }
                         }
@@ -1550,8 +1533,8 @@ fn parse_and_check_opf(xml: &str, errors: &mut Vec<String>) -> ParsedOpfCheck {
                     }
                 } else if lname == b"itemref" {
                     for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == b"idref"
-                            && let Ok(v) = attr.unescape_value()
+                        if attr.key.as_ref() == "idref"
+                            && let Ok(v) = attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
                         {
                             res.spine_idrefs.push(v.into_owned());
                         }
@@ -1586,10 +1569,10 @@ fn check_nav_xhtml(xml: &str, report: &mut OcfVerificationReport) {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
-                if local_tag_name(e.name().as_ref()) == b"nav" {
+                if local_tag_name(e.name().as_ref().as_bytes()) == b"nav" {
                     for attr in e.attributes().flatten() {
-                        if local_tag_name(attr.key.as_ref()) == b"type"
-                            && let Ok(v) = attr.unescape_value()
+                        if local_tag_name(attr.key.as_ref().as_bytes()) == b"type"
+                            && let Ok(v) = attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
                         {
                             match v.trim() {
                                 "toc" => report.has_toc = true,

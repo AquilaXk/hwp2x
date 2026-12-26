@@ -8,7 +8,7 @@ use crate::parser::hwpx::crypto::{
 };
 use crate::parser::{ParseLimits, parse_bytes_with_limits};
 use crate::serializer::{SerializeFormat, SerializeOptions, serialize_document};
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Write};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
@@ -41,15 +41,13 @@ fn encrypted_hwpx_enforces_single_entry_cumulative_and_optional_entry_bomb_limit
                 extra_encrypted.iter().map(|(n, _)| *n).collect();
 
             for i in 0..src.len() {
-                let mut f = src.by_index(i).expect("entry");
-                let name = f.name().expect("name").into_owned();
+                let (name, data) =
+                    crate::zip_util::read_zip_index_bytes(&mut src, i).expect("read");
                 if name.eq_ignore_ascii_case("META-INF/manifest.xml")
                     || extra_names.contains(name.as_str())
                 {
                     continue;
                 }
-                let mut data = Vec::new();
-                f.read_to_end(&mut data).expect("read");
                 writer.start_file(&name, stored).expect("start");
                 writer.write_all(&data).expect("write");
             }

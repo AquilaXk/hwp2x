@@ -931,11 +931,15 @@ fn decode_ooxml_payload(bytes: &[u8]) -> Option<(String, bool)> {
         let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).ok()?;
         let archive_len = archive.len();
         for i in 0..archive_len {
-            let mut file = archive.by_index(i).ok()?;
-            let name = file.name().ok()?.to_ascii_lowercase();
+            let name = archive
+                .by_index_raw(i)
+                .ok()?
+                .name()
+                .ok()?
+                .to_ascii_lowercase();
             if name.ends_with(".xml") && (name.contains("chart") || archive_len == 1) {
-                let mut xml = String::new();
-                file.read_to_string(&mut xml).ok()?;
+                let (_, raw) = crate::zip_util::read_zip_index_bytes(&mut archive, i).ok()?;
+                let xml = String::from_utf8(raw).ok()?;
                 if xml.contains("chartSpace") {
                     return Some((xml, true));
                 }

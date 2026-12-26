@@ -34,7 +34,6 @@ use crate::renderer::{font_metrics, pagination, pdf, png as png_renderer, svg};
 use crate::serializer;
 use crate::units::{ColorRef, HwpUnit};
 use std::fmt::Write as _;
-use std::io::Write as _;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -76,19 +75,11 @@ fn wave3_hwp5_password_aes_cbc_and_hwpx_odf_pbkdf2_roundtrip() {
 
     // Repackage plain_hwpx encrypting Contents/section0.xml and adding META-INF/manifest.xml
     let mut reader = zip::ZipArchive::new(std::io::Cursor::new(&plain_hwpx)).unwrap();
-    let mut out_buf = std::io::Cursor::new(Vec::<u8>::new());
-    let mut writer = zip::ZipWriter::new(&mut out_buf);
-    let stored =
-        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
-    let deflated = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
+    let mut writer = crate::zip_util::DeterministicZipWriter::new();
 
     let mut enc_entries = Vec::new();
     for i in 0..reader.len() {
-        let mut entry = reader.by_index(i).unwrap();
-        let name = entry.name().unwrap().into_owned();
-        let mut data = Vec::new();
-        std::io::Read::read_to_end(&mut entry, &mut data).unwrap();
+        let (name, data) = crate::zip_util::read_zip_index_bytes(&mut reader, i).unwrap();
 
         if name == "Contents/section0.xml" {
             let mut info = OdfEncryptionInfo {
@@ -110,15 +101,12 @@ fn wave3_hwp5_password_aes_cbc_and_hwpx_odf_pbkdf2_roundtrip() {
             assert_eq!(direct, data);
             assert!(decrypt_hwpx_entry(&enc_bytes, "bad-pass", &info).is_err());
 
-            writer.start_file(&name, stored).unwrap();
-            writer.write_all(&enc_bytes).unwrap();
+            writer.write_stored(&name, &enc_bytes).unwrap();
             enc_entries.push(info);
         } else if name == "mimetype" {
-            writer.start_file(&name, stored).unwrap();
-            writer.write_all(&data).unwrap();
+            writer.write_stored(&name, &data).unwrap();
         } else {
-            writer.start_file(&name, deflated).unwrap();
-            writer.write_all(&data).unwrap();
+            writer.write_deflated(&name, &data).unwrap();
         }
     }
     let manifest_xml = build_manifest_encryption_xml(&enc_entries);
@@ -127,11 +115,9 @@ fn wave3_hwp5_password_aes_cbc_and_hwpx_odf_pbkdf2_roundtrip() {
     assert!(parsed_map.contains_key("Contents/section0.xml"));
 
     writer
-        .start_file("META-INF/manifest.xml", deflated)
+        .write_deflated("META-INF/manifest.xml", manifest_xml.as_bytes())
         .unwrap();
-    writer.write_all(manifest_xml.as_bytes()).unwrap();
-    writer.finish().unwrap();
-    let enc_hwpx = out_buf.into_inner();
+    let enc_hwpx = writer.finish().unwrap();
 
     // Without password -> Err(Unsupported)
     assert!(matches!(

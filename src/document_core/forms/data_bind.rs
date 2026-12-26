@@ -323,15 +323,17 @@ pub fn parse_xfdf(xfdf: &str) -> Result<BTreeMap<String, Vec<String>>> {
             }
             Ok(Event::Text(e)) => {
                 if in_value {
-                    let unescaped = e.unescape().map_err(|err| {
-                        Hwp2xError::InvalidFormat(format!("XML entity decode error: {err}"))
-                    })?;
-                    current_value.push_str(&unescaped);
+                    current_value.push_str(e.as_ref());
+                }
+            }
+            Ok(Event::GeneralRef(e)) => {
+                if in_value && let Some(resolved) = crate::zip_util::resolve_xml_general_ref(&e) {
+                    current_value.push_str(&resolved);
                 }
             }
             Ok(Event::CData(e)) => {
                 if in_value {
-                    current_value.push_str(&String::from_utf8_lossy(e.as_ref()));
+                    current_value.push_str(e.as_ref());
                 }
             }
             Ok(Event::End(e)) => {
@@ -688,18 +690,17 @@ fn push_xml_escaped(out: &mut String, text: &str) {
     }
 }
 
-fn xml_local_name(raw: &[u8]) -> String {
-    let s = std::str::from_utf8(raw).unwrap_or_default();
-    match s.rsplit_once(':') {
+fn xml_local_name(raw: &str) -> String {
+    match raw.rsplit_once(':') {
         Some((_, local)) => local.to_string(),
-        None => s.to_string(),
+        None => raw.to_string(),
     }
 }
 
 fn extract_xml_attr(e: &quick_xml::events::BytesStart<'_>, attr_name: &str) -> Option<String> {
     for attr in e.attributes().flatten() {
         if xml_local_name(attr.key.as_ref()).eq_ignore_ascii_case(attr_name)
-            && let Ok(val) = attr.unescape_value()
+            && let Ok(val) = attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
         {
             return Some(val.into_owned());
         }
